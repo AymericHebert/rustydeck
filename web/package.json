@@ -6,9 +6,13 @@
     "build": "vite build",
     "check": "svelte-check --fail-on-warnings",
     "test": "vitest run",
-    "e2e": "node e2e/phase0.ts"
+    "e2e": "node e2e/connection.ts && node e2e/designs.ts"
   },
   "devDependencies": {
+    "@fontsource-variable/archivo": "^6.0.2",
+    "@fontsource-variable/figtree": "^6.0.1",
+    "@fontsource/b612": "^6.0.0",
+    "@phosphor-icons/core": "^2.1.1",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@types/node": "^22.20.8",
     "playwright-core": "^1.63.0",
