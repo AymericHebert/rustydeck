@@ -1,4 +1,14 @@
-//! What only Windows has: the tray icon, opening the browser, message boxes and the network type.
+//! What only Windows has. Here: the tray icon, opening the browser, message boxes and the network type.
+
+mod input;
+mod power;
+mod programs;
+mod sound;
+
+pub use input::{press, type_text};
+pub use power::{lock, locked, shut_down, sleep};
+pub use programs::{bring_to_front, handles, open_target};
+pub use sound::{set_muted, set_volume, volume};
 
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -143,3 +153,6 @@ fn light_taskbar() -> bool {
         .and_then(|key| key.get_u32("SystemUsesLightTheme"))
         .is_ok_and(|v| v == 1)
 }
+
+#[cfg(test)]
+mod tests;

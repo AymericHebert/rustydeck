@@ -1,4 +1,4 @@
-//! The optional certificate for the `https` test.
+//! The certificate for `https`.
 //!
 //! The iPad has to trust an authority, so rustydeck makes one that can only vouch for this PC's own `.local` name.
 //! Its private key is thrown away at once: nobody, rustydeck included, can use it to sign anything else later.
@@ -85,6 +85,11 @@ impl Certificate {
         })
     }
 
+    /// When it was made, in seconds since 1970. An iPad that was last here before that needs the new one.
+    pub fn made(&self) -> u64 {
+        (self.expires - Duration::days(DAYS - 1).whole_seconds()).try_into().unwrap_or(0)
+    }
+
     /// What the iPad installs.
     pub fn authority_der(&self) -> Result<Vec<u8>> {
         Ok(CertificateDer::from_pem_slice(self.authority.as_bytes())?.to_vec())
@@ -135,6 +140,7 @@ mod tests {
         assert!(accepts(&cert, "gaming-pc.local"));
         assert!(!accepts(&cert, "other-pc.local"));
         cert.server_config().unwrap();
+        assert!(OffsetDateTime::now_utc().unix_timestamp().abs_diff(cert.made() as i64) < 60);
     }
 
     #[test]
