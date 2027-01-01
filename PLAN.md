@@ -222,6 +222,7 @@ Existing decks look like grids of identical icons. This one should feel like a c
 **Goal:** the deck reacts to what the PC is doing.
 
 - **Media:** title, artist, cover, progress, play, pause, skip and seek, using Windows' media session API. Works with Spotify and browsers.
+  The owner chose the concept **Card** for it, in three sizes: wide, square and strip. See `web/src/concepts/`.
 - **Stats:** CPU, GPU, memory, network, GPU temperature and video memory, as numbers or small graphs. Update only while visible.
 - **Automatic pages:** link pages to programs, and switch when that program comes to the front.
 - Swiping by hand pauses automatic switching until the active program changes. Add a lock button to stay on a page.
@@ -233,6 +234,27 @@ Existing decks look like grids of identical icons. This one should feel like a c
 4. Lock a page and check that it stays.
 
 **Done when** the list passes and rustydeck uses under about 1% CPU while idle.
+
+### Phase 4b: Discord
+
+Added after Phase 3, because the owner asked for it.
+
+**Goal:** see and control the voice call from the deck, with the concept **List** in `web/src/concepts/`, also as a square.
+
+1. **Check first, with a small test on the owner's PC.** They talk in servers and in private calls, so try both. Through Discord's local connection: does it work without Discord's approval? Does it give the
+   people in the call, who talks, the own mute and deafen, and how loud a person is? Does it show who streams? Tell the owner the result before building more.
+2. Build what works: the people with their status, mute, deafen and leave, and how loud each person is. Leave out what Discord doesn't give. Don't guess it.
+3. The Mute mic and Deafen tiles then also show whether they are on.
+
+- The owner registers an application at Discord once. Give exact steps. Its secret stays on the PC, is never logged, and never goes to the iPad.
+- Never use the owner's own account key, and never change Discord's program. Discord forbids both.
+
+**You test**
+1. Join a call in a server, then a private one. The list shows the right people.
+2. Mute and deafen on the iPad, then in Discord. Both always show the same.
+3. Make one person quieter. Close Discord and open it again: the list recovers.
+
+**Done when** the list passes, or the test in step 1 shows that Discord doesn't allow it and the owner knows why.
 
 ### Phase 5: rustymix on the deck
 
@@ -312,7 +334,8 @@ Before starting, study these open-source projects for ideas, and respect their l
 ## 7. Ideas for later
 
 - Cable connection, with a USB-C to Ethernet adapter on the iPad. A plain USB-C cable most likely can't work from Safari on a Wi-Fi only iPad. See `docs/DECISIONS.md`
-- Discord mute and deafen, OBS scenes, and lights through OpenRGB
+- Playlists, likes and what comes next from Spotify (the concept Library). The owner has Premium. It needs a one-time setup at Spotify
+- OBS scenes, and lights through OpenRGB
 - Android tablets and phones
 - Plugins
 - rustyfiles add-on version
@@ -358,6 +381,7 @@ Until Phase 6 is done, EternalMonitor can cover the monitor side.
 | 2 Pairing and deck | **Complete** | Tested by the owner with version 0.4.0. Results are in `docs/DECISIONS.md` |
 | 3 Editor | **Complete** | The owner tried 0.5.0 and 0.6.0: “Ok it works.” Version 0.6.1 adds the hold animation they asked for. Results are in `docs/DECISIONS.md` |
 | 4 Media, stats, auto pages | Not started | |
+| 4b Discord | Not started | Concept List chosen. Starts with a test of what Discord allows |
 | 5 rustymix | Not started | |
 | 6 Monitor mode | Not started | |
 | 7 Release | Not started | |

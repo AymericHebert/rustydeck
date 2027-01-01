@@ -76,14 +76,10 @@ An iPad is set up, paired and removed. It uses the deck. Pages are built only on
 ## Exact next step
 
 1. The owner looks at the hold animation in version 0.6.1, from [this run](https://github.com/AymericHebert/rustydeck/actions/runs/53215156804).
-2. They asked for a Spotify and a Discord widget, and want to choose between concepts before anything is built. **Proposed, not decided:** concepts first; the Spotify widget as the media part
-   of Phase 4; Discord as its own small phase straight after Phase 4.
-   - The concepts are drawn, in `web/src/concepts/`: Card, Poster and Library for music, Strip, List and Stage for a voice call. They are not part of the program. To look at them:
-     `npx vite build -c vite.concepts.ts --outDir <folder>` in `web`, which makes one file. Take the folder, `concepts.html` and `vite.concepts.ts` away once the owner has chosen and the widgets are built.
-   - Spotify: Windows' media session should give title, artist, cover, progress and the buttons without an account. Playlists and likes would need Spotify's own web service, which needs Premium.
-   - Discord: its local connection (RPC) should give the voice channel, who is in it, who talks, and mute and deafen. It needs an application registered by the owner. **Check first, with a small
-     test on the owner's PC:** whether that works without Discord's approval, whether it works in private group calls, and whether it shows who streams. No source found says that it does.
-     Watching a stream on the iPad is not something it offers as far as known; that belongs to Phase 6. Never use the owner's own account key to get around this: Discord forbids it.
-   - `docs.discord.com` and `developer.spotify.com` were blocked by the network here, so none of this was read on the official pages.
+2. The owner chose the widgets: **Card** for music, in Phase 4, and **List** for Discord, in the new Phase 4b. Both are in `PLAN.md` and `docs/DECISIONS.md`.
+   - The concepts are in `web/src/concepts/`. They are not part of the program. `npx vite build -c vite.concepts.ts --outDir <folder>` in `web` makes one file to look at. Take the folder,
+     `concepts.html` and `vite.concepts.ts` away once both widgets are built.
+   - Found so far, from search results only, because `docs.discord.com` and `developer.spotify.com` were blocked by the network here: Discord's local connection (RPC) has the voice channel, its
+     people, who talks, and mute and deafen. It may need Discord's approval. No source says that it shows who streams. Read the official page before Phase 4b.
 3. An idea that was only offered: open the window without an address bar, through Edge's app mode.
 4. Start Phase 4 when the owner asks. Flag plan changes first. The tiles for music and stats are already designed, on the example page.

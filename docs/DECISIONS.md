@@ -26,8 +26,15 @@ Decided for these:
 
 ### After the owner tried 0.6.0
 
-They asked for an animation while holding, which is in 0.6.1. They also asked when widgets for Discord and Spotify would fit best, and want to work on concepts first.
-Nothing of that is built or decided. See “Exact next step” in `docs/HANDOFF.md`.
+They asked for an animation while holding, which is in 0.6.1. They also asked when widgets for Discord and Spotify would fit best, and wanted to work on concepts first.
+
+They chose from six concepts (`web/src/concepts/`), on a page with made-up data:
+
+- **Music: Card.** Cover, song, progress and buttons, through Windows, without a login. Part of Phase 4. Not chosen: Poster, Library.
+- **Discord: List.** Everybody with a name and status, and how loud each person is. A phase of its own after Phase 4, called 4b. Not chosen: Strip, Stage.
+- They have Spotify Premium, so Library stays possible later.
+- They talk in servers and in private calls about equally. Both have to be tested.
+- Nobody has checked yet what Discord's local connection really gives, or whether it needs Discord's approval.
 
 ### Decided by the owner before building
 
