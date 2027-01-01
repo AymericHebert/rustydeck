@@ -21,6 +21,13 @@ Only "Automated" has been run so far. The iPad column is for the owner's tests. 
 | Wake Lock over `https` | Not tested | Not tested |
 | USB-C Ethernet adapter | Not possible there | Waiting for the adapter |
 
+### Found on the owner's PC
+
+- **At first the iPad couldn't connect**, by name or by number. The network was marked public, and the owner changed it to private. It
+  worked after they restarted rustydeck and accepted a pop-up from Windows, probably the firewall's question. The owner hasn't
+  confirmed what the pop-up said, or which of the two addresses they used. They don't want an automatic fix for this now. Phase 7
+  already covers clear messages for firewall problems.
+
 ### Decisions
 
 - **Svelte** for the pages: small, and has dragging and animation built in.
