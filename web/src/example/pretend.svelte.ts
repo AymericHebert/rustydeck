@@ -36,7 +36,6 @@ function history(gauge: (typeof gauges)[Gauge]) {
 }
 
 class Pretend implements Pc {
-  readonly mayEdit = true
   playing = $state(true)
   track = $state(0)
   position = $state(71)
@@ -63,8 +62,6 @@ class Pretend implements Pc {
     this.track = (this.track + by + tracks.length) % tracks.length
     this.position = 0
   }
-
-  askToEdit() {}
 
   async run(action: string): Promise<Outcome> {
     if (action.startsWith('flip ')) {

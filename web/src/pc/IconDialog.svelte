@@ -1,12 +1,12 @@
 <script lang="ts">
   // What is on a tile: an icon, an emoji, the icon of a program, or the owner's own picture.
-  import Dialog from './Dialog.svelte'
-  import { choices } from './icons.ts'
-  import Icon from './Icon.svelte'
-  import { entries, loadLibrary } from './library.svelte.ts'
+  import Dialog from '../deck/Dialog.svelte'
+  import { choices } from '../deck/icons.ts'
+  import Icon from '../deck/Icon.svelte'
+  import { entries, loadLibrary } from '../deck/library.svelte.ts'
   import { forTile, shrink } from './pictures.ts'
   import ProgramPicker from './ProgramPicker.svelte'
-  import type { Tools } from './tools.svelte.ts'
+  import type { Tools } from '../deck/tools.svelte.ts'
 
   interface Props {
     icon: string
@@ -114,9 +114,10 @@
 
 <style>
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-  .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 8px; margin: 14px 0; }
-  .icons button { display: grid; place-items: center; height: 56px; border-radius: var(--round-small); background: var(--field); font-size: 30px; }
-  .icons button[aria-pressed='true'] { box-shadow: inset 0 0 0 3px var(--ink); }
+  .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; margin: 14px 0; }
+  .icons button { display: grid; place-items: center; height: 44px; border-radius: var(--round-small); font-size: 24px; }
+  .icons button:hover { background: var(--hover); }
+  .icons button[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--ink); }
   .icons p { grid-column: 1 / -1; }
   .typed { display: flex; gap: 10px; }
   .own { position: relative; display: inline-flex; margin-bottom: 12px; }

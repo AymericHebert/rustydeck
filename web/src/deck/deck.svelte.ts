@@ -14,6 +14,9 @@ export type Background = 'glass' | 'colour' | 'picture'
 export type Size = 'large' | 'normal' | 'small'
 /** One that comes with rustydeck, or the ID of the owner's own picture. */
 export type Wallpaper = { ready: string } | { picture: string }
+export const themes = { system: 'System', light: 'Light', dark: 'Dark' }
+/** Light or dark, on the iPad and in the window on the PC. `system` is as each of them has it. */
+export type Theme = keyof typeof themes
 
 /** Matches `Tile` in `src/deck.rs`, as `Page` does. */
 export interface Tile {
@@ -55,10 +58,7 @@ export interface Pc {
   setValue(tile: Tile, value: number): void
   /** The icon while a toggle is off, if it has its own. */
   iconWhenOff?(tile: Tile): string | undefined
-  readonly mayEdit: boolean
-  /** Asks the owner, at the PC, to allow editing. */
-  askToEdit(): void
-  /** Missing on the example page, which then can't change what tiles do. */
+  /** Missing on the example page. An iPad uses only the pictures. */
   readonly tools?: Tools
 }
 
@@ -85,19 +85,19 @@ const copyWithNewIds = (tile: Tile, id: string): Tile => ({
 })
 
 /** What is saved, and what Undo brings back. An action never changes, so the tiles alone say what they do. */
-export interface Saved { pages: Page[]; wallpaper: Wallpaper }
+export interface Saved { pages: Page[]; wallpaper: Wallpaper; theme: Theme }
+/** Also where the change was made, to go back there. */
+type Before = Saved & { page: number }
 
 export class Deck {
   pages = $state<Page[]>([])
   wallpaper = $state<Wallpaper>(standard)
+  theme = $state<Theme>('system')
   page = $state(0)
   tall = $state(false)
-  editing = $state(false)
   chosen = $state<string | null>(null)
   /** The ID of the folder that is open */
   openFolder = $state<string | null>(null)
-  /** The panel about the page or about the whole deck, while editing */
-  panel = $state<'page' | 'deck' | null>(null)
   actions = $state.raw<Record<string, Action>>({})
   /** By the ID of the tile */
   notices = $state<Record<string, Notice>>({})
@@ -105,13 +105,21 @@ export class Deck {
   message = $state('')
   /** An action that needs a yes first */
   question = $state.raw<{ name: string; yes: () => void } | null>(null)
-  /** Waiting until the owner allows editing on the PC */
-  waiting = $state(false)
-  /** What there was before each change, and the page that was in view */
-  private past = $state.raw<(Saved & { page: number })[]>([])
+  /** What there was before each change */
+  private past = $state.raw<Before[]>([])
+  /** What Undo took away */
+  private future = $state.raw<Before[]>([])
+  /** Copied with Ctrl+C, with everything that it does */
+  private copied = $state.raw<{ tile: Tile; w: number; h: number } | null>(null)
   private timers = new Map<string, ReturnType<typeof setTimeout>>()
 
-  constructor(readonly pc: Pc, readonly mixer = false) {}
+  /** `editing` is for the PC's own window: an iPad only uses the deck. */
+  constructor(readonly pc: Pc, { mixer = false, editing = false } = {}) {
+    this.mixer = mixer
+    this.editing = editing
+  }
+  readonly mixer: boolean
+  readonly editing: boolean
 
   /** The mixer comes after the last page of tiles. */
   get onMixer() {
@@ -137,10 +145,16 @@ export class Deck {
     return (this.folder?.inside ?? this.current?.tiles)?.find((t) => t.id === this.chosen)
   }
   get saved(): Saved {
-    return { pages: this.pages, wallpaper: this.wallpaper }
+    return { pages: this.pages, wallpaper: this.wallpaper, theme: this.theme }
   }
   get canUndo() {
     return this.past.length > 0
+  }
+  get canRedo() {
+    return this.future.length > 0
+  }
+  get canPaste() {
+    return this.copied !== null
   }
 
   layout(page: Page) {
@@ -155,16 +169,17 @@ export class Deck {
     this.page = Math.max(0, Math.min(this.names.length - 1, to))
     this.chosen = null
     this.openFolder = null
-    if (this.onMixer) this.editing = false
   }
 
   /** Shows something else, such as what the PC just sent. */
-  load({ pages, wallpaper }: Saved) {
+  load({ pages, wallpaper, theme }: Saved) {
     // Stays on the same page, also if there are more before it now
     const now = pages.findIndex((p) => p.id === this.current?.id)
     this.pages = pages
     this.wallpaper = wallpaper
+    this.theme = theme
     this.past = []
+    this.future = []
     this.go(now < 0 ? this.page : now)
   }
 
@@ -193,7 +208,7 @@ export class Deck {
     // A folder has done its job when something in it worked. A failure stays, to be read.
     if (ok && folder !== null) {
       setTimeout(() => {
-        if (this.openFolder === folder && !this.editing) this.openFolder = null
+        if (this.openFolder === folder) this.openFolder = null
       }, 500)
     }
   }
@@ -219,45 +234,55 @@ export class Deck {
 
   // ---- editing
 
-  /** Edits now, or asks for permission first. */
-  startEditing() {
-    if (this.onMixer || !this.current) return
-    if (this.pc.mayEdit) return this.edit(true)
-    this.waiting = true
-    this.pc.askToEdit()
-  }
-
-  edit(on: boolean) {
-    this.waiting = false
-    this.editing = on && !this.onMixer
-    this.chosen = null
-    this.openFolder = null
-    this.panel = null
-    if (!on) this.past = []
-  }
-
   choose(id: string | null) {
     this.chosen = id
-    if (id) this.panel = null
+  }
+
+  private get before(): Before {
+    return { ...($state.snapshot(this.saved) as Saved), page: this.page }
   }
 
   /** Call before a change. Gives back a way to forget it, if nothing changed after all. */
   remember() {
-    const before = this.past
-    this.past = [...before.slice(-49), { ...($state.snapshot(this.saved) as Saved), page: this.page }]
-    return () => (this.past = before)
+    const { past, future } = this
+    this.past = [...past.slice(-49), this.before]
+    this.future = []
+    return () => {
+      this.past = past
+      this.future = future
+    }
   }
 
   undo() {
     const last = this.past.at(-1)
     if (!last) return
-    this.pages = last.pages
-    this.wallpaper = last.wallpaper
+    // The page with the change, for Redo
+    this.future = [...this.future, { ...this.before, page: last.page }]
     this.past = this.past.slice(0, -1)
-    // Where the change was made, to see that it is gone
-    this.page = last.page
+    this.show(last)
+  }
+
+  redo() {
+    const next = this.future.at(-1)
+    if (!next) return
+    this.past = [...this.past, { ...this.before, page: next.page }]
+    this.future = this.future.slice(0, -1)
+    this.show(next)
+  }
+
+  private show({ pages, wallpaper, theme, page }: Before) {
+    this.pages = pages
+    this.wallpaper = wallpaper
+    this.theme = theme
+    // Where the change was made, to see it
+    this.page = Math.min(page, pages.length - 1)
     if (!this.folder) this.openFolder = null
     if (!this.tile) this.chosen = null
+  }
+
+  setTheme(theme: Theme) {
+    this.remember()
+    this.theme = theme
   }
 
   setWallpaper(wallpaper: Wallpaper) {
@@ -336,12 +361,41 @@ export class Deck {
 
   duplicate(tile: Tile) {
     const copy = copyWithNewIds($state.snapshot(tile) as Tile, newId())
-    if (!this.insert(copy, tile.id)) return false
+    if (!this.insert(copy, { like: tile.id })) return false
     this.chosen = copy.id
     return true
   }
 
-  private insert(tile: Tile, like?: string) {
+  copy(tile: Tile) {
+    const spot = this.folder ? undefined : this.current && this.layout(this.current)[tile.id]
+    this.copied = { tile: $state.snapshot(tile) as Tile, w: spot?.w ?? 1, h: spot?.h ?? 1 }
+  }
+
+  /** On the page in view, or in the open folder. Says whether there was room. */
+  paste() {
+    if (!this.copied) return false
+    const { tile, w, h } = this.copied
+    const copy = copyWithNewIds(tile, newId())
+    // A smaller one is better than none
+    if (!this.insert(copy, { w, h }) && !this.insert(copy)) return false
+    this.chosen = copy.id
+    return true
+  }
+
+  /** One place further, for the arrow keys. With `size`, the tile grows or shrinks instead. */
+  nudge(dx: number, dy: number, size = false) {
+    const { current: page, tile } = this
+    const spot = page && tile && !this.folder && this.layout(page)[tile.id]
+    if (!spot) return false
+    const small = least(tile.kind)
+    if (size) return spot.w + dx >= small.w && spot.h + dy >= small.h && spot.x + spot.w + dx <= this.grid.cols && spot.y + spot.h + dy <= this.grid.rows && this.resize(tile.id, spot.w + dx, spot.h + dy)
+    const forget = this.remember()
+    const fits = this.put(tile.id, { ...spot, x: spot.x + dx, y: spot.y + dy }, $state.snapshot(this.layout(page)))
+    if (!fits) forget()
+    return fits
+  }
+
+  private insert(tile: Tile, { like, ...size }: { like?: string; w?: number; h?: number } = {}) {
     const page = this.current
     const folder = this.folder
     if (!page) return false
@@ -352,7 +406,7 @@ export class Deck {
       folder.inside!.splice(at < 0 ? folder.inside!.length : at + 1, 0, tile)
       return true
     }
-    const { w, h } = least(tile.kind)
+    const { w, h } = { ...least(tile.kind), ...size }
     const room = this.room(page, w, h, like)
     if (!room) return false
     this.remember()
@@ -444,9 +498,8 @@ export class Deck {
     this.go(Math.min(this.page, this.pages.length - 1))
   }
 
-  movePage(by: -1 | 1) {
-    const to = this.page + by
-    if (to < 0 || to >= this.pages.length) return
+  movePage(to: number) {
+    if (to < 0 || to >= this.pages.length || to === this.page) return
     this.remember()
     this.pages.splice(to, 0, ...this.pages.splice(this.page, 1))
     this.page = to

@@ -1,10 +1,10 @@
 <script lang="ts">
   // Chooses what a tile does, or one step of a macro.
-  import { type Content, type Deed, deedOf, deeds, joinKeys, keyGroups, menu, modifiers, splitKeys, suggest, systems } from './actions.ts'
+  import { type Content, type Deed, deedOf, deeds, joinKeys, keyGroups, menu, modifiers, splitKeys, suggest, systems } from '../deck/actions.ts'
   import DeedForm from './DeedForm.svelte'
-  import Icon from './Icon.svelte'
+  import Icon from '../deck/Icon.svelte'
   import ProgramPicker from './ProgramPicker.svelte'
-  import type { Program, Tools } from './tools.svelte.ts'
+  import type { Program, Tools } from '../deck/tools.svelte.ts'
 
   interface Props {
     tools: Tools
@@ -207,15 +207,15 @@
   .kinds { padding-bottom: 14px; border-bottom: 1px solid var(--track); }
   .stack { display: grid; gap: 6px; }
   .line { display: flex; align-items: center; gap: 12px; min-height: var(--finger); }
-  .line input { width: 24px; height: 24px; accent-color: var(--ink); }
+  .line input { width: 16px; height: 16px; accent-color: var(--ink); }
   .form > .chip { justify-self: start; }
-  select { width: auto; flex: 1 1 180px; }
+  .form .chips select { width: auto; flex: 0 1 200px; }
   .shortcut { font-size: var(--text-title); }
   .steps { display: grid; gap: 8px; padding: 0; list-style: none; }
-  .step { display: flex; align-items: center; gap: 4px; border-radius: var(--round-small); background: var(--field); }
-  .step button { display: grid; place-items: center; min-width: var(--finger); min-height: 50px; font-size: 20px; }
+  .step { display: flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: var(--round-small); background: var(--control); }
+  .step button { display: grid; place-items: center; min-width: var(--finger); min-height: 38px; font-size: 16px; }
   .step .summary { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0 14px; font-size: inherit; text-align: left; }
-  .summary :global(.icon) { font-size: 24px; }
+  .summary :global(.icon) { font-size: 18px; }
   .summary span:last-child { min-width: 0; overflow-wrap: anywhere; }
   .inner { margin: 10px 0 14px; padding-left: 14px; border-left: 3px solid var(--track); }
   .problem { color: var(--danger); }

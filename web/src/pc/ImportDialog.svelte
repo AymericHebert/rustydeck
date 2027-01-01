@@ -1,12 +1,14 @@
 <script lang="ts">
   // Shows what imported pages would do, before they can do it.
   import { onMount } from 'svelte'
-  import type { Action } from './actions.ts'
-  import type { Deck, Page } from './deck.svelte.ts'
-  import Dialog from './Dialog.svelte'
+  import type { Action } from '../deck/actions.ts'
+  import type { Page } from '../deck/deck.svelte.ts'
+  import Dialog from '../deck/Dialog.svelte'
+  import type { Desk } from './desk.svelte.ts'
   import { harmless, inspect, withQuestions } from './transfer.ts'
 
-  const { deck, file, close }: { deck: Deck; file: File; close: () => void } = $props()
+  const { desk, file, close }: { desk: Desk; file: File; close: () => void } = $props()
+  const deck = $derived(desk.deck)
 
   let found = $state.raw<{ pages: Page[]; actions: Record<string, Action> } | null>(null)
   let problem = $state('')
@@ -15,8 +17,10 @@
   function add(deeds: boolean) {
     const { pages, actions } = found!
     const added = deeds ? deck.addPages(pages, withQuestions(actions)) : deck.addPages(harmless(pages))
-    if (added) close()
-    else problem = 'There is no room for these pages. A deck holds 20.'
+    if (added) {
+      desk.view = 'deck'
+      close()
+    } else problem = 'There is no room for these pages. A deck holds 20.'
   }
   const count = $derived(found?.pages.length === 1 ? 'page' : `${found?.pages.length} pages`)
 </script>

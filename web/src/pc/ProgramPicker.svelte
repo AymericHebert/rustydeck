@@ -3,8 +3,8 @@
   import { onMount } from 'svelte'
   import type { Attachment } from 'svelte/attachments'
   import { SvelteMap } from 'svelte/reactivity'
-  import Icon from './Icon.svelte'
-  import type { Program, Tools } from './tools.svelte.ts'
+  import Icon from '../deck/Icon.svelte'
+  import type { Program, Tools } from '../deck/tools.svelte.ts'
 
   interface Props {
     tools: Tools
@@ -71,11 +71,12 @@
 
 <style>
   .programs { display: grid; gap: 12px; }
-  .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
-  .list button { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-radius: var(--round-small); background: var(--field); text-align: left; }
-  .list button[aria-pressed='true'] { box-shadow: inset 0 0 0 3px var(--ink); }
+  .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 2px; }
+  .list button { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 10px; border-radius: var(--round-small); text-align: left; }
+  .list button:hover { background: var(--hover); }
+  .list button[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--ink); }
   .list span { min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
-  .list img, .list :global(.icon) { flex: none; width: 36px; height: 36px; font-size: 30px; }
+  .list img, .list :global(.icon) { flex: none; width: 26px; height: 26px; font-size: 24px; }
   .again { text-decoration: underline; min-height: var(--finger); }
   .problem { color: var(--danger); }
 </style>

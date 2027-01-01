@@ -9,7 +9,7 @@ export type Content =
   | { do: 'macro'; steps: Content[] }
   | { do: 'system'; what: string }
 
-/** The iPad knows only the name, unless it may edit. */
+/** The iPad knows only the name. */
 export type Action = { name: string; /** Ask before doing it */ confirm?: boolean } & (Content | { do?: undefined })
 
 /** What the editor offers. Some are the same kind of action, but are chosen in another way. */

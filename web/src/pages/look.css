@@ -1,4 +1,4 @@
-/* The PC page and the page about the certificate: the glass of the deck, on a page that scrolls. */
+/* The page about the certificate: the glass of the deck, on a page that scrolls. */
 @import '../deck/tokens.css';
 
 *, ::before, ::after { box-sizing: border-box; margin: 0; }

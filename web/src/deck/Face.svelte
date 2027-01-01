@@ -1,0 +1,54 @@
+<script lang="ts">
+  // What is on a tile, on the iPad and in the PC's window.
+  import { onMount, type Snippet } from 'svelte'
+  import type { Deck, Tile } from './deck.svelte.ts'
+  import { clock, day, percent } from './format.ts'
+  import Icon from './Icon.svelte'
+
+  interface Props { deck: Deck; tile: Tile; /** Draws the kinds of tile that this file doesn't know */ extra?: Snippet<[Tile]> }
+  const { deck, tile, extra }: Props = $props()
+
+  const url = (id: string) => deck.pc.tools?.url(id)
+  const shown = $derived(deck.shown(tile))
+  const own = $derived(tile.picture && shown.icon === tile.icon ? url(tile.picture) : undefined)
+
+  let now = $state(new Date())
+  onMount(() => {
+    if (tile.kind !== 'clock') return
+    const timer = setInterval(() => (now = new Date()), 1000)
+    return () => clearInterval(timer)
+  })
+</script>
+
+{#if tile.kind === 'clock'}
+  <div class="clock"><strong>{clock(now)}</strong><span>{day(now)}</span></div>
+{:else if tile.kind === 'slider' || tile.kind === 'channel'}
+  <div class="fader">
+    <strong>{deck.pc.isOn(tile) ? percent(deck.pc.value(tile)) : 'Off'}</strong>
+    <div class="rail" data-track><i class="fill"></i><i class="knob"></i></div>
+    <span class="one-line">{tile.label}</span>
+  </div>
+{:else if tile.kind === 'button' || tile.kind === 'toggle' || tile.kind === 'folder'}
+  {#if own && tile.background === 'picture'}<img class="filling" src={own} alt="" />{/if}
+  <div class="plain">
+    {#if own && tile.background === 'picture'}
+      <span></span>
+    {:else if own}
+      <img class="tile-picture" src={own} alt="" />
+    {:else if tile.kind === 'folder' && tile.inside?.length && shown.text === tile.label}
+      <span class="minis">
+        {#each tile.inside as small (small.id)}
+          {const picture = $derived(small.picture && url(small.picture))}
+          <i data-tone={small.tone}>{#if picture}<img src={picture} alt="" />{:else}<Icon name={small.icon} />{/if}</i>
+        {/each}
+      </span>
+    {:else}
+      <span class="tile-icon"><Icon name={shown.icon} /></span>
+    {/if}
+    {#if tile.kind === 'toggle'}<i class="switch"></i>{/if}
+    <span class="label">{shown.text}</span>
+    {#if tile.does.up || tile.does.down}<span class="more"><Icon name="caret-up" /><Icon name="caret-down" /></span>{/if}
+  </div>
+{:else}
+  {@render extra?.(tile)}
+{/if}

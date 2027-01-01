@@ -1,6 +1,6 @@
 // Exported pages: one file with the pages, what their tiles do, and their pictures. Matches `Exported` in `src/edit.rs`.
-import { type Action, explain, needsYes } from './actions.ts'
-import type { Deck, Gesture, Page, Tile } from './deck.svelte.ts'
+import { type Action, explain, needsYes } from '../deck/actions.ts'
+import type { Deck, Gesture, Page, Tile } from '../deck/deck.svelte.ts'
 
 const VERSION = 2
 
@@ -28,21 +28,14 @@ export async function exportPages(deck: Deck, pages: Page[]): Promise<File> {
   return new File([JSON.stringify({ rustydeck: VERSION, pages, actions, pictures }, null, 1)], `rustydeck ${safe}.json`, { type: 'application/json' })
 }
 
-/** The iPad's Share window can save to Files. On a PC, the browser saves it to Downloads. */
-export async function save(file: File) {
-  if (navigator.maxTouchPoints > 0 && navigator.canShare?.({ files: [file] })) {
-    try {
-      return await navigator.share({ files: [file] })
-    } catch (e) {
-      if ((e as Error).name === 'AbortError') return
-    }
-  }
+/** The browser saves it to Downloads. */
+export function save(file: File) {
   const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name })
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
 }
 
-const gestures: Record<Gesture, string> = { tap: 'Tap', hold: 'Hold', up: 'Swipe up', down: 'Swipe down' }
+export const gestures: Record<Gesture, string> = { tap: 'Tap', hold: 'Hold', up: 'Swipe up', down: 'Swipe down' }
 
 /** What the tiles of a page really do, for the owner to read before it can happen. */
 export function inspect(page: Page, actions: Record<string, Action>) {

@@ -120,10 +120,13 @@ export async function looksRight(ipad: Ipad, pages: string[], name: string) {
   await ipad.settled()
 }
 
-/** Makes a code on the PC page, and gives it. */
+/** The rows on the left of the PC's window. */
+export const side = (pc: Page) => pc.getByRole('navigation', { name: 'rustydeck' })
+
+/** Makes a code in the PC's window, and gives it. */
 export async function makeCode(pc: Page) {
   if (!pc.url().startsWith(home)) await pc.goto(`${home}/pc`)
-  await pc.getByRole('button', { name: 'Add an iPad' }).click()
+  await side(pc).getByRole('button', { name: 'Add an iPad' }).click()
   return (await pc.locator('.digits').textContent())!
 }
 
@@ -133,7 +136,7 @@ export async function pair(pc: Page, ipad: Page) {
   await ipad.goto(`${deck}/`)
   await ipad.getByLabel('Code from the PC').fill(code)
   await ipad.getByRole('dialog', { name: 'Put rustydeck on your Home Screen' }).getByRole('button', { name: 'OK' }).click()
-  await pc.getByText('is paired').waitFor()
+  await pc.getByText('is paired', { exact: false }).first().waitFor()
   await pc.getByRole('button', { name: 'Done' }).click()
 }
 

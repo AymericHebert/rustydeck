@@ -1,9 +1,9 @@
 <script lang="ts">
   // What one gesture of a tile does.
-  import type { Content, Deed } from './actions.ts'
+  import type { Content, Deed } from '../deck/actions.ts'
   import DeedForm from './DeedForm.svelte'
-  import Dialog from './Dialog.svelte'
-  import type { Program, Tools } from './tools.svelte.ts'
+  import Dialog from '../deck/Dialog.svelte'
+  import type { Program, Tools } from '../deck/tools.svelte.ts'
 
   interface Props {
     title: string

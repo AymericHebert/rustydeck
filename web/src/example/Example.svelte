@@ -10,9 +10,9 @@
   import { actions, type Example, pages } from './plan.ts'
   import { graph, pc } from './pretend.svelte.ts'
 
-  const deck = new Deck(pc, true)
+  const deck = new Deck(pc, { mixer: true })
   deck.actions = actions
-  deck.load({ pages, wallpaper: standard })
+  deck.load({ pages, wallpaper: standard, theme: 'system' })
   onMount(() => pc.start())
 
   /** Three quarters of a circle with radius 42. */

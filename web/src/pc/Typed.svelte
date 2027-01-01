@@ -1,6 +1,6 @@
 <script lang="ts">
   // A name in a panel. All that is typed in one go is one step for Undo.
-  import type { Deck } from './deck.svelte.ts'
+  import type { Deck } from '../deck/deck.svelte.ts'
 
   interface Props { label: string; value: string; deck: Deck; change: (text: string) => void; /** Goes back to the old name if it is left empty */ needed?: boolean }
   const { label, value, deck, change, needed = false }: Props = $props()
@@ -10,7 +10,7 @@
   let before = ''
 </script>
 
-<div class="part">
+<div class="pair">
   <label for={id}>{label}</label>
   <input
     {id}
@@ -35,7 +35,6 @@
         e.currentTarget.value = before
         if (typed) change(before)
       }
-      scrollTo(0, 0)
     }}
   />
 </div>

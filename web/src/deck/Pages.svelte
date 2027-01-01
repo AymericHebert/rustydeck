@@ -11,8 +11,12 @@
     deck: Deck
     face: Snippet<[TileData]>
     mixer?: Snippet
+    /** A right click on a tile, or beside them, in the PC's window */
+    menu?: (e: MouseEvent, tile?: TileData) => void
+    /** A double click on a tile there */
+    open?: (tile: TileData) => void
   }
-  const { deck, face, mixer }: Props = $props()
+  const { deck, face, mixer, menu, open }: Props = $props()
 
   // The same as in the CSS, in points
   const token = (name: string) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name))
@@ -29,7 +33,7 @@
   }
   const now = $derived(measure(deck.grid))
   let node: HTMLDivElement
-  /** The PC's browser shows the iPad smaller than it is. Fingers and mice are measured on the screen. */
+  /** The PC's window shows the iPad smaller than it is. Fingers and mice are measured on the screen. */
   const shrunk = () => node.getBoundingClientRect().width / width || 1
   const size = (cells: number, one: number) => cells * one + (cells - 1) * gap
 
@@ -38,7 +42,8 @@
   let drag = $state<{ id: number; x: number; y: number; at: number; by: number; speed: number; going: boolean } | null>(null)
 
   function down(e: PointerEvent) {
-    if (drag || e.button !== 0 || (e.target as Element).closest('[data-keeps-finger]')) return
+    // In the PC's window, the pages are chosen from a list
+    if (deck.editing || drag || e.button !== 0 || (e.target as Element).closest('[data-keeps-finger]')) return
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, by: 0, speed: 0, going: false }
   }
   function move(e: PointerEvent) {
@@ -157,7 +162,7 @@
     {#each deck.pages as page, n (page.id)}
       {const places = $derived(measure(deck.gridOf(page)))}
       <section class="page" data-tiles={page.size ?? 'normal'} aria-label={page.name} inert={n !== deck.page || undefined}>
-        <div class="floor" {@attach touch(() => ({ hold: () => deck.editing || deck.startEditing(), tap: () => deck.choose(null) }))}></div>
+        <div class="floor" {@attach touch(() => ({ tap: () => deck.choose(null) }))} oncontextmenu={menu}></div>
         {#if width}
           {#if deck.editing}
             {#each { length: places.cols * places.rows }, i}
@@ -188,7 +193,8 @@
                     class="grip"
                     type="button"
                     aria-label="Change {tile.label}"
-                    data-keeps-finger
+                    oncontextmenu={menu && ((e) => menu(e, tile))}
+                    ondblclick={open && (() => open(tile))}
                     {@attach touch(() => ({
                       tap: () => deck.choose(tile.id),
                       slide: (dx, dy) => pull(page, tile, false, dx, dy),
@@ -198,7 +204,6 @@
                   ></button>
                   <div
                     class="corner"
-                    data-keeps-finger
                     {@attach touch(() => ({ slide: (dx, dy) => pull(page, tile, true, dx, dy), end: () => drop(page), allWays: true }))}
                   ></div>
                 {/if}
@@ -213,7 +218,7 @@
 
   {#if deck.folder}
     {const folder = $derived(deck.folder)}
-    <div class={['folder', { aside: deck.editing }]} data-keeps-finger data-tiles={deck.current?.size ?? 'normal'}>
+    <div class="folder" data-keeps-finger data-tiles={deck.current?.size ?? 'normal'}>
       <button class="away" type="button" aria-label="Close folder" onclick={() => (deck.openFolder = null)}></button>
       <div class="inside" role="dialog" aria-label={folder.label} style:--cell-w="{now.w}px" style:--cell-h="{now.h}px" style:--gap="{gap}px">
         <h2>{folder.label}</h2>
@@ -227,12 +232,14 @@
                 class="grip"
                 type="button"
                 aria-label="Change {tile.label}"
+                oncontextmenu={menu && ((e) => menu(e, tile))}
+                ondblclick={open && (() => open(tile))}
                 {@attach touch(() => ({ tap: () => deck.choose(tile.id), slide: (dx, dy) => carry(tile, dx, dy), end: putDown, allWays: true }))}
               ></button>
             {/if}
           </div>
         {:else}
-          <p>{deck.editing ? 'Nothing in it yet. Press “Add tile” below.' : 'This folder is empty.'}</p>
+          <p>{deck.editing ? 'Nothing in it yet. Choose something from “Add a tile”.' : 'This folder is empty.'}</p>
         {/each}
       </div>
     </div>
@@ -252,11 +259,10 @@
   .lifted { z-index: 3; transition: none; }
   .chosen { z-index: 2; }
   .hold { width: 100%; height: 100%; }
-  .grip { position: absolute; inset: 0; width: 100%; height: 100%; background: none; }
-  .corner { position: absolute; right: -10px; bottom: -10px; width: 48px; height: 48px; }
+  .grip { position: absolute; inset: 0; width: 100%; height: 100%; background: none; cursor: grab; }
+  .lifted .grip { cursor: grabbing; }
+  .corner { position: absolute; right: -10px; bottom: -10px; width: 48px; height: 48px; cursor: nwse-resize; }
   .folder { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; }
-  /* Beside the panel about the chosen tile */
-  .folder.aside { justify-items: start; padding-left: var(--pad); }
   .small { position: relative; min-width: 0; min-height: 0; }
   .inside p { grid-column: 1 / -1; align-self: center; padding: 0 8px; }
   .away { position: absolute; inset: 0; width: 100%; height: 100%; background: none; }
