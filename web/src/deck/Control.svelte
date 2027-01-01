@@ -2,7 +2,7 @@
   // Anything with a value from 0 to 1: faders, sliders, dials and the seek bar. Moves along with the finger and never jumps.
   import type { Snippet } from 'svelte'
   import type { HTMLAttributes } from 'svelte/elements'
-  import { touch } from './touch.ts'
+  import { type Holding, touch } from './touch.ts'
 
   interface Props extends HTMLAttributes<HTMLDivElement> {
     label: string
@@ -13,9 +13,10 @@
     axis?: 'up' | 'sideways' | 'turn'
     tap?: () => void
     hold?: () => void
+    holding?: (now: Holding) => void
     children: Snippet
   }
-  const { label, value, text, set, axis = 'up', tap, hold, children, ...rest }: Props = $props()
+  const { label, value, text, set, axis = 'up', tap, hold, holding, children, ...rest }: Props = $props()
 
   /** How far a dial turns, in degrees. */
   const TURN = 270
@@ -62,6 +63,7 @@
     press: (on) => (held = on),
     tap,
     hold,
+    holding,
     slide,
     allWays: axis !== 'up',
   }))}

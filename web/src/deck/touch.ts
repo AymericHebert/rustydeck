@@ -2,13 +2,18 @@ import type { Attachment } from 'svelte/attachments'
 
 /** A finger that moves less than this is still a tap. */
 const SLOP = 10
-const HOLD = 450
+/** How long a hold takes, in milliseconds */
+export const HOLD = 450
 const SWIPE = 36
+
+export type Holding = 'waiting' | 'done' | null
 
 export interface Touch {
   press?: (on: boolean, x: number, y: number) => void
   tap?: () => void
   hold?: () => void
+  /** For showing how far a hold is: it has begun, it has just worked, or it became something else. */
+  holding?: (now: Holding) => void
   swipe?: (way: 'up' | 'down') => void
   /** Follows the finger, in pixels since the last call. */
   slide?: (dx: number, dy: number, event: PointerEvent) => void
@@ -37,10 +42,12 @@ export function touch(read: () => Touch): Attachment<HTMLElement> {
       const box = node.getBoundingClientRect()
       press?.(true, e.clientX - box.left, e.clientY - box.top)
       if (!hold) return
+      read().holding?.('waiting')
       Object.assign(finger, {
         timer: setTimeout(() => {
           finger.phase = 'held'
           read().press?.(false, 0, 0)
+          read().holding?.('done')
           hold()
         }, HOLD),
       })
@@ -49,10 +56,11 @@ export function touch(read: () => Touch): Attachment<HTMLElement> {
     function move(e: PointerEvent) {
       const finger = fingers.get(e.pointerId)
       if (!finger) return
-      const { press, swipe, slide, allWays } = read()
+      const { press, swipe, slide, allWays, holding } = read()
       const way = direction(e.clientX - finger.x, e.clientY - finger.y)
       if (finger.phase === 'pressed' && way) {
         clearTimeout(finger.timer)
+        holding?.(null)
         if (slide && (allWays || way === 'y')) finger.phase = 'sliding'
         else {
           finger.phase = swipe && way === 'y' ? 'swiping' : 'over'
@@ -80,7 +88,8 @@ export function touch(read: () => Touch): Attachment<HTMLElement> {
       if (!finger) return
       fingers.delete(e.pointerId)
       clearTimeout(finger.timer)
-      const { press, tap, end } = read()
+      const { press, tap, end, holding } = read()
+      if (finger.phase === 'pressed') holding?.(null)
       if (finger.phase === 'pressed' || finger.phase === 'sliding') press?.(false, 0, 0)
       if (finger.phase === 'sliding') end?.()
       if (finger.phase === 'pressed' && e.type === 'pointerup') tap?.()

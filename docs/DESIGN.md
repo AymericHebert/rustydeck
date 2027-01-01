@@ -87,6 +87,7 @@ Pairing and the page about the certificate have the same picture, with their tex
 | What | How |
 |---|---|
 | Under a finger | At once (`--time-press`): the tile shrinks to 95% and brightens, then springs back (`--spring`) |
+| Holding | A line in the tile's colour runs around it, and closes when the hold counts. It starts after 0.1 s, so a tap shows nothing of it. Only on tiles that do something when held |
 | Tiles moving, panels | `--time-move` with `--ease` |
 | Pages | Follow the finger, then `--time-page` with `--ease` |
 

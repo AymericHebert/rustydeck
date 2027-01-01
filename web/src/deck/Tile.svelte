@@ -5,7 +5,7 @@
   import { type Deck, type Gesture, type Tile } from './deck.svelte.ts'
   import type { Spot } from './layout.ts'
   import { percent } from './format.ts'
-  import { touch } from './touch.ts'
+  import { HOLD, type Holding, touch } from './touch.ts'
 
   interface Props { deck: Deck; tile: Tile; spot: Spot; children: Snippet }
   const { deck, tile, spot, children }: Props = $props()
@@ -13,6 +13,7 @@
   let pressed = $state(false)
   let x = $state(0)
   let y = $state(0)
+  let holding = $state<Holding>(null)
   const notice = $derived(deck.notices[tile.id])
   const on = $derived(deck.pc.isOn(tile))
   const look = $derived({
@@ -29,6 +30,13 @@
   const text = $derived(on ? String(percent(value)) : 'Off')
 </script>
 
+<!-- A line runs around the tile, and closes when the hold counts -->
+{#snippet ring()}
+  {#if holding}
+    <svg class="holding" data-holding={holding} style:--hold="{HOLD}ms" aria-hidden="true"><rect pathLength="1" /></svg>
+  {/if}
+{/snippet}
+
 {#if tile.kind === 'slider' || tile.kind === 'dial' || tile.kind === 'channel'}
   <Control
     {...look}
@@ -38,9 +46,11 @@
     axis={tile.kind === 'dial' ? 'turn' : 'up'}
     tap={can('tap')}
     hold={can('hold')}
+    holding={(now) => (holding = now)}
     set={(v) => deck.pc.setValue(tile, v)}
   >
     {@render children()}
+    {@render ring()}
   </Control>
 {:else if tile.kind === 'button' || tile.kind === 'toggle' || tile.kind === 'folder'}
   <button
@@ -58,10 +68,12 @@
       },
       tap: can('tap'),
       hold: can('hold'),
+      holding: (now) => (holding = now),
       swipe: tile.does.up || tile.does.down ? (way) => deck.act(tile, way) : undefined,
     }))}
   >
     {@render children()}
+    {@render ring()}
   </button>
 {:else}
   <div {...look}>{@render children()}</div>

@@ -9,6 +9,12 @@
   .tile { border-radius: var(--round-tile); transition: scale var(--time-move) var(--spring), background-color 0.2s; }
   .tile[data-pressed]:is(button) { scale: 0.95; background: var(--pane-pressed); transition-duration: var(--time-press); }
 
+  /* Only on tiles that do something when held. It starts a little later, so that a tap shows nothing of it */
+  .holding { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--tone); stroke-width: 5; pointer-events: none; }
+  .holding rect { x: 2.5px; y: 2.5px; width: calc(100% - 5px); height: calc(100% - 5px); rx: calc(var(--round-tile) - 2.5px); stroke-dasharray: 1; stroke-dashoffset: 1; animation: deck-hold calc(var(--hold) - 0.1s) linear 0.1s forwards; }
+  .holding[data-holding='done'] rect { stroke-dashoffset: 0; animation: deck-held 0.45s var(--ease) forwards; }
+  [data-background='picture'] .holding { stroke: #fff; }
+
   .plain { position: absolute; inset: 16px 16px 15px var(--inset); display: flex; flex-direction: column; justify-content: space-between; }
   .tile-icon { font-size: 42px; color: var(--tone); }
   .tile-picture { width: 52px; height: 52px; object-fit: contain; object-position: left; }
@@ -147,6 +153,8 @@
   .column[data-muted] .rail i:not(.knob) { background: var(--soft); opacity: 0.4; }
   .column p { max-width: 100%; margin-top: 8px; font-size: 15px; color: var(--soft); }
 }
+@keyframes deck-hold { to { stroke-dashoffset: 0; } }
+@keyframes deck-held { 30% { stroke-width: 12; opacity: 1; } to { stroke-width: 5; opacity: 0; } }
 @keyframes deck-in { from { opacity: 0; scale: 0.94; } }
 @keyframes deck-no { 25% { translate: -6px; } 75% { translate: 6px; } }
 @media (orientation: portrait) {
