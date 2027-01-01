@@ -15,18 +15,26 @@
 - **Values never jump.** A fader moves along with the finger from where it was, and a tap doesn't change it. rustymix does the same with its number boxes.
 - **Upright has its own arrangement.** It is made from the sideways one by itself, and can then be edited apart from it. Phase 2's saved layouts need room for both.
 - **A moved tile pushes others to the nearest free place.** If they don't fit, the move is refused.
-- **Each design has its own font and icon weight.** Glass: Figtree. Console: B612, made for aircraft screens. Blocks: Archivo, narrow and heavy.
+- **The theme is changed in edit mode** (System, Light, Dark), until there is a page for settings.
+
+### The owner's choice
+
+**Glass**, with its own mixer and its side panel for editing. Console (the icon as a real-looking control desk) and Blocks (flat colour with huge
+numbers) were removed. They are still in the history, in commit `0e7e37a`.
 
 ### Results
 
-| Question | Automated (Chromium or Edge, touch) | On the iPad |
-|---|---|---|
-| Tap, hold, swipe up and down, sideways to change page | Yes | Not tested |
-| Two faders at once | Yes | Not tested |
-| Move, resize, undo, rename, duplicate, delete | Yes | Not tested |
-| Nothing overlaps or is cut off, light and dark, sideways and upright | Yes | Not tested |
-| Glass stays smooth with many frosted tiles | Can't be judged there | Not tested |
-| The iPad's keyboard while renaming a tile | Not possible there | Not tested |
+Asked what bothered them on the iPad with version 0.2.0, the owner answered **nothing**. The choices offered were: not smooth, touch went wrong, and hard
+to read or reach, which includes the keyboard. They weren't asked about each point below one by one.
+
+| Checked automatically with real touch events, in Chromium and in Edge on Windows |
+|---|
+| Tap, hold, swipe up and down, sideways to change page |
+| Two faders at once |
+| Move, resize, undo, rename, duplicate, delete |
+| Nothing overlaps or is cut off, light and dark, sideways and upright |
+
+Version 0.3.0 is Glass alone, without the bar on top. It was checked automatically, but the owner hasn't tried it yet.
 
 ## Phase 0
 

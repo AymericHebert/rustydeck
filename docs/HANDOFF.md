@@ -1,59 +1,50 @@
 # Handoff
 
-**State:** Phase 1 is built, and waits for the owner to choose a design. Nothing of it was tried on the iPad yet. `docs/DESIGN.md` doesn't
-exist, because it records the chosen design.
+**State:** Phase 1 is complete. The owner chose the design Glass, recorded in `docs/DESIGN.md`. Phase 2 has not started.
 
 ## What works
 
-Three designs with a pretend PC behind them, made for the owner's iPad (1366x992 points sideways, 1024x1334 upright):
-
-| Design | Idea | Edit mode |
-|---|---|---|
-| **Glass** | rustymix's sibling: frosted panes over a picture, thin lines | A sheet beside the tile |
-| **Console** | The icon come to life: a screen on top, with real-looking keys, knobs and faders | The screen becomes the editor |
-| **Blocks** | A poster: flat colour from edge to edge, numbers as large as their tile. A tile is its own slider | A tray at the bottom |
-
-Each has two deck pages, a folder, the mixer, now playing, and edit mode, in light and dark. The bar on top switches design and theme, and can be hidden.
-Checked with real touch events in Chromium. `docs/DECISIONS.md` says what was checked and what wasn't.
+The deck in its final look, with a pretend PC behind it: two pages of tiles, a folder, the mixer, now playing, and edit mode, in light and dark,
+sideways and upright. `docs/DECISIONS.md` says what was checked, and how.
 
 ## What doesn't
 
 - Nothing controls the PC. Actions only say what they would do. "Backup" always fails, to show what a failure looks like.
-- Changes to tiles are gone after closing the page. Only the chosen design and theme are remembered.
+- No pairing. Plain `http` still serves everything. Phase 2 reduces it to installing the certificate.
+- Changes to tiles are gone after closing the page. Only the theme is remembered.
 - In the editor, what a tap, hold or swipe does is shown but can't be changed. Own pictures, page settings and dragging apps between mixer
   channels are missing. Those are Phases 3 and 5.
 - A tile can't be dropped onto a much larger one if that has nowhere to go. It springs back without saying why.
+- The PC page still has the plain look of Phase 0, and offers **Name** first, not **Secure (https)**. Phase 2 replaces it with the guided setup.
+- The deck doesn't use the live connection yet. Only the page at `/test` does.
 
 ## Where things are
 
 | Path | What |
 |---|---|
-| `web/src/designs/Designs.svelte` | First page: the bar on top and the choice of three |
-| `web/src/designs/Glass.svelte`, `Console.svelte`, `Blocks.svelte`, and a `.css` each | How each design looks. Only these differ |
-| `web/src/designs/Pages.svelte`, `Tile.svelte`, `Control.svelte`, `Editor.svelte` | Shared: swiping, moving and resizing, tiles, faders and dials, the edit panel |
-| `web/src/designs/touch.ts`, `layout.ts`, `deck.svelte.ts` | Shared: fingers, where tiles go, pages with undo |
-| `web/src/designs/pc.svelte.ts`, `plans.ts` | The pretend PC and the example pages. Phase 2 replaces them |
-| `web/e2e/designs.ts` | Uses all three with touches. Pictures of every page land in `web/test-results` |
-| `web/src/Test.svelte`, `web/e2e/connection.ts` | Phase 0's test page, now at `/test`, and its checks |
+| `web/src/deck/tokens.css` | The design in variables |
+| `web/src/deck/App.svelte`, `deck.css` | The deck, every kind of tile, and the mixer |
+| `web/src/deck/Pages.svelte`, `Tile.svelte`, `Control.svelte`, `Editor.svelte` | Swiping, moving and resizing; tiles; faders and dials; the editing panel |
+| `web/src/deck/touch.ts`, `layout.ts`, `deck.svelte.ts` | Fingers; where tiles go; pages with undo |
+| `web/src/deck/pc.svelte.ts`, `plan.ts` | The pretend PC and the example pages. Phase 2 replaces the actions and pages, Phases 4 and 5 the rest |
+| `web/src/live.ts` | The connection that comes back by itself |
+| `web/src/Test.svelte`, `Pc.svelte`, `look.css` | The connection test at `/test`, and the PC page |
+| `web/e2e/deck.ts`, `connection.ts` | Use the real program in a real browser. Pictures of every page land in `web/test-results` |
+| `src/main.rs`, `server.rs`, `net.rs`, `cert.rs`, `video.rs`, `state.rs`, `platform_windows.rs` | Start; pages and `guard`, which checks every request; who may connect; certificate; video test; test reports; tray icon |
 
-The rest is as in Phase 0: `src/main.rs` (start), `src/server.rs` (pages and `guard`), `src/net.rs`, `src/cert.rs`, `src/video.rs`,
-`src/state.rs`, `src/platform_windows.rs`.
+`.github/workflows/build.yml` runs on pull requests. Its artifact `rustydeck` is the program for the owner to try. `release.yml` is started by hand.
 
 ## Good to know
 
-- `font-stretch` with a percentage must not stand in the same rule as `font`. The build merges them into something browsers refuse.
+- Saved layouts need room for two arrangements of each page, sideways and upright. See `Page` in `deck.svelte.ts`.
+- The key for pairing stays in the address after `#`. The deck leaves it alone, and a test checks that.
 - After a touch, browsers also send a click to whatever is there by then. `touch.ts` stops that, or a folder closes as soon as it opens.
+- `font-stretch` with a percentage must not stand in the same CSS rule as `font`. The build merges them into something browsers refuse.
 - Raise the version in `Cargo.toml` and `rustydeck.rc` for every build the owner tries. The PC page shows it.
 - The owner replaces `rustydeck.exe` in the same folder each time, so that Windows keeps its firewall permission.
-- The owner has the certificate installed, and a Home Screen icon for `https`. It opens the designs.
+- The owner has the certificate installed, and a Home Screen icon for `https`. It opens the deck.
 - Ask questions with a form. Give exact steps. The owner doesn't code.
 
 ## Exact next step
 
-Finish Phase 1. Don't start Phase 2.
-
-1. Ask the owner, with a form, which design they choose, which parts of the others they want in it, and what annoyed them on the iPad.
-2. Build that mix, and let them try it again until they approve.
-3. Record it in `docs/DESIGN.md`: colours, spacing, tiles, type and animations. Turn them into shared CSS variables.
-4. Delete the other two designs, their fonts and icon weights, and the bar on top.
-5. Update the results in `docs/DECISIONS.md` and the status in `PLAN.md`.
+Start Phase 2 when the owner asks. Flag plan changes first. Then build pairing before any action, because nothing may work without it.

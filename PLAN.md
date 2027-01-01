@@ -124,7 +124,7 @@ rustydeck can start programs and press keys, so treat it as sensitive.
 
 Existing decks look like grids of identical icons. This one should feel like a control surface designed for a large touch screen.
 
-- **Look:** related to rustymix through its colours, with System, Light and Dark themes. Read `src/look.rs` in rustymix for its palette, and start from the icon in `assets/icon/`. Of the three designs in Phase 1, one stays close to rustymix and two are bolder.
+- **Look:** related to rustymix through its colours, with System, Light and Dark themes. Read `src/look.rs` in rustymix for its palette, and start from the icon in `assets/icon/`. **The owner chose the design Glass in Phase 1. Follow `docs/DESIGN.md` for everything that is shown.**
 - **Tiles in different sizes:** 1x1, 2x1, 1x2, 2x2 and wide. Not only buttons.
 - **Tile types:** button, toggle, slider, dial, stat graph, now playing, clock, mixer channel, folder.
 - **Swiping:** sideways always changes the page, also when the finger starts on a tile. A tile can have its own actions for swiping up and down.
@@ -344,7 +344,7 @@ Until Phase 6 is done, EternalMonitor can cover the monitor side.
 | Phase | Status | Notes |
 |---|---|---|
 | 0 Setup and risk checks | **Complete** | Tested on the owner's PC and iPad. Results in `docs/DECISIONS.md` |
-| 1 Design prototype | **Waiting for the owner's choice** | Three designs built: Glass, Console and Blocks. Not yet tried on the iPad |
+| 1 Design prototype | **Complete** | The owner chose Glass. It is recorded in `docs/DESIGN.md` |
 | 2 Pairing and deck | Not started | |
 | 3 Editor | Not started | |
 | 4 Media, stats, auto pages | Not started | |
