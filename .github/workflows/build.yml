@@ -1,0 +1,67 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npm run check
+        working-directory: web
+      - run: npm test
+        working-directory: web
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: rustup update stable && rustup default stable && rustup component add clippy rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the pages
+        working-directory: web
+        run: npm ci && npm run build
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --release --locked -- -D warnings
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked
+      - name: Use the program in Edge
+        working-directory: web
+        run: npm run e2e
+        env:
+          RUSTYDECK_EXE: ../target/release/rustydeck.exe
+          BROWSER_CHANNEL: msedge
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-pictures
+          path: web/test-results
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rustydeck
+          path: target/release/rustydeck.exe
+          if-no-files-found: error

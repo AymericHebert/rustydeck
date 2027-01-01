@@ -1,0 +1,30 @@
+name: Release
+
+# Started by hand: Actions → Release → Run workflow. The version comes from Cargo.toml.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: rustydeck
+      - run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          sha256sum rustydeck.exe > rustydeck.exe.sha256
+          gh release create "v$version" rustydeck.exe rustydeck.exe.sha256 --target "$GITHUB_SHA" --title "rustydeck $version" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
