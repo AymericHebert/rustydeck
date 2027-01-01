@@ -27,6 +27,9 @@ Only "Automated" has been run so far. The iPad column is for the owner's tests. 
   worked after they restarted rustydeck and accepted a pop-up from Windows, probably the firewall's question. The owner hasn't
   confirmed what the pop-up said, or which of the two addresses they used. They don't want an automatic fix for this now. Phase 7
   already covers clear messages for firewall problems.
+- **The video test failed with "no address for the video"** from the Home Screen, though it had worked in the first try, through the
+  number. Fixed in 0.1.1. Likely cause: through the PC's name, the iPad can connect over IPv6. Windows then looked up a network
+  without an IPv4 address, and the program gave up. It now uses the network the iPad came in on, and otherwise the home address.
 
 ### Decisions
 

@@ -4,8 +4,8 @@
 import assert from 'node:assert/strict'
 import { type ChildProcess, spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs'
-import { get } from 'node:http'
-import { networkInterfaces, tmpdir } from 'node:os'
+import { get, request } from 'node:http'
+import { hostname, networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, type Page } from 'playwright-core'
 
@@ -35,6 +35,17 @@ const stop = () => new Promise((done) => { program.once('exit', done); program.k
 const status = (path: string, headers: Record<string, string>) =>
   new Promise<number>((done, fail) => get({ host: '127.0.0.1', port, path, headers }, (r) => { r.resume(); done(r.statusCode!) }).on('error', fail))
 
+/** Sends a video offer to one exact address of this PC, as the iPad does when it picks an IPv6 address for the PC's name. */
+const offerVideo = (address: string, offer: string) =>
+  new Promise<string>((done, fail) => {
+    const headers = { host: `localhost:${port}`, origin: home }
+    const sent = request({ host: address, port, path: '/api/video', method: 'POST', headers }, (r) => {
+      let text = ''
+      r.on('data', (part) => (text += part)).on('end', () => done(text))
+    })
+    sent.on('error', fail).end(offer)
+  })
+
 async function step(name: string, run: () => Promise<unknown>) {
   await run()
   console.log(`ok  ${name}`)
@@ -52,7 +63,7 @@ try {
   const context = await browser.newContext({ viewport: { width: 1194, height: 834 }, ignoreHTTPSErrors: true })
   const errors: string[] = []
   context.on('weberror', (e) => errors.push(String(e.error())))
-  context.on('console', (m) => m.type() === 'error' && !m.text().includes('WebSocket connection') && errors.push(m.text()))
+  context.on('console', (m) => m.type() === 'error' && !/WebSocket connection|ERR_CONNECTION/.test(m.text()) && errors.push(m.text()))
   const ipad = await context.newPage()
   const pc = await context.newPage()
 
@@ -121,6 +132,40 @@ try {
       await ipad.getByRole('button', { name: 'Stop video' }).click()
       await ipad.locator('[data-video=worked]').waitFor()
     })
+
+    const six = Object.entries(networkInterfaces()).flatMap(([name, all]) =>
+      (all ?? []).filter((a) => a.family === 'IPv6' && !a.internal).map((a) => {
+        const zone = process.platform === 'win32' ? a.scopeid : name
+        return a.scopeid ? `${a.address}%${zone}` : a.address
+      }),
+    )
+    for (const address of six) {
+      await step(`the video finds its way over IPv6 (${address.split(':')[0]}::)`, async () => {
+        const offer = await ipad.evaluate(async () => {
+          const connection = new RTCPeerConnection()
+          connection.addTransceiver('video', { direction: 'recvonly' })
+          const { sdp } = await connection.createOffer()
+          connection.close()
+          return sdp!
+        })
+        // Only two videos may run at once, so give each its own program
+        await stop()
+        await start()
+        assert.match(await offerVideo(address, offer), /^v=0/)
+      })
+    }
+    if (!six.length) console.log('--  SKIPPED: this PC has no IPv6, so video over IPv6 was not tested')
+
+    if (process.platform === 'win32') {
+      await step("the video plays through the PC's name", async () => {
+        const named = await context.newPage()
+        await named.goto(`http://${hostname().toLowerCase()}.local:${port}/`)
+        await connected(named)
+        await named.getByRole('button', { name: 'Start video test' }).click()
+        await named.locator('[data-video=playing]').waitFor({ timeout: 20_000 })
+        await named.close()
+      })
+    }
   } else {
     console.log('--  SKIPPED: this browser has no H.264, so the video test did not run')
   }

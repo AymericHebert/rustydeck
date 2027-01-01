@@ -149,7 +149,7 @@ async fn authority(State(app): State<Arc<App>>) -> Response {
 }
 
 async fn video(ConnectInfo(peer): ConnectInfo<SocketAddr>, offer: String) -> Response {
-    let answered = net::address_towards(peer.ip(), &net::interfaces())
+    let answered = net::address_towards(peer, &net::interfaces())
         .ok_or_else(|| "no address for the video".into())
         .and_then(|address| crate::video::answer(&offer, address.into()));
     match answered {
