@@ -4,7 +4,8 @@
 
 Turns an iPad into a control deck for a Windows PC. One Windows program serves a web app that the iPad opens in Safari.
 
-**Early days.** So far there is the design, with a pretend PC behind it. See [PLAN.md](PLAN.md) for where this is going.
+**Early days.** So far: pairing, and pages with buttons that open things, press shortcuts, run macros and change the volume. Choosing your own
+programs comes next. See [PLAN.md](PLAN.md) for where this is going.
 
 ## Build
 
@@ -15,7 +16,7 @@ cd web && npm ci && npm run build && cd ..
 cargo build --release
 ```
 
-The server and pages also run on Linux, without the tray icon.
+The server and pages also run on Linux, without the tray icon. Actions are then only written to `pretend.log` in the settings folder.
 
 ## Check a change
 
@@ -26,6 +27,8 @@ cargo build && cd web && npm run e2e
 ```
 
 `npm run e2e` uses the real program in a real browser. Set `BROWSER_CHANNEL=msedge`, or `BROWSER_PATH` to a browser.
+
+On Windows, `cargo test` and `npm run e2e` press real keys and open Notepad, so leave the PC alone meanwhile.
 
 ## Licence
 

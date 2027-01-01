@@ -1,6 +1,6 @@
 //! Addresses: which names and numbers this PC answers to, and who may connect.
 
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, UdpSocket};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use if_addrs::{IfAddr, Interface};
 
@@ -27,36 +27,8 @@ pub fn interfaces() -> Vec<Interface> {
     })
 }
 
-/// An IPv4 address the iPad could use.
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
-pub struct Address {
-    pub ip: Ipv4Addr,
-    pub network: String,
-    /// A self-assigned number: a cable straight to the iPad, with no router in between.
-    pub direct: bool,
-}
-
-/// The likeliest address first: real networks, then direct cables, then virtual adapters (WSL, VirtualBox and so on).
-pub fn addresses(interfaces: &[Interface]) -> Vec<Address> {
-    let mut found: Vec<Address> = interfaces
-        .iter()
-        .filter(|i| !i.is_loopback())
-        .filter_map(|i| match &i.addr {
-            IfAddr::V4(a) if may_be_home(a.ip) => Some(Address { ip: a.ip, network: i.name.clone(), direct: a.ip.is_link_local() }),
-            _ => None,
-        })
-        .collect();
-    found.sort_by_key(|a| (is_virtual(&a.network), a.direct));
-    found
-}
-
 fn may_be_home(ip: Ipv4Addr) -> bool {
     ip.is_private() || ip.is_link_local()
-}
-
-fn is_virtual(name: &str) -> bool {
-    let name = name.to_lowercase();
-    ["vethernet", "virtualbox", "vmware", "docker", "wsl", "hyper-v", "tailscale", "zerotier"].iter().any(|v| name.contains(v))
 }
 
 /// Only this PC and its home network may connect.
@@ -99,34 +71,6 @@ fn without_port(host: &str) -> Option<&str> {
     };
     let port_ok = port.is_none_or(|p| p.parse::<u16>().is_ok());
     (!name.is_empty() && port_ok).then_some(name)
-}
-
-/// The IPv4 address of this PC that the peer can reach, for the video test.
-pub fn address_towards(peer: SocketAddr, interfaces: &[Interface]) -> Option<Ipv4Addr> {
-    // Connecting a UDP socket sends nothing. It only asks the system which way it would go.
-    let route = || {
-        let peer = match peer {
-            SocketAddr::V6(v6) if v6.ip().to_ipv4_mapped().is_none() => peer,
-            _ => (peer.ip().to_canonical(), peer.port()).into(),
-        };
-        let any: IpAddr = if peer.is_ipv4() { Ipv4Addr::UNSPECIFIED.into() } else { Ipv6Addr::UNSPECIFIED.into() };
-        let socket = UdpSocket::bind((any, 0))?;
-        // An fe80:: address exists on every network. Only the whole `peer`, with its network number, leads to the right one.
-        socket.connect(peer)?;
-        socket.local_addr()
-    };
-    let own = route().inspect_err(|e| log::warn!("no route to {peer}: {e}")).ok();
-    ipv4_beside(own.map(|a| a.ip()), interfaces)
-}
-
-/// The IPv4 address on the same network as `own`. Without one, the likeliest home address: a guess beats giving up.
-fn ipv4_beside(own: Option<IpAddr>, interfaces: &[Interface]) -> Option<Ipv4Addr> {
-    if let Some(IpAddr::V4(ip)) = own {
-        return Some(ip);
-    }
-    let home = addresses(interfaces);
-    let network = interfaces.iter().find(|i| Some(i.ip()) == own).map(|i| &i.name);
-    home.iter().find(|a| Some(&a.network) == network).or(home.first()).map(|a| a.ip)
 }
 
 #[cfg(test)]
@@ -177,12 +121,6 @@ mod tests {
     }
 
     #[test]
-    fn real_network_comes_first_and_virtual_last() {
-        let ips: Vec<_> = addresses(&home()).iter().map(|a| a.ip.to_string()).collect();
-        assert_eq!(ips, ["192.168.1.20", "169.254.7.7", "172.20.0.1"]);
-    }
-
-    #[test]
     fn only_the_home_network_connects() {
         let ok = |ip: &str| is_local_peer(ip.parse().unwrap(), &home());
         for ip in [
@@ -201,22 +139,6 @@ mod tests {
         for ip in ["8.8.8.8", "203.0.113.10", "::ffff:8.8.8.8", "100.64.0.1", "2a01:cb00:1:3::99", "2606:4700::1111"] {
             assert!(!ok(ip), "{ip} should be refused");
         }
-    }
-
-    #[test]
-    fn video_always_finds_an_address() {
-        let mut all = home();
-        all.push(v6("Ethernet 2", "fe80::2"));
-        all.push(v6("Tunnel", "fe80::3"));
-        let beside = |own: &str| ipv4_beside(Some(own.parse().unwrap()), &all).unwrap().to_string();
-        assert_eq!(beside("192.168.1.20"), "192.168.1.20");
-        assert_eq!(beside("2a01:cb00:1:2::20"), "192.168.1.20");
-        assert_eq!(beside("fe80::2"), "169.254.7.7");
-        // These two gave "no address for the video" when the iPad used the PC's name
-        assert_eq!(beside("fe80::3"), "192.168.1.20", "a network without IPv4");
-        assert_eq!(beside("2a01:cb00:1:2::dead"), "192.168.1.20", "an address that is not in the list");
-        assert_eq!(ipv4_beside(None, &all).unwrap().to_string(), "192.168.1.20");
-        assert_eq!(ipv4_beside(None, &[]), None);
     }
 
     #[test]

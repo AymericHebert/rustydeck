@@ -1,12 +1,12 @@
-//! The web server: the iPad page, the PC page, and the live connection.
+//! The web server. It answers on two ports:
+//! - plain `http`: how to install the certificate, and the PC page, which opens only on the PC itself;
+//! - `https`: pairing and the deck.
 
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Duration;
+use std::time::Instant;
 
 use axum::body::Body;
-use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{ConnectInfo, DefaultBodyLimit, Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri, header};
 use axum::middleware::{self, Next};
@@ -19,18 +19,14 @@ use serde_json::json;
 use socket2::{Domain, Protocol, Socket, Type};
 
 use crate::net;
-use crate::state::{App, Report};
+use crate::state::App;
 
 /// The pages, built by Vite into `web/dist`.
 #[derive(RustEmbed)]
 #[folder = "web/dist"]
 struct Pages;
 
-/// Close a connection that has been silent for this long. The pages say something every second.
-const SILENCE: Duration = Duration::from_secs(15);
-const MOST_CONNECTIONS: usize = 24;
-const LONGEST_MESSAGE: usize = 8 * 1024;
-const LONGEST_OFFER: usize = 64 * 1024;
+const LONGEST_REQUEST: usize = 2 * 1024;
 
 /// One socket for IPv4 and IPv6, on every network. `guard` decides who gets an answer.
 pub fn listen(port: u16) -> std::io::Result<TcpListener> {
@@ -58,13 +54,37 @@ fn open(socket: Socket, address: SocketAddr) -> std::io::Result<TcpListener> {
     Ok(socket.into())
 }
 
-pub fn router(app: Arc<App>) -> Router {
-    Router::new()
-        .route("/live", get(live))
-        .route("/api/video", post(video).layer(DefaultBodyLimit::max(LONGEST_OFFER)))
+/// Plain `http`. An iPad gets only the page that explains the certificate, and the certificate.
+pub fn setup_router(app: Arc<App>) -> Router {
+    let on_the_pc = Router::new()
+        .route("/pc", get(|| file("pc.html")))
         .route("/api/pc", get(pc))
+        .route("/api/pc/code", post(make_code).delete(forget_code))
+        .route("/api/pc/remove", post(remove))
+        .route("/api/pc/editing", post(allow_editing))
+        .route_layer(middleware::from_fn(only_on_the_pc));
+    let router = Router::new()
+        .route("/", get(|| file("setup.html")))
+        .route("/api/setup", get(setup))
         .route("/rustydeck.cer", get(authority))
-        .fallback(page)
+        .merge(on_the_pc);
+    finish(router, app)
+}
+
+/// `https`. Without pairing there is only the pairing itself, and an example that controls nothing.
+pub fn deck_router(app: Arc<App>) -> Router {
+    let router = Router::new()
+        .route("/", get(|| file("index.html")))
+        .route("/example", get(|| file("example.html")))
+        .route("/api/pair", post(pair))
+        .route("/live", get(crate::live::live));
+    finish(router, app)
+}
+
+fn finish(router: Router<Arc<App>>, app: Arc<App>) -> Router {
+    router
+        .fallback(part)
+        .layer(DefaultBodyLimit::max(LONGEST_REQUEST))
         .layer(middleware::from_fn_with_state(app.clone(), guard))
         .with_state(app)
 }
@@ -89,21 +109,17 @@ async fn guard(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<Socke
     if !from_own_page(headers, host, origin_needed) {
         return refuse("this request came from another website");
     }
-    let path = request.uri().path();
-    if (path == "/pc" || path == "/pc.html" || path == "/api/pc") && !peer.ip().to_canonical().is_loopback() {
-        return refuse("open this page on the PC, from the rustydeck icon by the clock");
-    }
-
     let mut response = next.run(request).await;
-    let set = [
-        (
-            header::CONTENT_SECURITY_POLICY,
-            "default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; \
-             base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-        ),
-        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
-        (header::REFERRER_POLICY, "no-referrer"),
-    ];
+    // The page about the certificate looks whether a picture loads over https
+    let secure = app.secure.as_ref().map(|s| format!("https://{}:{}", s.certificate.name, s.port)).unwrap_or_default();
+    let policy = format!(
+        "default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data: {secure}; object-src 'none'; base-uri 'none'; \
+         form-action 'none'; frame-ancestors 'none'"
+    );
+    if let Ok(policy) = HeaderValue::from_str(&policy) {
+        response.headers_mut().insert(header::CONTENT_SECURITY_POLICY, policy);
+    }
+    let set = [(header::X_CONTENT_TYPE_OPTIONS, "nosniff"), (header::REFERRER_POLICY, "no-referrer")];
     for (name, value) in set {
         response.headers_mut().insert(name, HeaderValue::from_static(value));
     }
@@ -117,18 +133,29 @@ fn from_own_page(headers: &HeaderMap, host: &str, needed: bool) -> bool {
     }
 }
 
-async fn page(method: Method, uri: Uri) -> Response {
-    if method != Method::GET && method != Method::HEAD {
-        return StatusCode::METHOD_NOT_ALLOWED.into_response();
+async fn only_on_the_pc(ConnectInfo(peer): ConnectInfo<SocketAddr>, request: Request, next: Next) -> Response {
+    if !peer.ip().to_canonical().is_loopback() {
+        return (StatusCode::FORBIDDEN, "Open this page on the PC, from the rustydeck icon by the clock").into_response();
     }
-    let file = match uri.path() {
-        "/" => "index.html",
-        "/test" => "test.html",
-        "/pc" => "pc.html",
-        other => other.trim_start_matches('/'),
-    };
-    let Some(found) = Pages::get(file) else { return (StatusCode::NOT_FOUND, "Not found").into_response() };
-    let kind = match file.rsplit('.').next() {
+    next.run(request).await
+}
+
+/// Scripts, pictures and so on. The pages themselves have their own addresses, each on one port only.
+async fn part(method: Method, uri: Uri) -> Response {
+    let name = uri.path().trim_start_matches('/');
+    if name.ends_with(".html") || (method != Method::GET && method != Method::HEAD) {
+        return not_found();
+    }
+    file(name).await
+}
+
+fn not_found() -> Response {
+    (StatusCode::NOT_FOUND, "Not found").into_response()
+}
+
+async fn file(name: &str) -> Response {
+    let Some(found) = Pages::get(name) else { return not_found() };
+    let kind = match name.rsplit('.').next() {
         Some("html") => "text/html; charset=utf-8",
         Some("js") => "text/javascript",
         Some("css") => "text/css",
@@ -139,9 +166,16 @@ async fn page(method: Method, uri: Uri) -> Response {
         _ => "application/octet-stream",
     };
     // Vite puts a fingerprint in the names under assets/, so those never change
-    let keep = if file.starts_with("assets/") { "public, max-age=31536000, immutable" } else { "no-cache" };
+    let keep = if name.starts_with("assets/") { "public, max-age=31536000, immutable" } else { "no-cache" };
     ([(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, keep)], Body::from(found.data)).into_response()
 }
+
+/// The reason goes straight to the owner's eyes.
+fn refused(why: String) -> Response {
+    (StatusCode::FORBIDDEN, why).into_response()
+}
+
+// ---- installing the certificate
 
 async fn authority(State(app): State<Arc<App>>) -> Response {
     match app.secure.as_ref().map(|s| s.certificate.authority_der()) {
@@ -150,113 +184,102 @@ async fn authority(State(app): State<Arc<App>>) -> Response {
     }
 }
 
-async fn video(ConnectInfo(peer): ConnectInfo<SocketAddr>, offer: String) -> Response {
-    let answered = net::address_towards(peer, &net::interfaces())
-        .ok_or_else(|| "no address for the video".into())
-        .and_then(|address| crate::video::answer(&offer, address.into()));
-    match answered {
-        Ok(answer) => answer.into_response(),
-        Err(e) => {
-            log::warn!("video test: {e}");
-            (StatusCode::BAD_REQUEST, e.to_string()).into_response()
-        }
+async fn setup(State(app): State<Arc<App>>) -> Response {
+    Json(json!({ "secure": secure_address(&app) })).into_response()
+}
+
+fn secure_address(app: &App) -> Option<String> {
+    app.secure.as_ref().map(|s| format!("https://{}:{}/", s.certificate.name, s.port))
+}
+
+// ---- pairing
+
+#[derive(Deserialize)]
+struct Pair {
+    code: String,
+    name: String,
+}
+
+async fn pair(State(app): State<Arc<App>>, Json(pair): Json<Pair>) -> Response {
+    match app.devices.pair(pair.code.trim(), &pair.name, Instant::now()) {
+        Ok(key) => ([(header::CACHE_CONTROL, "no-store")], Json(json!({ "key": key }))).into_response(),
+        Err(why) => refused(why),
     }
 }
+
+// ---- the PC page
 
 #[derive(Serialize)]
 struct Link {
     url: String,
     /// The QR code, as an SVG image
     qr: String,
-    label: String,
-    direct: bool,
 }
 
 impl Link {
-    fn new(url: String, label: &str, direct: bool) -> Link {
+    fn new(url: String) -> Link {
         let qr = qrcode::QrCode::new(&url).map(|code| {
             use qrcode::render::svg;
             code.render().min_dimensions(240, 240).dark_color(svg::Color("#242429")).light_color(svg::Color("#ffffff")).build()
         });
-        Link { url, qr: qr.unwrap_or_default(), label: label.into(), direct }
+        Link { url, qr: qr.unwrap_or_default() }
     }
 }
 
 async fn pc(State(app): State<Arc<App>>) -> Response {
-    let key = &app.test_key;
-    let interfaces = net::interfaces();
-    let named = app.name.as_ref().map(|n| Link::new(format!("http://{n}:{}/#key={key}", app.port), n, false));
-    let numbered: Vec<Link> = net::addresses(&interfaces)
-        .iter()
-        .map(|a| Link::new(format!("http://{}:{}/#key={key}", a.ip, app.port), &a.network, a.direct))
-        .collect();
-    let secure =
-        app.secure.as_ref().map(|s| Link::new(format!("https://{}:{}/#key={key}", s.certificate.name, s.port), &s.certificate.name, false));
+    let now = Instant::now();
+    let code = app.devices.code(now);
+    let pair =
+        code.as_ref().and_then(|c| c.digits.as_ref()).zip(secure_address(&app)).map(|(digits, a)| Link::new(format!("{a}#pair={digits}")));
+    let made = app.secure.as_ref().map_or(0, |s| s.certificate.made());
+    let devices = app.devices.list(now);
     let body = json!({
         "version": env!("CARGO_PKG_VERSION"),
-        "named": named,
-        "numbered": numbered,
-        "secure": secure,
+        "setup": app.name.as_ref().map(|name| Link::new(format!("http://{name}:{}/", app.port))),
+        "pair": pair,
+        "code": code,
+        "needCertificate": devices.iter().filter(|d| d.last_seen() < made).collect::<Vec<_>>(),
+        "devices": devices,
         "publicNetworks": crate::platform::public_networks(),
-        "visitors": app.visitors.list(),
+        "problems": app.problems,
     });
     ([(header::CACHE_CONTROL, "no-store")], Json(body)).into_response()
 }
 
+async fn make_code(State(app): State<Arc<App>>) -> StatusCode {
+    app.devices.make_code(Instant::now());
+    StatusCode::NO_CONTENT
+}
+
+async fn forget_code(State(app): State<Arc<App>>) -> StatusCode {
+    app.devices.forget_code();
+    StatusCode::NO_CONTENT
+}
+
 #[derive(Deserialize)]
-#[serde(tag = "type", rename_all = "lowercase")]
-enum FromPage {
-    Ping { n: u32 },
-    Report { report: Box<Report> },
+struct Remove {
+    id: String,
 }
 
-static CONNECTIONS: AtomicUsize = AtomicUsize::new(0);
-
-struct Connection;
-
-impl Connection {
-    fn open() -> Option<Connection> {
-        let claim = |n| (n < MOST_CONNECTIONS).then_some(n + 1);
-        CONNECTIONS.try_update(Ordering::SeqCst, Ordering::SeqCst, claim).is_ok().then_some(Connection)
+async fn remove(State(app): State<Arc<App>>, Json(what): Json<Remove>) -> Response {
+    let removed = app.devices.remove(&what.id);
+    app.tell_everyone();
+    match removed {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(why) => (StatusCode::INTERNAL_SERVER_ERROR, why).into_response(),
     }
 }
 
-impl Drop for Connection {
-    fn drop(&mut self) {
-        CONNECTIONS.fetch_sub(1, Ordering::SeqCst);
-    }
+#[derive(Deserialize)]
+struct AllowEditing {
+    id: String,
+    allow: bool,
 }
 
-async fn live(State(app): State<Arc<App>>, upgrade: WebSocketUpgrade) -> Response {
-    let Some(connection) = Connection::open() else {
-        return (StatusCode::SERVICE_UNAVAILABLE, "Too many connections").into_response();
-    };
-    upgrade.max_message_size(LONGEST_MESSAGE).on_upgrade(move |socket| async move {
-        let _connection = connection;
-        let mut known = None;
-        talk(&app, socket, &mut known).await;
-        app.visitors.left(known);
-    })
-}
-
-/// Ends when the page leaves, goes silent or sends nonsense. The page then connects again by itself.
-async fn talk(app: &App, mut socket: WebSocket, known: &mut Option<String>) {
-    while let Ok(Some(Ok(message))) = tokio::time::timeout(SILENCE, socket.recv()).await {
-        let Message::Text(text) = message else { continue };
-        match serde_json::from_str(&text) {
-            Ok(FromPage::Ping { n }) => {
-                let pong = json!({ "type": "pong", "n": n }).to_string();
-                if socket.send(Message::Text(pong.into())).await.is_err() {
-                    return;
-                }
-            }
-            Ok(FromPage::Report { report }) => app.visitors.report(*report, known),
-            Err(e) => {
-                log::warn!("a page sent something unexpected: {e}");
-                return;
-            }
-        }
-    }
+async fn allow_editing(State(app): State<Arc<App>>, Json(what): Json<AllowEditing>) -> StatusCode {
+    app.devices.allow_editing(&what.id, what.allow, Instant::now());
+    app.tell_everyone();
+    StatusCode::NO_CONTENT
 }
 
 #[cfg(test)]

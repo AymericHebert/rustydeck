@@ -1,17 +1,9 @@
 /* How the deck looks: rustymix's sibling. Quiet frosted panes and thin lines over a landscape. Colour only where it means something. */
 .app {
   display: grid;
-  grid-template-rows: 1fr auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   padding-top: env(safe-area-inset-top);
   font: 500 var(--text)/1.25 var(--font);
-
-  .wallpaper { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .sky { fill: var(--sky); }
-  .sun { fill: var(--sun); }
-  .r1 { fill: var(--hill-1); }
-  .r2 { fill: var(--hill-2); }
-  .r3 { fill: var(--hill-3); }
-  .r4 { fill: var(--hill-4); }
 
   .tile, .pane, .dock, .sheet { background: var(--pane); -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost); box-shadow: inset 0 0 0 1px var(--edge); }
   .tile { border-radius: var(--round-tile); transition: scale var(--time-move) var(--spring), background-color 0.2s; }
@@ -96,7 +88,10 @@
   .dock [aria-current], .dock .main { background: var(--chosen); }
   .dock .main { background: var(--ink); color: var(--ink-inverse); }
   .dock .theme { min-width: 124px; }
-  .dock .hint { padding: 0 18px; color: var(--soft); }
+  .dock .hint { display: flex; align-items: center; gap: 9px; padding: 0 18px; color: var(--soft); }
+  .message { position: absolute; z-index: 8; left: 50%; bottom: calc(max(24px, env(safe-area-inset-bottom)) + 82px); translate: -50%; width: max-content; max-width: min(640px, 100% - 2 * var(--pad)); padding: 14px 24px; border-radius: var(--round-panel); background: var(--pane-strong); box-shadow: inset 0 0 0 1px var(--edge); text-align: center; animation: deck-in var(--time-move) var(--ease); }
+  /* Nothing works without the PC, so nothing looks as if it did */
+  &.away .strip { opacity: 0.45; }
 
   /* Edit mode: everything turns paler, so that the tile in hand stands out */
   .hole { border-radius: var(--round-tile); box-shadow: inset 0 0 0 1.5px var(--edge); opacity: 0.6; }

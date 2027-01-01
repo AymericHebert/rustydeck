@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { Deck } from './deck.svelte.ts'
-import { arrange, freeSpot, pack, tidy } from './layout.ts'
-import { plan } from './plan.ts'
+import { pages } from '../example/plan.ts'
+import { pc } from '../example/pretend.svelte.ts'
+import { Deck, tall, wide } from './deck.svelte.ts'
+import { arrange, freeSpot, tidy } from './layout.ts'
 
 const grid = { cols: 4, rows: 2 }
 const one = (x: number, y: number) => ({ x, y, w: 1, h: 1 })
@@ -20,23 +21,24 @@ describe('moving tiles', () => {
 })
 
 describe('the example pages', () => {
-  it.each(['desk', 'game'] as const)('%s fits sideways and upright, with an empty place to hold', (page) => {
-    const tall = pack(plan[page], plan.tall)
-    expect(tidy(plan[page], plan.wide)).toBe(true)
-    expect(tall && tidy(tall, plan.tall)).toBe(true)
-    expect(freeSpot(Object.values(plan[page]), 1, 1, plan.wide)).not.toBeNull()
-    expect(freeSpot(Object.values(tall!), 1, 1, plan.tall)).not.toBeNull()
+  it.each(pages)('$name fits sideways and upright, with an empty place to hold', (page) => {
+    expect(tidy(page.wide, wide)).toBe(true)
+    expect(tidy(page.tall, tall)).toBe(true)
+    expect(Object.keys(page.tall).length).toBe(page.tiles.length)
+    expect(freeSpot(Object.values(page.wide), 1, 1, wide)).not.toBeNull()
+    expect(freeSpot(Object.values(page.tall), 1, 1, tall)).not.toBeNull()
   })
 })
 
 describe('editing', () => {
   it('undoes one change at a time', () => {
-    const deck = new Deck(plan)
+    const deck = new Deck(pc)
+    deck.load(structuredClone(pages))
     const before = JSON.stringify(deck.pages)
     expect(deck.resize('discord', 2, 2)).toBe(true)
     expect(deck.add(deck.pages[0]!.tiles[0])).toBe(false)
     deck.remove('steam')
-    expect(tidy(deck.pages[0]!.wide, plan.wide)).toBe(true)
+    expect(tidy(deck.pages[0]!.wide, wide)).toBe(true)
     deck.undo()
     expect(deck.pages[0]!.tiles.some((t) => t.id === 'steam')).toBe(true)
     deck.undo()

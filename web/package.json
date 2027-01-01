@@ -6,7 +6,7 @@
     "build": "vite build",
     "check": "svelte-check --fail-on-warnings",
     "test": "vitest run",
-    "e2e": "node e2e/connection.ts && node e2e/deck.ts"
+    "e2e": "node e2e/pairing.ts && node e2e/deck.ts && node e2e/example.ts"
   },
   "devDependencies": {
     "@fontsource-variable/figtree": "^6.0.1",

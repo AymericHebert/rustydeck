@@ -1,5 +1,5 @@
 import { mount } from 'svelte'
 import './tokens.css'
-import App from './App.svelte'
+import Main from './Main.svelte'
 
-mount(App, { target: document.body })
+mount(Main, { target: document.body })

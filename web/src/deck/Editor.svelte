@@ -80,9 +80,12 @@
     {#if Object.keys(tile.does).length}
       <dl class="part gestures">
         {#each gestures as [gesture, name] (gesture)}
-          {#if tile.does[gesture]}<div><dt>{name}</dt><dd>{tile.does[gesture]}</dd></div>{/if}
+          {const id = $derived(tile.does[gesture])}
+          {#if id}<div><dt>{name}</dt><dd>{deck.actions[id]?.name}</dd></div>{/if}
         {/each}
       </dl>
+    {:else if tile.kind === 'button'}
+      <p class="soft">This tile does nothing yet. You will be able to choose that in a later version.</p>
     {/if}
     <div class="part deeds">
       <button type="button" onclick={() => room(deck.add(tile))}><Icon name="copy" />Duplicate</button>

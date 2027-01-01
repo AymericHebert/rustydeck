@@ -1,92 +1,57 @@
-import { arrange, freeSpot, type Grid, type Layout, pack, type Spot } from './layout.ts'
-import { type Gauge, gauges, MIC, pc } from './pc.svelte.ts'
+import { arrange, freeSpot, type Grid, type Layout, type Spot } from './layout.ts'
 
 export const tones = ['plain', 'coral', 'blue', 'violet', 'green', 'pink', 'teal'] as const
 export type Tone = (typeof tones)[number]
-export type Kind = 'button' | 'toggle' | 'slider' | 'dial' | 'stat' | 'media' | 'clock' | 'channel' | 'folder'
+/** Stat, media, channel and dial exist only on the example page so far. The program doesn't know them yet. */
+export type Kind = 'button' | 'toggle' | 'slider' | 'clock' | 'folder' | 'stat' | 'media' | 'channel' | 'dial'
 export type Gesture = 'tap' | 'hold' | 'up' | 'down'
 
+/** Matches `Tile` in `src/deck.rs`, as `Page` does. */
 export interface Tile {
   id: string
   kind: Kind
   label: string
   icon: string
   tone: Tone
-  /** What each gesture does, in words. A prototype only says it. */
+  /** The ID of the action for each gesture. Only the PC knows what the action really does. */
   does: Partial<Record<Gesture, string>>
-  /** Shown instead of success, to see what a failure looks like. */
-  fails?: string
-  gauge?: Gauge
-  channel?: number
   inside?: Tile[]
 }
 
-export interface Page { name: string; icon: string; tiles: Tile[]; wide: Layout; tall: Layout }
-export interface Notice { tile: string; text: string; state: 'running' | 'done' | 'failed' }
+export interface Page { id: string; name: string; icon: string; tiles: Tile[]; wide: Layout; tall: Layout }
+export interface Action { name: string; /** Ask before doing it */ confirm?: boolean }
+export interface Notice { text: string; state: 'running' | 'done' | 'failed' }
 
-const button = (id: string, label: string, icon: string, tone: Tone, tap: string, more: Partial<Tile> = {}): Tile =>
-  ({ id, kind: 'button', label, icon, tone, ...more, does: { tap, ...more.does } })
+/** How an action went. `reason` fits on a tile, `more` is a whole sentence. */
+export interface Outcome { ok: boolean; reason?: string; more?: string }
 
-const catalog: Tile[] = [
-  button('discord', 'Discord', 'discord-logo', 'blue', 'Open Discord', { does: { hold: 'Restart Discord', up: 'Mute in Discord', down: 'Deafen in Discord' } }),
-  button('steam', 'Steam', 'steam-logo', 'plain', 'Open Steam'),
-  button('spotify', 'Spotify', 'spotify-logo', 'green', 'Open Spotify', { does: { up: 'Next song', down: 'Previous song' } }),
-  button('firefox', 'Browser', 'globe', 'plain', 'Open browser', { does: { hold: 'Private window' } }),
-  button('files', 'Downloads', 'folder', 'plain', 'Open Downloads'),
-  button('terminal', 'Terminal', 'terminal-window', 'plain', 'Open Terminal'),
-  button('screenshot', 'Screenshot', 'camera', 'plain', 'Take screenshot', { does: { hold: 'Record screen' } }),
-  button('copy', 'Copy', 'copy', 'plain', 'Copy'),
-  button('paste', 'Paste', 'clipboard', 'plain', 'Paste'),
-  button('desktop', 'Desktop', 'desktop', 'plain', 'Show desktop'),
-  button('lock', 'Lock PC', 'lock', 'plain', 'Lock PC'),
-  button('clip', 'Save clip', 'film-strip', 'coral', 'Save last 30 s', { does: { hold: 'Save last 2 min' } }),
-  button('backup', 'Backup', 'hard-drives', 'plain', 'Back up', { fails: 'No drive found' }),
-  button('buy', 'Buy rifle', 'crosshair', 'plain', 'Buy rifle', { does: { up: 'Buy armour', down: 'Buy grenades' } }),
-  button('timer', 'Bomb timer', 'timer', 'pink', 'Start timer'),
-  { id: 'mic', kind: 'toggle', label: 'Mic', icon: 'microphone', tone: 'pink', does: { tap: 'Mute or unmute' } },
-  { id: 'quiet', kind: 'toggle', label: 'Quiet', icon: 'moon', tone: 'violet', does: { tap: 'Do not disturb' } },
-  { id: 'light', kind: 'dial', label: 'Desk light', icon: 'lightbulb', tone: 'coral', does: { tap: 'Light on or off' } },
-  { id: 'volume', kind: 'slider', label: 'Volume', icon: 'speaker-high', tone: 'teal', does: { tap: 'Mute or unmute' } },
-  { id: 'cpu', kind: 'stat', label: 'CPU', icon: 'cpu', tone: 'blue', gauge: 'cpu', does: {} },
-  { id: 'gpu', kind: 'stat', label: 'GPU', icon: 'graphics-card', tone: 'green', gauge: 'gpu', does: {} },
-  { id: 'temperature', kind: 'stat', label: 'GPU temp', icon: 'thermometer', tone: 'coral', gauge: 'temperature', does: {} },
-  { id: 'frames', kind: 'stat', label: 'Frames', icon: 'chart-line', tone: 'green', gauge: 'frames', does: {} },
-  { id: 'media', kind: 'media', label: 'Now playing', icon: 'music-notes', tone: 'plain', does: {} },
-  { id: 'clock', kind: 'clock', label: 'Clock', icon: 'clock', tone: 'plain', does: {} },
-  { id: 'game', kind: 'channel', label: 'Game', icon: 'game-controller', tone: 'coral', channel: 0, does: { tap: 'Mute or unmute' } },
-  { id: 'chat', kind: 'channel', label: 'Chat', icon: 'chat-circle', tone: 'blue', channel: 1, does: { tap: 'Mute or unmute' } },
-  {
-    id: 'games', kind: 'folder', label: 'Games', icon: 'game-controller', tone: 'violet', does: { tap: 'Open folder' },
-    inside: [
-      button('g1', 'Counter-Strike', 'crosshair', 'coral', 'Start game'),
-      button('g2', 'Space sim', 'rocket', 'blue', 'Start game'),
-      button('g3', 'Racing', 'flag-checkered', 'plain', 'Start game'),
-      button('g4', 'Co-op', 'users', 'green', 'Start game'),
-      button('g5', 'Puzzle', 'puzzle-piece', 'plain', 'Start game'),
-      button('g6', 'Steam', 'steam-logo', 'plain', 'Open Steam'),
-    ],
-  },
-]
-
-/** One page from a drawing: every letter pair is a tile's code, and a tile covers all the cells with its code. */
-export function draw(rows: string[], codes: Record<string, string>): Layout {
-  const layout: Layout = {}
-  for (const [y, row] of rows.entries()) {
-    for (const [x, code] of row.trim().split(/\s+/).entries()) {
-      const id = codes[code]
-      if (!id) continue
-      const spot = (layout[id] ??= { x, y, w: 1, h: 1 })
-      spot.w = Math.max(spot.w, x - spot.x + 1)
-      spot.h = Math.max(spot.h, y - spot.y + 1)
-    }
-  }
-  return layout
+/** What the deck controls: the real PC, or the pretend one of the example page. */
+export interface Pc {
+  run(action: string, confirmed: boolean): Promise<Outcome>
+  isOn(tile: Tile): boolean
+  /** From 0 to 1 */
+  value(tile: Tile): number
+  setValue(tile: Tile, value: number): void
+  /** The icon while a toggle is off, if it has its own. */
+  iconWhenOff?(tile: Tile): string | undefined
+  readonly mayEdit: boolean
+  /** Asks the owner, at the PC, to allow editing. */
+  askToEdit(): void
 }
 
-export interface Plan { wide: Grid; tall: Grid; desk: Layout; game: Layout }
+/** The same as in `src/deck.rs`. */
+export const wide: Grid = { cols: 8, rows: 5 }
+export const tall: Grid = { cols: 6, rows: 7 }
 
 /** Smallest size that still makes sense. */
 export const least = (kind: Kind) => ({ w: kind === 'media' ? 2 : 1, h: kind === 'slider' || kind === 'channel' ? 2 : 1 })
+
+/** IDs are different within a page, also those inside a folder. */
+const copyWithNewIds = (tile: Tile, id: string): Tile => ({
+  ...tile,
+  id,
+  ...(tile.inside && { inside: tile.inside.map((t, n) => ({ ...t, id: `${id}-${n}` })) }),
+})
 
 export class Deck {
   pages = $state<Page[]>([])
@@ -95,30 +60,30 @@ export class Deck {
   editing = $state(false)
   chosen = $state<string | null>(null)
   folder = $state<Tile | null>(null)
-  notice = $state<Notice | null>(null)
+  actions = $state.raw<Record<string, Action>>({})
+  /** By the ID of the tile */
+  notices = $state<Record<string, Notice>>({})
+  /** A sentence below the pages */
+  message = $state('')
+  /** An action that needs a yes first */
+  question = $state.raw<{ name: string; yes: () => void } | null>(null)
+  /** Waiting until the owner allows editing on the PC */
+  waiting = $state(false)
   private past = $state.raw<Page[][]>([])
-  private timer: ReturnType<typeof setTimeout> | undefined
+  private timers = new Map<string, ReturnType<typeof setTimeout>>()
 
-  constructor(readonly plan: Plan) {
-    const page = (name: string, icon: string, wide: Layout): Page => ({
-      name,
-      icon,
-      tiles: Object.keys(wide).map((id) => structuredClone(catalog.find((t) => t.id === id)!)),
-      wide,
-      tall: pack(wide, plan.tall) ?? {},
-    })
-    this.pages = [page('Desk', 'squares-four', plan.desk), page('Game', 'game-controller', plan.game)]
-  }
+  constructor(readonly pc: Pc, readonly mixer = false) {}
 
   /** The mixer comes after the last page of tiles. */
   get onMixer() {
-    return this.page === this.pages.length
+    return this.mixer && this.page === this.pages.length
   }
   get names() {
-    return [...this.pages.map((p) => ({ name: p.name, icon: p.icon })), { name: 'Mixer', icon: 'sliders-horizontal' }]
+    const names = this.pages.map(({ id, name, icon }) => ({ id, name, icon }))
+    return this.mixer ? [...names, { id: 'mixer', name: 'Mixer', icon: 'sliders-horizontal' }] : names
   }
   get grid() {
-    return this.tall ? this.plan.tall : this.plan.wide
+    return this.tall ? tall : wide
   }
   get current() {
     return this.pages[this.page]
@@ -139,71 +104,80 @@ export class Deck {
   }
 
   go(to: number) {
-    this.page = Math.min(this.pages.length, Math.max(0, to))
+    this.page = Math.max(0, Math.min(this.names.length - 1, to))
     this.chosen = null
     this.folder = null
     if (this.onMixer) this.editing = false
   }
 
-  // ---- doing things
-
-  act(tile: Tile, gesture: Gesture) {
-    const text = tile.does[gesture]
-    if (!text) return
-    if (gesture === 'tap') {
-      if (tile.kind === 'folder') return void (this.folder = tile)
-      if (tile.id === 'mic') return this.flip(pc.channels[MIC]!)
-      if (tile.id === 'volume') return this.flip(pc.master)
-      if (tile.channel !== undefined) return this.flip(pc.channels[tile.channel]!)
-      if (tile.id === 'light') return void (pc.light.on = !pc.light.on)
-      if (tile.id === 'quiet') return void (pc.quiet = !pc.quiet)
-    }
-    if (tile.id === 'spotify' && gesture !== 'tap') pc.skip(gesture === 'up' ? 1 : -1)
-    clearTimeout(this.timer)
-    this.notice = { tile: tile.id, text, state: 'running' }
-    this.timer = setTimeout(() => {
-      this.notice = { tile: tile.id, text: tile.fails ?? text, state: tile.fails ? 'failed' : 'done' }
-      this.timer = setTimeout(() => (this.notice = null), tile.fails ? 2600 : 1300)
-    }, 450)
+  /** Shows other pages, such as the ones that the PC just sent. */
+  load(pages: Page[]) {
+    this.pages = pages
+    this.past = []
+    this.go(this.page)
   }
 
-  private flip(what: { muted: boolean }) {
-    what.muted = !what.muted
+  // ---- doing things
+
+  async act(tile: Tile, gesture: Gesture, confirmed = false) {
+    if (gesture === 'tap' && tile.kind === 'folder') {
+      this.folder = tile
+      return
+    }
+    const id = tile.does[gesture]
+    const action = id === undefined ? undefined : this.actions[id]
+    if (id === undefined || !action) return
+    if (action.confirm && !confirmed) {
+      this.question = { name: action.name, yes: () => void this.act(tile, gesture, true) }
+      return
+    }
+    // A slider or a toggle shows by itself that it worked
+    const quiet = tile.kind !== 'button' && tile.kind !== 'folder'
+    if (!quiet) this.note(tile.id, { text: action.name, state: 'running' })
+    const folder = this.folder
+    const { ok, reason, more } = await this.pc.run(id, confirmed)
+    if (ok && quiet) return
+    this.note(tile.id, { text: ok ? action.name : (reason ?? 'It failed'), state: ok ? 'done' : 'failed' }, ok ? 1300 : 2600)
+    if (more) this.say(more)
+    // A folder has done its job when something in it worked. A failure stays, to be read.
+    if (ok && folder?.inside?.some((t) => t.id === tile.id)) {
+      setTimeout(() => {
+        if (this.folder === folder) this.folder = null
+      }, 500)
+    }
+  }
+
+  private note(tile: string, notice: Notice, ms?: number) {
+    clearTimeout(this.timers.get(tile))
+    this.notices[tile] = notice
+    if (ms) this.timers.set(tile, setTimeout(() => delete this.notices[tile], ms))
+  }
+
+  say(message: string) {
+    clearTimeout(this.timers.get(''))
+    this.message = message
+    this.timers.set('', setTimeout(() => (this.message = ''), 7000))
   }
 
   /** The icon and words to show just now: the tile's own, or how its action is going. */
   shown(tile: Tile) {
-    const notice = this.notice?.tile === tile.id ? this.notice : null
-    if (!notice) return { icon: tile.id === 'mic' && !this.isOn(tile) ? 'microphone-slash' : tile.icon, text: tile.label }
-    return { icon: { running: 'circle-notch', done: 'check', failed: 'warning' }[notice.state], text: notice.text }
-  }
-
-  /** Whether a toggle is on. */
-  isOn(tile: Tile) {
-    if (tile.id === 'mic') return !pc.channels[MIC]!.muted
-    if (tile.id === 'quiet') return pc.quiet
-    if (tile.id === 'light') return pc.light.on
-    if (tile.id === 'volume') return !pc.master.muted
-    if (tile.channel !== undefined) return !pc.channels[tile.channel]!.muted
-    return false
-  }
-
-  value(tile: Tile) {
-    if (tile.channel !== undefined) return pc.channels[tile.channel]!.volume
-    return tile.kind === 'dial' ? pc.light.level : pc.master.volume
-  }
-
-  setValue(tile: Tile, value: number) {
-    if (tile.channel !== undefined) pc.channels[tile.channel]!.volume = value
-    else if (tile.kind === 'dial') {
-      pc.light.level = value
-      pc.light.on = true
-    } else pc.master.volume = value
+    const notice = this.notices[tile.id]
+    if (notice) return { icon: { running: 'circle-notch', done: 'check', failed: 'warning' }[notice.state], text: notice.text }
+    return { icon: (!this.pc.isOn(tile) && this.pc.iconWhenOff?.(tile)) || tile.icon, text: tile.label }
   }
 
   // ---- editing
 
+  /** Edits now, or asks for permission first. */
+  startEditing() {
+    if (this.onMixer || !this.current) return
+    if (this.pc.mayEdit) return this.edit(true)
+    this.waiting = true
+    this.pc.askToEdit()
+  }
+
   edit(on: boolean) {
+    this.waiting = false
     this.editing = on && !this.onMixer
     this.chosen = null
     this.folder = null
@@ -251,18 +225,18 @@ export class Deck {
     if (!page) return false
     const id = `new${Date.now()}`
     const tile: Tile = copyOf
-      ? { ...($state.snapshot(copyOf) as Tile), id }
-      : button(id, 'New tile', 'star', 'plain', 'Nothing yet')
-    const places = (['wide', 'tall'] as const).map((side) => {
-      const like = copyOf && page[side][copyOf.id]
-      return freeSpot(Object.values(page[side]), like?.w ?? 1, like?.h ?? 1, this.plan[side], like)
-    })
-    const [wide, tall] = places
-    if (!wide || !tall) return false
+      ? copyWithNewIds($state.snapshot(copyOf) as Tile, id)
+      : { id, kind: 'button', label: 'New tile', icon: 'star', tone: 'plain', does: {} }
+    const place = (layout: Layout, grid: Grid) => {
+      const like = copyOf && layout[copyOf.id]
+      return freeSpot(Object.values(layout), like?.w ?? 1, like?.h ?? 1, grid, like)
+    }
+    const [sideways, upright] = [place(page.wide, wide), place(page.tall, tall)]
+    if (!sideways || !upright) return false
     this.remember()
     page.tiles.push(tile)
-    page.wide[id] = wide
-    page.tall[id] = tall
+    page.wide[id] = sideways
+    page.tall[id] = upright
     this.chosen = id
     return true
   }
@@ -277,5 +251,3 @@ export class Deck {
     this.chosen = null
   }
 }
-
-export const readGauge = (gauge: Gauge) => ({ ...gauges[gauge], values: pc.stats[gauge], value: Math.round(pc.stats[gauge].at(-1)!) })
