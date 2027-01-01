@@ -41,7 +41,9 @@ volume. Pages can be edited as in Phase 1 after the PC allows it, and are saved.
 - A change to the saved files needs a new version number, and code that brings old files along. An unknown version is set aside, and the owner sees the starter pages.
 - Phase 3 lets the iPad change actions. Keep that behind `may_edit_until` in `live.rs`, and run `Action::check` on everything.
 - The iPad's address stays `https://pc-name.local:47801/`, with the key after `#`.
-- From Linux, Windows code can be checked with `cargo clippy --target x86_64-pc-windows-gnu` (needs `gcc-mingw-w64-x86-64`), and its tests run in Wine.
+- From Linux, Windows code can be checked with `cargo clippy --target x86_64-pc-windows-gnu` (needs `gcc-mingw-w64-x86-64`), and its tests run in Wine
+  (started with `env -i`, and no Notepad left open).
+- The test for the volume needs a sound device. GitHub's PC has none, and Wine can't change the volume, so the test then skips itself and still counts as passed.
 - After a touch, browsers also send a click to whatever is there by then. `touch.ts` stops that, or a folder closes as soon as it opens.
 - `font-stretch` with a percentage must not stand in the same CSS rule as `font`. The build merges them into something browsers refuse.
 - Raise the version in `Cargo.toml` and `rustydeck.rc` for every build the owner tries. The PC page shows it.

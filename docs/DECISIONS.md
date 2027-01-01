@@ -39,7 +39,7 @@ Nothing of this phase was tried on the owner's PC or iPad yet.
 | Setup page, Home Screen start with an empty storage, an old icon after pairing again | Linux, in Chromium. Not in Safari |
 | Every kind of action arrives in the right order, and the question before shutting down | Linux, with a pretend PC |
 | Editing with permission, saving, a second iPad, lost connections | Linux |
-| Real keys, real text with accents and emoji, bringing windows to the front, opening Notepad | Wine, which imitates Windows |
+| Real keys, real text with accents and emoji, bringing windows to the front, opening Notepad | Real Windows on GitHub's PC, and Wine, which imitates Windows |
 | The whole Windows program: pairing, and the “New note” button | Wine, with Chromium |
 
 **Not tried anywhere:** the volume (its test skips itself without a sound device, and Wine can't change it); sleep, lock, restart and shut down
