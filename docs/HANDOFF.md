@@ -1,6 +1,6 @@
 # Handoff
 
-**State:** Phase 3 is built. The owner tried 0.5.0 (“Ok it works”) and asked for three changes, which are in version 0.6.0. It waits for their test. Phase 4 has not started.
+**State:** Phase 3 is complete. The owner tried 0.6.0 (“Ok it works”). Version 0.6.1 adds the hold animation they asked for, and waits for a look. Phase 4 has not started.
 
 ## What works
 
@@ -75,7 +75,13 @@ An iPad is set up, paired and removed. It uses the deck. Pages are built only on
 
 ## Exact next step
 
-1. The owner tries version 0.6.0, from [this run](https://github.com/AymericHebert/rustydeck/actions/runs/53212041775), with the list “You test” of Phase 3 in `PLAN.md`.
-2. Fix what they find. Write the results into `docs/DECISIONS.md`, and set Phase 3 to complete in `PLAN.md`.
+1. The owner looks at the hold animation in version 0.6.1, from [this run](https://github.com/AymericHebert/rustydeck/actions/runs/53215156804).
+2. They asked for a Spotify and a Discord widget, and want to choose between concepts before anything is built. **Proposed, not decided:** concepts first; the Spotify widget as the media part
+   of Phase 4; Discord as its own small phase straight after Phase 4.
+   - Spotify: Windows' media session should give title, artist, cover, progress and the buttons without an account. Playlists and likes would need Spotify's own web service, which needs Premium.
+   - Discord: its local connection (RPC) should give the voice channel, who is in it, who talks, and mute and deafen. It needs an application registered by the owner. **Check first, with a small
+     test on the owner's PC:** whether that works without Discord's approval, whether it works in private group calls, and whether it shows who streams. No source found says that it does.
+     Watching a stream on the iPad is not something it offers as far as known; that belongs to Phase 6. Never use the owner's own account key to get around this: Discord forbids it.
+   - `docs.discord.com` and `developer.spotify.com` were blocked by the network here, so none of this was read on the official pages.
 3. An idea that was only offered: open the window without an address bar, through Edge's app mode.
 4. Start Phase 4 when the owner asks. Flag plan changes first. The tiles for music and stats are already designed, on the example page.

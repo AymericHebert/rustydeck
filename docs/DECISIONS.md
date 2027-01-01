@@ -24,6 +24,11 @@ Decided for these:
 - **Light or dark is now one choice for the iPad and the window**, in Settings on the PC, because the iPad has no place for it any more.
 - **Changes from another window are taken over at once.** Before, an open editor didn't see them.
 
+### After the owner tried 0.6.0
+
+They asked for an animation while holding, which is in 0.6.1. They also asked when widgets for Discord and Spotify would fit best, and want to work on concepts first.
+Nothing of that is built or decided. See “Exact next step” in `docs/HANDOFF.md`.
+
 ### Decided by the owner before building
 
 - **An iPad sees what actions do only while it may edit.** Since 0.6.0: never.
@@ -49,7 +54,7 @@ Decided for these:
 
 ### Results
 
-The owner hasn't tried 0.6.0 yet.
+The owner tried 0.6.0 and said: “Ok it works.” They didn't go through the test list point by point, so what is listed below as not tried is not confirmed one by one.
 
 | Checked automatically | Where |
 |---|---|
