@@ -114,6 +114,8 @@ rustydeck can start programs and press keys, so treat it as sensitive.
 - Check the `Host` and `Origin` headers so that a website can't talk to rustydeck.
 - The iPad sends the **ID of a saved action**, never a raw command.
 - Editing must be allowed on the PC, once per session: "Allow editing from this iPad" lasts 15 minutes. This covers every kind of action, because shortcuts and macros can start programs too.
+  While it is allowed, that iPad also sees what the actions do. At other times it gets only their names.
+- The editor on the PC itself needs no permission. It opens only on the PC.
 - Accept local-network connections only. The firewall rule covers **Private** networks only.
 - While Windows is locked, the deck can only change the volume or put the PC to sleep.
 - No telemetry. Never log keys, typed text or macro contents.
@@ -130,7 +132,7 @@ Existing decks look like grids of identical icons. This one should feel like a c
 - **Tile types:** button, toggle, slider, dial, stat graph, now playing, clock, mixer channel, folder.
 - **Swiping:** sideways always changes the page, also when the finger starts on a tile. A tile can have its own actions for swiping up and down.
 - **Customize each tile:** icon, emoji or own image; label; colour; background; size; what tap, hold, swipe up and swipe down do.
-- **Customize each page:** grid density, wallpaper, accent colour, linked apps.
+- **Customize each page:** tile size (large, normal, small), wallpaper, linked apps. No accent colour: Glass uses colour only where it means something.
 - **Edit on the iPad:** tap an Edit button, or hold an empty space, to enter edit mode. Holding a tile stays free for the tile's own action. Then drag to move, pull a corner to resize, tap to change. Include undo.
 - **Feedback:** every touch reacts at once. Show whether an action succeeded, failed or is running.
 - Touch targets of at least 44 pt. Works in landscape and portrait. Readable from arm's length.
@@ -200,10 +202,11 @@ Existing decks look like grids of identical icons. This one should feel like a c
 
 - Edit mode as described in section 5: move, resize, duplicate, delete, undo.
 - App picker that lists installed programs with their real icons.
-- Shortcut recorder on the PC.
+- Shortcut recorder on the PC: a small window that takes the next keys, never a hook that sees all keys. Shortcuts with the Windows key are chosen with buttons, because Windows keeps those for itself.
 - Make and change actions on the iPad: what tap, hold, swipe up and swipe down do on each tile, also on tiles in a folder.
 - Icon library, emoji, and image upload (resized, with a size limit).
 - **Wallpaper** (asked for by the owner): choose a ready-made one or an own picture, for the deck on the iPad and for the page on the PC, each with its own.
+  A page of the deck can have a different one, which fades over when you swipe there.
 - Page templates, and import and export. Imported layouts must show which programs they run and ask before enabling them.
 - The same editor in the PC's browser.
 
