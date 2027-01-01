@@ -82,7 +82,7 @@ Icon colours: charcoal `#3A3940` to `#242429`, white `#FFFFFF`, coral `#FF8B66` 
 | Server | `axum` + `tokio`, with a WebSocket for live updates | Mature and small |
 | Windows features | Microsoft's `windows` crate | Covers audio, media, input and screen capture |
 | Web UI | TypeScript + Vite, with Svelte | Small and fast on iPad, with dragging and animation built in |
-| Settings | One JSON file in `%APPDATA%\rustydeck\`, with a version number | Easy to back up, share and migrate |
+| Settings | JSON files with a version number in `%APPDATA%\rustydeck\`: `deck.json` for the pages, `devices.json` for paired iPads | Easy to back up and migrate. Sharing your pages never shares your iPads |
 | Builds | GitHub Actions on `windows-latest` | The owner needs no build tools |
 
 ```
@@ -96,7 +96,7 @@ iPad (Safari web app)                      Windows PC (rustydeck.exe)
 
 ### Traps to know about
 
-- **Plain `http://` on a home network is not a "secure context".** Screen Wake Lock and service workers don't work there. That is why rustydeck uses `https`. Plain `http` stays only for installing the certificate on a new iPad.
+- **Plain `http://` on a home network is not a "secure context".** Screen Wake Lock and service workers don't work there. That is why rustydeck uses `https`. Plain `http` stays only for installing the certificate on a new iPad, and for the PC page, which opens only on the PC itself.
 - **The certificate lasts about two years**, and is made again when the PC is renamed. The iPad then needs the new one. Warn the owner in time.
 - **A Home Screen web app has its own storage**, separate from Safari's. Pairing done in Safari is lost when the icon is opened. Keep the pairing key in the saved address after `#`, which is never sent to the server. Tested in Phase 0: the key survives Add to Home Screen.
 - **Apps running as administrator ignore simulated keys** from a normal program. Show a clear message. Don't run rustydeck as administrator to avoid it.
@@ -115,6 +115,7 @@ rustydeck can start programs and press keys, so treat it as sensitive.
 - The iPad sends the **ID of a saved action**, never a raw command.
 - Editing must be allowed on the PC, once per session: "Allow editing from this iPad" lasts 15 minutes. This covers every kind of action, because shortcuts and macros can start programs too.
 - Accept local-network connections only. The firewall rule covers **Private** networks only.
+- While Windows is locked, the deck can only change the volume or put the PC to sleep.
 - No telemetry. Never log keys, typed text or macro contents.
 - Show a visible tray indicator while the screen is being streamed.
 
@@ -175,12 +176,15 @@ Existing decks look like grids of identical icons. This one should feel like a c
 
 **Goal:** buttons that do useful things.
 
-- A guided setup for a new iPad: install the certificate over plain `http`, then pair over `https`. After this, plain `http` does nothing else.
+- A guided setup for a new iPad: install the certificate over plain `http`, then pair over `https`. After this, plain `http` does nothing else for the iPad.
 - Pairing and device removal, following section 4.
 - Pages, folders, swipe navigation and saved layouts.
 - Actions: open an app, file, folder or website; switch to an app that is already open; press a shortcut; type text; run a macro with delays.
 - System actions: lock, sleep, screenshot, volume, show desktop. Ask for confirmation before shutdown or restart.
-- A starter page so that the deck is useful on first launch.
+- Starter pages so that the deck is useful on first launch: programs that every Windows 11 PC has, Discord, Steam and Spotify if they are installed,
+  a website, folders, shortcuts and a macro. Choosing other programs comes with the editor in Phase 3.
+- The deck shows only what works. Music and stats return in Phase 4, and the mixer in Phase 5. Until then, their design is on a separate example page.
+- Remove the connection and video test page of Phase 0, because it works without pairing.
 
 **You test**
 1. Pair the iPad. An unpaired phone or browser must be refused.
@@ -261,7 +265,8 @@ Known from rustymix 0.5.0. **Verify** against the current code:
 
 1. **Mirror.** Capture an existing screen and send it to Safari. Target: WebRTC with H.264 encoded on the graphics card.
    - **Check:** measure real delay by filming both screens in slow motion. Aim for under 80 ms on good Wi-Fi.
-   - Phase 0 showed that Safari plays WebRTC H.264 from the PC at 720p and 30 frames per second.
+   - Phase 0 showed that Safari plays WebRTC H.264 from the PC at 720p and 30 frames per second. That code was removed in Phase 2. Take it
+     back from commit `11ff8d2` (`src/video.rs`, `web/src/video.ts`).
 2. **Touch.** Tap, drag, scroll and right-click by holding.
 3. **Extra screen.** Use an existing open-source, signed virtual display driver. Look at Virtual Display Driver first, and check its signature, licence and Windows support. **Never write a driver or ask the owner to turn off Windows security.**
    - Match the iPad's shape and resolution. Remove the screen on disconnect, so windows don't get lost.
