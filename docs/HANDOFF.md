@@ -1,6 +1,6 @@
 # Handoff
 
-**State:** Phase 2 is complete. The owner tested version 0.4.0 and everything worked. Version 0.4.1 only adds that a folder closes after an action in it worked.
+**State:** Phase 2 is complete and merged. The owner tested version 0.4.1, which also closes a folder after an action in it worked, and everything worked.
 Phase 3 has not started.
 
 ## What works
