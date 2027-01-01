@@ -75,7 +75,7 @@ An iPad is set up, paired and removed. It uses the deck. Pages are built only on
 
 ## Exact next step
 
-1. The owner tries version 0.6.0, from [this run](https://github.com/AymericHebert/rustydeck/actions/runs/53211245743), with the list “You test” of Phase 3 in `PLAN.md`.
+1. The owner tries version 0.6.0, from [this run](https://github.com/AymericHebert/rustydeck/actions/runs/53212041775), with the list “You test” of Phase 3 in `PLAN.md`.
 2. Fix what they find. Write the results into `docs/DECISIONS.md`, and set Phase 3 to complete in `PLAN.md`.
 3. An idea that was only offered: open the window without an address bar, through Edge's app mode.
 4. Start Phase 4 when the owner asks. Flag plan changes first. The tiles for music and stats are already designed, on the example page.
