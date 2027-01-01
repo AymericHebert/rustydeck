@@ -41,6 +41,8 @@ pages slide over it. Don't lay a pane on another pane, except for the editing pa
 
 ## Tiles
 
+Stat, dial, now playing and mixer channel are only on the example page so far, at `/example`.
+
 | Kind | Look |
 |---|---|
 | Button | Icon in its colour, and a label. Small arrows at the top right if it also reacts to swiping up or down |
@@ -54,6 +56,19 @@ pages slide over it. Don't lay a pane on another pane, except for the editing pa
 
 **What a tile shows while it works:** the icon turns into a spinner, then a green check, or a red warning with the reason in place of the label.
 A failure also shakes the tile once and stays longer.
+
+**The tile with a slider or a switch** shows by itself that it worked, so it has no check. It still shakes when it fails.
+
+## Messages
+
+- **Dialog** (`Dialog.svelte`): a question or an explanation in `--pane-strong`, in the middle, with the deck darker behind it. The button that goes on is in ink
+  and says what it does, such as “Shut down the PC”. Never “OK” for something that can't be undone.
+- **A sentence below the pages**, when a reason doesn't fit on a tile. It leaves by itself.
+- **No connection:** the tiles turn paler, and the bar says “Looking for your PC…”.
+
+## Other pages
+
+Pairing, the page about the certificate and the page on the PC have the same picture, with their text on `--pane-strong`. Their look is in `web/src/pages/look.css`.
 
 ## Movement
 

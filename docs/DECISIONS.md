@@ -1,5 +1,50 @@
 # Decisions and test results
 
+## Phase 2
+
+### Decided by the owner before building
+
+- **The deck shows only what works.** Music, stats and the mixer are on an example page, at `/example` on the `https` address, until they are real.
+- **Starter pages instead of choosing programs.** Choosing comes with the editor in Phase 3.
+- **The PC page stays on plain `http`**, and opens only on the PC itself.
+- **The connection and video test page is gone**, because it worked without pairing. Phase 6 can take the video back from commit `11ff8d2`.
+- **Two files:** `deck.json` for pages and actions, `devices.json` for paired iPads.
+- **While Windows is locked, only the volume and sleep work.**
+
+### Decided while building
+
+- **Setting up needs two codes.** The first opens the page about the certificate over plain `http`. The second pairs over `https`. They are apart because
+  plain `http` can be read and changed on the way, so the pairing code must never pass through it.
+- **The setup page notices by itself that the certificate works**: it tries to load a picture over `https`.
+- **The pairing code** has 6 digits, works once, lasts 5 minutes and locks after 5 wrong tries. It exists only after pressing Add an iPad.
+- **The key is in the iPad's storage and in the address.** The storage is tried first. So an old Home Screen icon can pair again and keep working.
+- **The iPad gets names of actions, never their contents.** Saving pages can't change an action either, so editing in Phase 2 can't make a new one.
+- **Moving and renaming tiles also needs permission from the PC**, as section 4 of the plan says. It is for one iPad and isn't saved.
+- **Pages are saved a moment after each change**, and sent again if the connection dropped. With two iPads editing at once, the last one wins.
+- **A file that can't be read is renamed and kept.** The PC page says so. Without `devices.json`, nobody is paired.
+- **Keys follow the keyboard layout.** Windows is asked where a character is, so that shortcuts work on a French keyboard too.
+- **Programs that run as administrator:** rustydeck looks before every shortcut, and says so, because Windows drops the keys without a word.
+- **Typing in a macro waits for the right window.** “New note” types only after Notepad is really in front, and into a new note.
+- **Opening an app again:** “Notepad” goes to the open window. The other programs are simply opened again, and most then show the window they have.
+- **The screen stays on** while the deck is open.
+- **Sleep has no question before it**, as in the plan. The iPad can't wake the PC up again.
+
+### Results
+
+Nothing of this phase was tried on the owner's PC or iPad yet.
+
+| Checked automatically | Where |
+|---|---|
+| Pairing, wrong, locked and expired codes, refused devices, removal, all also after a restart | Linux |
+| Setup page, Home Screen start with an empty storage, an old icon after pairing again | Linux, in Chromium. Not in Safari |
+| Every kind of action arrives in the right order, and the question before shutting down | Linux, with a pretend PC |
+| Editing with permission, saving, a second iPad, lost connections | Linux |
+| Real keys, real text with accents and emoji, bringing windows to the front, opening Notepad | Wine, which imitates Windows |
+| Reading and setting the volume | Wine |
+
+**Not tried anywhere:** sleep, lock, restart and shut down for real; noticing a locked PC or a program that runs as administrator; Discord, Steam and
+Spotify; the music keys; the guided setup in Safari.
+
 ## Phase 1
 
 ### Decided by the owner before building
