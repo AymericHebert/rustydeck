@@ -46,7 +46,7 @@
     <div class="part">
       <h3>Wallpaper</h3>
       <div class="segments">
-        <button type="button" aria-pressed={!own} onclick={same}>Same as the deck</button>
+        <button type="button" aria-pressed={!own} onclick={same}>The deck's</button>
         <button type="button" aria-pressed={own} onclick={() => (wantsOwn = true)}>Its own</button>
       </div>
       {#if own}

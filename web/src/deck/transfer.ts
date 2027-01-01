@@ -1,6 +1,6 @@
 // Exported pages: one file with the pages, what their tiles do, and their pictures. Matches `Exported` in `src/edit.rs`.
 import { type Action, explain, needsYes } from './actions.ts'
-import type { Deck, Page, Tile } from './deck.svelte.ts'
+import type { Deck, Gesture, Page, Tile } from './deck.svelte.ts'
 
 const VERSION = 2
 
@@ -42,14 +42,14 @@ export async function save(file: File) {
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
 }
 
-const gestures = { tap: 'Tap', hold: 'Hold', up: 'Swipe up', down: 'Swipe down' }
+const gestures: Record<Gesture, string> = { tap: 'Tap', hold: 'Hold', up: 'Swipe up', down: 'Swipe down' }
 
 /** What the tiles of a page really do, for the owner to read before it can happen. */
 export function inspect(page: Page, actions: Record<string, Action>) {
   const about = (tile: Tile) =>
-    Object.entries(tile.does).map(([gesture, id]) => {
-      const action = actions[id]
-      return { gesture: gestures[gesture as keyof typeof gestures], lines: action?.do ? explain(action) : ['Something unknown'] }
+    (Object.keys(gestures) as Gesture[]).filter((g) => tile.does[g]).map((gesture) => {
+      const action = actions[tile.does[gesture]!]
+      return { gesture: gestures[gesture], lines: action?.do ? explain(action) : ['Something unknown'] }
     })
   return everyTile([page]).map((tile) => ({ id: tile.id, label: tile.label || 'No name', does: about(tile) })).filter((t) => t.does.length)
 }

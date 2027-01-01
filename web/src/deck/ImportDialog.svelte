@@ -21,7 +21,7 @@
   const count = $derived(found?.pages.length === 1 ? 'page' : `${found?.pages.length} pages`)
 </script>
 
-<Dialog title={found ? `Add ${count === 'page' ? 'this page' : `these ${count}`}?` : 'Import'} {close} large>
+<Dialog title={found ? `Add ${count === 'page' ? 'this page' : `these ${count}`}?` : 'Import'} {close} large={found !== null}>
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
   {#if found}
     <p>Tiles can open programs and press keys on your PC. Add these only if you know what every line does, or trust where the file comes from.</p>
@@ -42,7 +42,7 @@
     <p role="status">Reading the file…</p>
   {/if}
   {#snippet buttons()}
-    <button type="button" class="first" onclick={close}>Cancel</button>
+    <button type="button" class="first" onclick={close}>{problem ? 'Close' : 'Cancel'}</button>
     {#if found}
       <button type="button" onclick={() => add(false)}>Only how they look</button>
       <button type="button" class="main" onclick={() => add(true)}>Add with what they do</button>

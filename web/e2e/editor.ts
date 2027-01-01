@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from 'playwright-core'
+import { keyGroups } from '../src/deck/actions.ts'
 import { Ipad, looksRight, pair, sideways, talk } from './ipad.ts'
 import { done, folder, home, openBrowser, pictures, pretend, start, step, stop } from './program.ts'
 
@@ -225,6 +226,11 @@ try {
     await named('Wikipedia').getByText('🦊').waitFor()
     await sheet.getByRole('button', { name: 'green' }).click()
     await inSheet('Colour').click()
+    await ipad.settled()
+    const [fill, words] = await named('Wikipedia').locator('.tile').evaluate((t) => [t, t.querySelector('.label')!].map((n) => getComputedStyle(n)).map((c, i) => (i ? c.color : c.backgroundColor)))
+    assert.notEqual(fill, words)
+    assert.equal(fill, await sheet.getByRole('button', { name: 'green' }).evaluate((b) => getComputedStyle(b).backgroundColor))
+    await look('filled')
     // What is no picture is refused
     await inSheet('Change the icon').click()
     await inDialog('Own picture').click()
@@ -308,6 +314,24 @@ try {
     await until(() => JSON.stringify(saved().pages) === before, 'as before')
   })
 
+  await step('the PC knows every key that can be chosen, and accepts every ready-made page', async () => {
+    for (const k of keyGroups.flatMap(([, all]) => all)) {
+      const { status, text } = await ask('/api/edit/check', { method: 'POST', headers: { ...withKey, 'content-type': 'application/json' }, body: JSON.stringify({ do: 'keys', keys: `Ctrl+Win+${k}` }) })
+      assert.equal(status, 204, `${k}: ${text}`)
+    }
+    const names = ['Music', 'Windows', 'Browser', 'Writing', 'Number pad']
+    for (const name of names) {
+      await ipad.button('Deck').click()
+      await inSheet('Add a page').click()
+      await dialog.getByRole('button', { name: new RegExp(`^${name}`) }).click()
+      await until(() => saved().pages.some((p: { name: string }) => p.name === name), name)
+      await ipad.button('Page').click()
+      await look(`template-${name.toLowerCase().replace(' ', '-')}`)
+    }
+    for (const _ of names) await ipad.button('Undo').click()
+    await until(() => saved().pages.length === 3, 'without them')
+  })
+
   await ipad.button('Done').click()
   if (pretend) {
     await step('everything does what was chosen', async () => {
@@ -380,7 +404,7 @@ try {
       await bring({ name: `${name}.json`, mimeType: 'application/json', buffer: Buffer.from(text) })
       await dialog.getByRole('alert').waitFor()
       if (name === 'evil') await look('import-refused')
-      await inDialog('Cancel').click()
+      await inDialog('Close').click()
       await dialog.waitFor({ state: 'detached' })
     }
     await ipad.button('Done').click()
@@ -400,6 +424,8 @@ try {
     await desk.goto(`${home}/pc`)
     await desk.getByRole('link', { name: 'Edit the deck' }).click()
     await desk.locator('.ipad').waitFor()
+    const [frame, room] = [(await desk.locator('.ipad').boundingBox())!, (await desk.locator('.desk').boundingBox())!]
+    assert.ok(frame.x >= room.x - 1 && frame.y >= room.y - 1 && frame.x + frame.width <= room.x + room.width + 1 && frame.y + frame.height <= room.y + room.height + 1, 'the whole iPad is in view')
     await look('on-pc', desk)
     await desk.locator('nav').getByRole('button', { name: 'Deck' }).click()
     await desk.locator('.sheet').getByRole('button', { name: 'Mine' }).click()
@@ -437,6 +463,7 @@ try {
     await desk.waitForURL('**/pc')
 
     // The PC page has a wallpaper of its own
+    for (const box of await desk.locator('.choice').evaluateAll((all) => all.map((c) => [c, c.querySelector('.wallpaper')!].map((n) => n.getBoundingClientRect().x)))) assert.equal(box[0], box[1])
     await desk.getByRole('button', { name: 'Embers' }).click()
     await until(() => saved().pc_wallpaper?.ready === 'embers', 'the PC page’s')
     await desk.waitForTimeout(700)

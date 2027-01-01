@@ -23,7 +23,8 @@
   [data-tiles='large'] .tile-picture { width: 76px; height: 76px; }
 
   /* Filled with its own colour or picture, by the owner's choice */
-  .tile[data-background='colour'] { background: var(--tone); --tone: var(--ink-inverse); color: var(--ink-inverse); --soft: var(--ink-inverse); --track: light-dark(rgb(255 255 255 / 0.35), rgb(0 0 0 / 0.25)); --edge: transparent; }
+  .tile[data-background='colour'] > * { --tone: var(--ink-inverse); --knob: var(--ink); }
+  .tile[data-background='colour'] { background: var(--tone); color: var(--ink-inverse); --soft: var(--ink-inverse); --track: light-dark(rgb(255 255 255 / 0.35), rgb(0 0 0 / 0.25)); --edge: transparent; }
   .tile[data-background='colour'][data-pressed]:is(button) { filter: brightness(1.15); }
   .filling { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .tile[data-background='picture']:has(.filling) .plain { inset: 0; padding: 16px 16px 14px var(--inset); background: linear-gradient(to top, rgb(0 0 0 / 0.62), rgb(0 0 0 / 0) 60%); color: #fff; --soft: #fff; }
@@ -135,7 +136,7 @@
   .editor .wide[aria-pressed='true'] { box-shadow: inset 0 0 0 2.5px var(--ink); }
   .editor .wide:focus-within { outline: 3px solid var(--coral); }
   .editor .deed span { min-width: 0; overflow-wrap: anywhere; }
-  .editor .deed .soft { flex: none; width: 94px; }
+  .editor .deed .soft { flex: none; width: 90px; white-space: nowrap; }
   .editor .deed .icon { margin-left: auto; font-size: 18px; }
   .segments { display: flex; gap: 4px; padding: 4px; border-radius: 26px; background: var(--field); }
   .segments button { flex: 1; min-height: var(--finger); padding: 0 8px; border-radius: 22px; }
@@ -146,9 +147,9 @@
   .deeds p { grid-column: 1 / -1; color: var(--danger); }
 
   /* The editor in the PC's browser: an iPad, and the panels beside it instead of over it */
-  &.on-pc { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 360px; background: var(--around); }
-  .desk { display: grid; place-items: center; margin: var(--pad) 0 var(--gap) var(--pad); overflow: hidden; }
-  .ipad { position: relative; display: grid; flex: none; overflow: hidden; border-radius: 30px; }
+  &.on-pc { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 400px; background: var(--around); }
+  .desk { position: relative; margin: var(--pad) 0 var(--gap) var(--pad); overflow: hidden; }
+  .ipad { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: grid; overflow: hidden; border-radius: 30px; }
   &.on-pc .dock { margin-bottom: var(--gap); }
   &.on-pc .sheet { position: static; grid-area: 1 / 2 / -1 / -1; width: auto; max-height: none; margin: var(--pad); align-self: start; max-height: calc(100% - 2 * var(--pad)); }
   .sheet.empty p + p { margin-top: 12px; color: var(--soft); }

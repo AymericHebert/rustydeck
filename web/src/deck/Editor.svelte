@@ -35,7 +35,7 @@
   function setDeed(gesture: Gesture, content: Content | null, program?: Program) {
     if (!tile) return
     const same = JSON.stringify(content) === JSON.stringify(deck.content(tile.does[gesture]) ?? null)
-    const name = content?.do === 'macro' ? tile.label || 'Macro' : content ? suggest(content, program?.name).name : ''
+    const name = content ? suggest(content, program?.name).name : ''
     if (!same) deck.setDeed(tile, gesture, content, name)
     changing = null
   }

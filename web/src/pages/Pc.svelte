@@ -209,7 +209,7 @@
       </section>
       <section class="card">
         <h2>Wallpaper of this page</h2>
-        <p class="soft">The deck has its own. To change that one, press Edit, then Deck.</p>
+        <p class="soft">The deck has its own. To change that one, press “Edit the deck”, then “Deck”.</p>
         <div class="wallpapers"><WallpaperPicker {tools} value={info.wallpaper} choose={(wallpaper) => void send('wallpaper', wallpaper)} /></div>
       </section>
     {/if}

@@ -138,7 +138,7 @@
     {:else if deck.panel}
       <aside class="sheet">{#if deck.panel === 'page'}<PagePanel {deck} />{:else}<DeckPanel {deck} {theme} setTheme={(t) => (theme = t)} />{/if}</aside>
     {:else if leave}
-      <aside class="sheet empty"><p>Tap a tile to change it, or drag it to another place. Pull its corner to change its size.</p><p>Every change is saved at once, and the iPad follows.</p></aside>
+      <aside class="sheet empty"><p>Click a tile to change it, or drag it to another place. Pull its corner to change its size.</p><p>Every change is saved at once, and the iPad follows.</p></aside>
     {/if}
   {/if}
   {#if adding && deck.editing}<AddTile {deck} close={() => (adding = false)} />{/if}

@@ -81,7 +81,10 @@ export function suggest(c: Content, program?: string): { name: string; label: st
     case 'keys': return made(`Press ${(c as { keys: string }).keys}`, (c as { keys: string }).keys, 'keyboard')
     case 'text': return made('Type a text', (c as { text: string }).text, 'text-t')
     case 'wait': return made(`Wait ${(c as { ms: number }).ms / 1000} s`, 'Wait', 'hourglass')
-    case 'macro': return made('Run a macro', 'Macro', 'list-numbers')
+    case 'macro': {
+      const { steps } = c as { steps: Content[] }
+      return made(steps.length === 1 ? suggest(steps[0]!).name : `${steps.length} things in a row`, 'Macro', 'list-numbers')
+    }
     case 'system': {
       const known = system((c as { what: string }).what)
       return made(known?.name ?? 'Control the PC', known?.label ?? 'PC', known?.icon ?? 'desktop-tower')

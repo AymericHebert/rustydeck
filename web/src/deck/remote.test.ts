@@ -191,3 +191,37 @@ test('the slider does not jump back while a finger moves it', () => {
   pc().say({ type: 'volume', volume: { level: 0.2, muted: false } })
   expect(remote.value(slider)).toBe(0.2)
 })
+
+test('a new action is sent with the tiles that use it, also when Undo brings it back', () => {
+  letIn('A')
+  remote.deck.edit(true)
+  const tile = () => remote.deck.pages[0]!.tiles[0]!
+  const sent = () => Object.values(pc().sent.filter((m) => m.type === 'save').at(-1)!.actions)
+  remote.deck.setDeed(tile(), 'tap', { do: 'keys', keys: 'F5' }, 'Reload')
+  save()
+  expect(sent()).toEqual([{ name: 'Reload', confirm: false, do: 'keys', keys: 'F5' }])
+  remote.deck.setDeed(tile(), 'tap', null)
+  save()
+  expect(sent()).toEqual([])
+  remote.deck.undo()
+  save()
+  expect(sent()).toHaveLength(1)
+})
+
+test('what actions do is forgotten soon after the permission ends', () => {
+  letIn('A')
+  const known = { copy: { name: 'Copy', confirm: false, do: 'keys', keys: 'Ctrl+C' } }
+  pc().say({ type: 'deck', pages: pages('A'), wallpaper, actions: known })
+  expect(remote.deck.content('copy')).toEqual({ do: 'keys', keys: 'Ctrl+C' })
+  pc().say({ type: 'editing', seconds: 0 })
+  vi.advanceTimersByTime(3000)
+  expect(remote.deck.actions).toEqual(actions)
+})
+
+test('the wallpaper is saved like the tiles', () => {
+  letIn('A')
+  remote.deck.edit(true)
+  remote.deck.setWallpaper({ ready: 'dunes' })
+  save()
+  expect(pc().sent.at(-1)).toMatchObject({ type: 'save', wallpaper: { ready: 'dunes' } })
+})
