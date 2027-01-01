@@ -1,6 +1,7 @@
 # Handoff
 
-**State:** Phase 2 is built as version 0.4.0, in a pull request. The owner hasn't tested it yet. Phase 3 has not started.
+**State:** Phase 2 is complete. The owner tested version 0.4.0 and everything worked. Version 0.4.1 only adds that a folder closes after an action in it worked.
+Phase 3 has not started.
 
 ## What works
 
@@ -53,5 +54,5 @@ volume. Pages can be edited as in Phase 1 after the PC allows it, and are saved.
 
 ## Exact next step
 
-1. Get the owner's results for the Phase 2 list, and fix what fails. Write the results in `docs/DECISIONS.md`, and mark Phase 2 complete in `PLAN.md`.
-2. Start Phase 3 when the owner asks. Flag plan changes first.
+Start Phase 3 when the owner asks. Flag plan changes first. The owner looks forward most to choosing the wallpaper (on the iPad and on the PC page), adding
+icons, and choosing what a tile does. `web/src/deck/Wallpaper.svelte` draws the picture on all pages.

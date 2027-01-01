@@ -201,7 +201,9 @@ Existing decks look like grids of identical icons. This one should feel like a c
 - Edit mode as described in section 5: move, resize, duplicate, delete, undo.
 - App picker that lists installed programs with their real icons.
 - Shortcut recorder on the PC.
+- Make and change actions on the iPad: what tap, hold, swipe up and swipe down do on each tile, also on tiles in a folder.
 - Icon library, emoji, and image upload (resized, with a size limit).
+- **Wallpaper** (asked for by the owner): choose a ready-made one or an own picture, for the deck on the iPad and for the page on the PC, each with its own.
 - Page templates, and import and export. Imported layouts must show which programs they run and ask before enabling them.
 - The same editor in the PC's browser.
 
@@ -209,6 +211,7 @@ Existing decks look like grids of identical icons. This one should feel like a c
 1. Build a page from nothing on the iPad in under five minutes.
 2. Use your own picture on a tile.
 3. Export the layout, delete a page, and import it again.
+4. Change the wallpaper on the iPad, and the one on the PC page.
 
 **Done when** the owner can build a page without help.
 
@@ -350,7 +353,7 @@ Until Phase 6 is done, EternalMonitor can cover the monitor side.
 |---|---|---|
 | 0 Setup and risk checks | **Complete** | Tested on the owner's PC and iPad. Results in `docs/DECISIONS.md` |
 | 1 Design prototype | **Complete** | The owner chose Glass. It is recorded in `docs/DESIGN.md` |
-| 2 Pairing and deck | **Built, not yet tested by the owner** | Version 0.4.0. What was checked is in `docs/DECISIONS.md` |
+| 2 Pairing and deck | **Complete** | Tested by the owner with version 0.4.0. Results are in `docs/DECISIONS.md` |
 | 3 Editor | Not started | |
 | 4 Media, stats, auto pages | Not started | |
 | 5 rustymix | Not started | |

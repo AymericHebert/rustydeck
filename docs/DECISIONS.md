@@ -31,7 +31,11 @@
 
 ### Results
 
-Nothing of this phase was tried on the owner's PC or iPad yet.
+The owner did the whole test list with version 0.4.0 on their PC and iPad, and said that **everything works fine**: pairing and a wrong code, a Private tab that
+gets no deck, opening things, “New note”, copy and paste, the volume, a locked PC, sleep, editing, restarting the PC, and removing the iPad.
+
+They asked for two things. **A folder closes when something in it worked** (version 0.4.1, checked automatically only). **Choosing the wallpaper**, on the
+iPad and on the PC page, is now in Phase 3.
 
 | Checked automatically | Where |
 |---|---|
@@ -42,8 +46,8 @@ Nothing of this phase was tried on the owner's PC or iPad yet.
 | Real keys, real text with accents and emoji, bringing windows to the front, opening Notepad | Real Windows on GitHub's PC, and Wine, which imitates Windows |
 | The whole Windows program: pairing, and the “New note” button | Wine, with Chromium |
 
-**Not tried anywhere:** the volume (its test skips itself without a sound device, and Wine can't change it); sleep, lock, restart and shut down
-for real; noticing a locked PC or a program that runs as administrator; Discord, Steam and Spotify; the music keys; the guided setup in Safari.
+**Not on the owner's list, and not tried anywhere:** the Lock PC and Shut down buttons for real; noticing a program that runs as administrator; Discord, Steam
+and Spotify; the music keys; installing the certificate through the new setup page, because the owner's iPad had it already.
 
 ## Phase 1
 
