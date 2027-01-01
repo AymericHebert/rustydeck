@@ -78,6 +78,8 @@ An iPad is set up, paired and removed. It uses the deck. Pages are built only on
 1. The owner looks at the hold animation in version 0.6.1, from [this run](https://github.com/AymericHebert/rustydeck/actions/runs/53215156804).
 2. They asked for a Spotify and a Discord widget, and want to choose between concepts before anything is built. **Proposed, not decided:** concepts first; the Spotify widget as the media part
    of Phase 4; Discord as its own small phase straight after Phase 4.
+   - The concepts are drawn, in `web/src/concepts/`: Card, Poster and Library for music, Strip, List and Stage for a voice call. They are not part of the program. To look at them:
+     `npx vite build -c vite.concepts.ts --outDir <folder>` in `web`, which makes one file. Take the folder, `concepts.html` and `vite.concepts.ts` away once the owner has chosen and the widgets are built.
    - Spotify: Windows' media session should give title, artist, cover, progress and the buttons without an account. Playlists and likes would need Spotify's own web service, which needs Premium.
    - Discord: its local connection (RPC) should give the voice channel, who is in it, who talks, and mute and deafen. It needs an application registered by the owner. **Check first, with a small
      test on the owner's PC:** whether that works without Discord's approval, whether it works in private group calls, and whether it shows who streams. No source found says that it does.
