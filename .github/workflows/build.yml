@@ -47,7 +47,7 @@ jobs:
         run: npm ci && npm run build
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --release --locked -- -D warnings
-      - run: cargo test --release --locked
+      - run: cargo test --release --locked -- --show-output
       - run: cargo build --release --locked
       - name: Use the program in Edge
         working-directory: web

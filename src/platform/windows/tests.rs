@@ -136,12 +136,17 @@ fn file_window() {
 
 fn a_program_from_the_start_menu(own: &str) {
     let all = programs();
-    let Some(notepad) = all.iter().find(|p| p.file.as_deref().is_some_and(|f| f.eq_ignore_ascii_case("notepad.exe"))) else {
-        return eprintln!("SKIPPED: no Notepad among {} programs", all.len());
+    // Small ones that come with Windows. Not every Windows has all of them in its Start menu
+    let known =
+        |file: &str| all.iter().find(|p| p.file.as_deref().is_some_and(|f| f.eq_ignore_ascii_case(file))).map(|p| (file.to_owned(), p));
+    let Some((file, program)) = ["notepad.exe", "charmap.exe", "mspaint.exe"].into_iter().find_map(known) else {
+        return println!("SKIPPED: nothing to open among {} programs", all.len());
     };
-    wait_until("closing Notepad", || bring_to_front("notepad.exe") == Ok(false));
-    let open = Action::Switch { program: "notepad.exe".into(), open: format!("shell:AppsFolder\\{}", notepad.id) };
+    println!("opening {program:?}");
+    wait_until("closing it", || bring_to_front(&file) == Ok(false));
+    let open = Action::Switch { program: file.clone(), open: format!("shell:AppsFolder\\{}", program.id) };
     assert_eq!(open.run(), Ok(()));
+    assert_eq!(bring_to_front(&file), Ok(true));
     close(unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() });
     assert_eq!(bring_to_front(own), Ok(false));
 }
@@ -150,7 +155,7 @@ fn a_program_from_the_start_menu(own: &str) {
 fn programs_have_names_and_pictures() {
     let all = programs();
     // Wine has no Start menu
-    let Some(first) = all.first() else { return eprintln!("SKIPPED: no programs") };
+    let Some(first) = all.first() else { return println!("SKIPPED: no programs") };
     println!("{} programs, the first: {first:?}", all.len());
     assert!(all.iter().all(|p| !p.name.is_empty() && !p.id.is_empty()));
     let pictures: Vec<_> = all.iter().take(20).filter_map(|p| program_picture(&p.id)).collect();
@@ -158,7 +163,14 @@ fn programs_have_names_and_pictures() {
     for png in &pictures {
         let size = imagesize::blob_size(png).unwrap();
         assert!(size.width >= 32 && size.height >= 32, "{size:?}");
+        // Something can be seen, and it isn't one flat square
+        let mut reader = png::Decoder::new(std::io::Cursor::new(png)).read_info().unwrap();
+        let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
+        reader.next_frame(&mut pixels).unwrap();
+        let different: std::collections::HashSet<_> = pixels.as_chunks::<4>().0.iter().filter(|p| p[3] > 128).collect();
+        assert!(different.len() > 1, "an empty picture");
     }
+    println!("{} of the first 20 have a picture", pictures.len());
     assert_eq!(program_picture("Nothing.At.All"), None);
 }
 
@@ -173,7 +185,7 @@ fn what_is_not_there() {
 #[test]
 fn volume_goes_where_it_is_put() {
     // GitHub's PCs have no sound device
-    let Some(before) = volume() else { return eprintln!("SKIPPED: no sound device") };
+    let Some(before) = volume() else { return println!("SKIPPED: no sound device") };
     set_volume(0.35).unwrap();
     set_muted(!before.muted).unwrap();
     let now = volume().unwrap();
