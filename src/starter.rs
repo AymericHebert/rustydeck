@@ -83,14 +83,13 @@ fn build(installed: impl Fn(&str) -> bool) -> Deck {
     #[rustfmt::skip]
     let pages = vec![
         page("start", "Start", "squares-four", start,
-            &["ck ck ck di st sp pw vo",
-              "ck ck ck dl yt mu lo vo",
-              "no nn ca te tm se sc vo",
-              ".. .. .. .. .. .. de .."],
+            &["ck ck di st sp mu pw vo",
+              "ck ck dl yt sc de lo vo",
+              "no nn ca te tm se .. vo"],
             &["ck ck ck ck pw vo",
               "ck ck ck ck lo vo",
               "di st sp mu de vo",
-              "dl yt no nn sc ..",
+              "dl yt sc no nn ..",
               "ca te tm se .. .."]),
         page("shortcuts", "Shortcuts", "keyboard", edit,
             &["co co pa pa cu un rd al",
@@ -123,7 +122,7 @@ fn system(what: System) -> Action {
 /// Ctrl+N first, so that the text never lands in a note that is already open.
 fn new_note() -> Action {
     let steps =
-        vec![switch("notepad.exe"), keys("Ctrl+N"), Action::Wait { ms: 700 }, Action::Text { text: "Written by rustydeck.\n".into() }];
+        vec![switch("notepad.exe"), keys("Ctrl+N"), Action::Wait { ms: 700 }, Action::Text { text: "Written by rustydeck.".into() }];
     Action::Macro { steps }
 }
 

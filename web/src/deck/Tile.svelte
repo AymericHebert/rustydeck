@@ -4,7 +4,7 @@
   import Control from './Control.svelte'
   import { type Deck, type Gesture, type Tile } from './deck.svelte.ts'
   import type { Spot } from './layout.ts'
-  import { percent } from './pc.svelte.ts'
+  import { percent } from './format.ts'
   import { touch } from './touch.ts'
 
   interface Props { deck: Deck; tile: Tile; spot: Spot; children: Snippet }
@@ -13,8 +13,8 @@
   let pressed = $state(false)
   let x = $state(0)
   let y = $state(0)
-  const notice = $derived(deck.notice?.tile === tile.id ? deck.notice : null)
-  const on = $derived(deck.isOn(tile))
+  const notice = $derived(deck.notices[tile.id])
+  const on = $derived(deck.pc.isOn(tile))
   const look = $derived({
     class: 'tile',
     'data-kind': tile.kind,
@@ -23,8 +23,8 @@
     'data-state': notice?.state,
     'data-on': on || undefined,
   })
-  const can = (gesture: Gesture) => (tile.does[gesture] ? () => deck.act(tile, gesture) : undefined)
-  const value = $derived(deck.value(tile))
+  const can = (gesture: Gesture) => (tile.does[gesture] || (gesture === 'tap' && tile.kind === 'folder') ? () => deck.act(tile, gesture) : undefined)
+  const value = $derived(deck.pc.value(tile))
   const text = $derived(on ? String(percent(value)) : 'Off')
 </script>
 
@@ -37,7 +37,7 @@
     axis={tile.kind === 'dial' ? 'turn' : 'up'}
     tap={can('tap')}
     hold={can('hold')}
-    set={(v) => deck.setValue(tile, v)}
+    set={(v) => deck.pc.setValue(tile, v)}
   >
     {@render children()}
   </Control>

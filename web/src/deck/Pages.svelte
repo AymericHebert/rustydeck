@@ -9,8 +9,8 @@
 
   interface Props {
     deck: Deck
-    face: Snippet<[TileData, Spot]>
-    mixer: Snippet
+    face: Snippet<[TileData]>
+    mixer?: Snippet
   }
   const { deck, face, mixer }: Props = $props()
 
@@ -46,7 +46,7 @@
       if (way !== 'x' || !drag) return
       drag.going = true
     }
-    const edge = (deck.page === 0 && dx > 0) || (deck.onMixer && dx < 0)
+    const edge = (deck.page === 0 && dx > 0) || (deck.page === deck.names.length - 1 && dx < 0)
     const by = edge ? dx / 4 : dx
     const speed = (by - drag.by) / Math.max(1, e.timeStamp - drag.at)
     drag = { ...drag, by, at: e.timeStamp, speed: drag.speed * 0.4 + speed * 0.6 }
@@ -118,9 +118,9 @@
   onpointercancel={up}
 >
   <div class={['strip', { still: drag?.going }]} style:translate="calc({-100 * deck.page}% + {drag?.by ?? 0}px)">
-    {#each deck.pages as page, n (page.name)}
+    {#each deck.pages as page, n (page.id)}
       <section class="page" aria-label={page.name} inert={n !== deck.page || undefined}>
-        <div class="floor" {@attach touch(() => ({ hold: () => deck.edit(true), tap: () => (deck.chosen = null) }))}></div>
+        <div class="floor" {@attach touch(() => ({ hold: () => deck.editing || deck.startEditing(), tap: () => (deck.chosen = null) }))}></div>
         {#if width}
           {#if deck.editing}
             {#each { length: deck.grid.cols * deck.grid.rows }, i}
@@ -144,7 +144,7 @@
                 style:height="{at.h}px"
               >
                 <div class="hold" inert={deck.editing || undefined}>
-                  <Tile {deck} {tile} {spot}>{@render face(tile, spot)}</Tile>
+                  <Tile {deck} {tile} {spot}>{@render face(tile)}</Tile>
                 </div>
                 {#if deck.editing}
                   <button
@@ -171,7 +171,7 @@
         {/if}
       </section>
     {/each}
-    <section class="page" aria-label="Mixer" inert={!deck.onMixer || undefined}>{@render mixer()}</section>
+    {#if mixer}<section class="page" aria-label="Mixer" inert={!deck.onMixer || undefined}>{@render mixer()}</section>{/if}
   </div>
 
   {#if deck.folder}
@@ -183,7 +183,7 @@
         <button class="close" type="button" aria-label="Close" onclick={() => (deck.folder = null)}><Icon name="x" /></button>
         {#each folder.inside ?? [] as tile (tile.id)}
           {const spot = $derived({ x: 0, y: 0, w: 1, h: 1 })}
-          <Tile {deck} {tile} {spot}>{@render face(tile, spot)}</Tile>
+          <Tile {deck} {tile} {spot}>{@render face(tile)}</Tile>
         {/each}
       </div>
     </div>
@@ -192,7 +192,7 @@
 
 <style>
   .pages { position: relative; overflow: hidden; touch-action: none; }
-  .strip { display: flex; width: 100%; height: 100%; transition: translate var(--time-page) var(--ease); }
+  .strip { display: flex; width: 100%; height: 100%; transition: translate var(--time-page) var(--ease), opacity 0.3s; }
   .pages:has(.folder) .strip { opacity: 0.35; }
   .strip.still { transition: none; }
   .page { position: relative; flex: none; width: 100%; height: 100%; }

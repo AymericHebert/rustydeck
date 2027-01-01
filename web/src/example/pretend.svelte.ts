@@ -1,8 +1,9 @@
 // A pretend PC. Nothing here is real: it only moves, so that the deck can be tried.
-import type { Tone } from './deck.svelte.ts'
+import type { Outcome, Pc, Tile, Tone } from '../deck/deck.svelte.ts'
 import copper from './covers/copper.svg'
 import signal from './covers/signal.svg'
 import tide from './covers/tide.svg'
+import { failing } from './plan.ts'
 
 export const MIC = 4
 const HISTORY = 40
@@ -34,8 +35,8 @@ function history(gauge: (typeof gauges)[Gauge]) {
   return values
 }
 
-class Pc {
-  now = $state(new Date())
+class Pretend implements Pc {
+  readonly mayEdit = true
   playing = $state(true)
   track = $state(0)
   position = $state(71)
@@ -63,6 +64,53 @@ class Pc {
     this.position = 0
   }
 
+  askToEdit() {}
+
+  async run(action: string): Promise<Outcome> {
+    if (action.startsWith('flip ')) {
+      this.flip(action.slice(5))
+      return { ok: true }
+    }
+    if (action === 'Next song') this.skip(1)
+    if (action === 'Previous song') this.skip(-1)
+    await new Promise((done) => setTimeout(done, 450))
+    return action === failing.action ? { ok: false, reason: failing.reason } : { ok: true }
+  }
+
+  private channelOf(tile: string) {
+    const place = { game: 0, chat: 1, mic: MIC }[tile]
+    return place === undefined ? this.master : this.channels[place]!
+  }
+
+  private flip(tile: string) {
+    if (tile === 'light') this.light.on = !this.light.on
+    else if (tile === 'quiet') this.quiet = !this.quiet
+    else this.channelOf(tile).muted = !this.channelOf(tile).muted
+  }
+
+  isOn({ id }: Tile) {
+    if (id === 'light') return this.light.on
+    if (id === 'quiet') return this.quiet
+    return !this.channelOf(id).muted
+  }
+
+  iconWhenOff({ id }: Tile) {
+    return id === 'mic' ? 'microphone-slash' : undefined
+  }
+
+  value({ id }: Tile) {
+    return id === 'light' ? this.light.level : this.channelOf(id).volume
+  }
+
+  setValue({ id }: Tile, value: number) {
+    if (id === 'light') this.light = { on: true, level: value }
+    else this.channelOf(id).volume = value
+  }
+
+  readGauge(gauge: Gauge) {
+    return { ...gauges[gauge], values: this.stats[gauge], value: Math.round(this.stats[gauge].at(-1)!) }
+  }
+
   start() {
     const levels = setInterval(() => {
       for (const [i, channel] of this.channels.entries()) {
@@ -73,7 +121,6 @@ class Pc {
       this.master.level = this.master.muted ? 0 : Math.max(...this.channels.slice(0, MIC).map((c) => c.level * c.volume))
     }, 100)
     const seconds = setInterval(() => {
-      this.now = new Date()
       if (this.playing && ++this.position >= this.song.length) this.skip(1)
       this.stats = Object.fromEntries(
         Object.entries(this.stats).map(([id, old]) => [id, [...old.slice(1), wander(old.at(-1)!, gauges[id as Gauge])]]),
@@ -86,12 +133,7 @@ class Pc {
   }
 }
 
-export const pc = new Pc()
-
-export const minutes = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
-export const clock = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
-export const day = (d: Date) => d.toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' })
-export const percent = (v: number) => Math.round(v * 100)
+export const pc = new Pretend()
 
 /** A line through the values, in a 100 by 100 box. With `filled`, closed along the bottom. */
 export function graph(values: number[], max: number, filled = false) {

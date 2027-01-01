@@ -22,6 +22,7 @@ img { -webkit-user-drag: none; pointer-events: none; }
 .editor .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .editor h3, .editor label, .editor dt { font-size: 14px; font-weight: 500; color: var(--soft); }
 .editor dd { margin: 0; }
+.editor .soft { color: var(--soft); }
 .editor .size i { display: block; border: 2px solid currentColor; border-radius: 3px; }
 .editor input { font-size: 17px; }
 
