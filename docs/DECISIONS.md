@@ -4,19 +4,20 @@
 
 ### Results
 
-Only "Automated" has been run so far. The iPad column is for the owner's tests. Don't fill it in from anything else.
+The iPad column comes only from the owner's tests: iPad Pro (1366x1024), iPadOS 27, Safari 27.3.1, rustydeck 0.1.1, over Wi-Fi.
 
 | Question | Automated | On the iPad |
 |---|---|---|
-| Page opens through the PC's name | Not possible there | Not tested |
-| Page opens through the PC's number | Yes | Not tested |
-| Full screen from the Home Screen | Not possible there | Not tested |
-| Key after `#` survives Add to Home Screen | Not possible there | Not tested |
-| Storage survives | Reload: yes | Not tested |
-| Reconnects after the PC program restarts | Yes | Not tested |
-| Reconnects after Wi-Fi off and on, and after PC sleep | Simulated only | Not tested |
-| Round trip | Under 1 ms on the same machine, which says nothing about Wi-Fi | Not tested |
-| WebRTC video over plain `http` | Chromium: yes, 720p at 30 per second | Not tested |
+| Page opens through the PC's name | Yes | Yes |
+| Page opens through the PC's number | Yes | Yes |
+| Full screen from the Home Screen | Not possible there | Opens as its own app, 1366x992. The other 32 px are probably the iPad's status bar. The icon is right. Owner to confirm that no Safari bars show |
+| Key after `#` survives Add to Home Screen | Not possible there | Yes |
+| Storage survives | Reload: yes | In Safari: yes. Not shared with the Home Screen. Closing and reopening the Home Screen app: not tested |
+| Reconnects after the PC program restarts | Yes | Yes |
+| Reconnects after Wi-Fi off and on, and after PC sleep | Simulated only | Yes, both |
+| Round trip | Under 1 ms on the same machine, which says nothing about Wi-Fi | Median 10 to 17 ms, slowest 22 ms |
+| WebRTC video over plain `http` | Chromium: yes, 720p at 30 per second | **Yes**, 720p at 30 per second, none dropped, in Safari and from the Home Screen |
+| WebCodecs over plain `http` | Not tested | Reported as available, which the plan didn't expect. Not used yet |
 | `https` with our own certificate | Works, certificate checks out | Not tested |
 | Wake Lock over `https` | Not tested | Not tested |
 | USB-C Ethernet adapter | Not possible there | Waiting for the adapter |
@@ -30,6 +31,7 @@ Only "Automated" has been run so far. The iPad column is for the owner's tests. 
 - **The video test failed with "no address for the video"** from the Home Screen, though it had worked in the first try, through the
   number. Fixed in 0.1.1. Likely cause: through the PC's name, the iPad can connect over IPv6. Windows then looked up a network
   without an IPv4 address, and the program gave up. It now uses the network the iPad came in on, and otherwise the home address.
+  The owner confirmed that video works through the name, the number and the Home Screen.
 
 ### Decisions
 

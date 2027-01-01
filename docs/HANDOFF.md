@@ -1,6 +1,7 @@
 # Handoff
 
-**State:** Phase 0 is built. It is **not complete**: the owner hasn't tested on the PC and iPad yet.
+**State:** Phase 0 is built. It is **not complete**: Wi-Fi, reconnection and video work on the
+owner's PC and iPad. The `https` and USB-C tests are open.
 
 ## What exists
 
@@ -22,7 +23,7 @@
 
 ## Exact next step
 
-1. Get the owner's results: the "You test" list of Phase 0, and the text from **Copy results** on the PC page.
+1. Get the owner's `https` results: does the page open without a warning, and does **Keep screen on** work from the Home Screen?
 2. Put them in the table in `docs/DECISIONS.md`, and fix what failed.
 3. Decide between `http` and `https` with the owner. Use a form for questions.
 4. Test the USB-C Ethernet adapter when it arrives.

@@ -98,7 +98,7 @@ iPad (Safari web app)                      Windows PC (rustydeck.exe)
 
 ### Traps to know about
 
-- **Plain `http://` on a home network is not a "secure context".** Screen Wake Lock, service workers and WebCodecs won't be available. Don't design around them without solving this first. Initially, have the owner set the iPad's Auto-Lock to Never while using the deck. Phase 0 also tests `https` with a certificate made on the PC. Choose between the two before Phase 2.
+- **Plain `http://` on a home network is not a "secure context".** Screen Wake Lock and service workers aren't available on the owner's iPad. WebCodecs is reported as available on iPadOS 27, but is untested. Don't design around them without solving this first. Initially, have the owner set the iPad's Auto-Lock to Never while using the deck. Phase 0 also tests `https` with a certificate made on the PC. Choose between the two before Phase 2.
 - **A Home Screen web app has its own storage**, separate from Safari's. Pairing done in Safari may be lost when the icon is opened. Test this early. Possible fix: keep the pairing key in the saved address after `#`, which is never sent to the server.
 - **Apps running as administrator ignore simulated keys** from a normal program. Show a clear message. Don't run rustydeck as administrator to avoid it.
 - **Some games and anti-cheat systems block simulated input.** Never try to bypass them.
@@ -342,7 +342,7 @@ Until Phase 6 is done, EternalMonitor can cover the monitor side.
 
 | Phase | Status | Notes |
 |---|---|---|
-| 0 Setup and risk checks | In progress | Built. Waiting for the owner's tests on the PC and iPad |
+| 0 Setup and risk checks | In progress | Works on the PC and iPad over Wi-Fi, including video. Still open: the `https` test and USB-C |
 | 1 Design prototype | Not started | |
 | 2 Pairing and deck | Not started | |
 | 3 Editor | Not started | |
