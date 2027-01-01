@@ -1,4 +1,4 @@
-// A pretend PC. Nothing here is real: it only moves, so that the designs can be judged.
+// A pretend PC. Nothing here is real: it only moves, so that the deck can be tried.
 import type { Tone } from './deck.svelte.ts'
 import copper from './covers/copper.svg'
 import signal from './covers/signal.svg'

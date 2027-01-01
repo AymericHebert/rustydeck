@@ -1,0 +1,72 @@
+/* The design in variables. docs/DESIGN.md explains them. Use these instead of new numbers and colours. */
+@font-face { font-family: Figtree; font-weight: 300 900; src: url('@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2') format('woff2'); }
+
+:root {
+  color-scheme: light dark;
+
+  /* Colours from src/look.rs in rustymix: deeper on light, brighter on dark */
+  --coral: light-dark(#c4431a, #ff8b66);
+  --blue: light-dark(#1763bd, #5fb0ff);
+  --violet: light-dark(#6d3fd0, #b596ff);
+  --green: light-dark(#0a7650, #52d39a);
+  --pink: light-dark(#bf2a67, #ff7fb0);
+  --teal: light-dark(#006a74, #3fdde6);
+  --danger: light-dark(#b3203a, #ff8b97);
+
+  --ink: light-dark(#1a1a1a, #f5f5f5);
+  --ink-inverse: light-dark(#ffffff, #1a1a1a);
+  --soft: light-dark(#474747, #d0d0d4);
+  --pane: light-dark(rgb(249 249 249 / 0.62), rgb(28 28 33 / 0.5));
+  --pane-strong: light-dark(rgb(255 255 255 / 0.9), rgb(44 44 50 / 0.92));
+  --pane-pressed: light-dark(rgb(255 255 255 / 0.9), rgb(90 90 100 / 0.6));
+  --chosen: light-dark(#ffffff, rgb(255 255 255 / 0.16));
+  --field: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.09));
+  --edge: light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.14));
+  --track: light-dark(rgb(0 0 0 / 0.17), rgb(255 255 255 / 0.2));
+  --knob: #ffffff;
+  --frost: blur(22px) saturate(1.5);
+  --frost-deep: blur(40px);
+
+  /* The picture behind the glass */
+  --sky: light-dark(#dfe3ea, #24242b);
+  --sun: light-dark(#ff9d7c, #ff8b66);
+  --hill-1: light-dark(#b9c6d4, #4b3f52);
+  --hill-2: light-dark(#9db3c4, #37384a);
+  --hill-3: light-dark(#7d9bb0, #26303f);
+  --hill-4: light-dark(#5f8299, #18202b);
+
+  /* Space. Pages.svelte reads --gap and --pad too */
+  --gap: 16px;
+  --pad: 28px;
+  --inset: 18px;
+  --finger: 44px;
+
+  --round-tile: 26px;
+  --round-panel: 30px;
+  --round-folder: 42px;
+  --round-small: 14px;
+
+  --font: Figtree, system-ui, sans-serif;
+  --text-small: 14px;
+  --text: 17px;
+  --text-label: 18px;
+  --text-title: 24px;
+  --text-song: 32px;
+  --text-number: 40px;
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --spring: cubic-bezier(0.3, 1.6, 0.5, 1);
+  --time-press: 0.06s;
+  --time-move: 0.25s;
+  --time-page: 0.38s;
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+[data-tone='plain'] { --tone: var(--ink); }
+[data-tone='coral'] { --tone: var(--coral); }
+[data-tone='blue'] { --tone: var(--blue); }
+[data-tone='violet'] { --tone: var(--violet); }
+[data-tone='green'] { --tone: var(--green); }
+[data-tone='pink'] { --tone: var(--pink); }
+[data-tone='teal'] { --tone: var(--teal); }

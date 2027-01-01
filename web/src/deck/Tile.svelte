@@ -1,5 +1,5 @@
 <script lang="ts">
-  // What a tile does under a finger. How it looks is up to each design, through the attributes set here.
+  // What a tile does under a finger. deck.css gives it its look, through the attributes set here.
   import type { Snippet } from 'svelte'
   import Control from './Control.svelte'
   import { type Deck, type Gesture, type Tile } from './deck.svelte.ts'
@@ -26,7 +26,6 @@
   const can = (gesture: Gesture) => (tile.does[gesture] ? () => deck.act(tile, gesture) : undefined)
   const value = $derived(deck.value(tile))
   const text = $derived(on ? String(percent(value)) : 'Off')
-  const show = () => (deck.touched = { label: tile.label, value: String(percent(deck.value(tile))), tone: tile.tone })
 </script>
 
 {#if tile.kind === 'slider' || tile.kind === 'dial' || tile.kind === 'channel'}
@@ -38,11 +37,7 @@
     axis={tile.kind === 'dial' ? 'turn' : 'up'}
     tap={can('tap')}
     hold={can('hold')}
-    moving={(moving) => (moving ? show() : (deck.touched = null))}
-    set={(v) => {
-      deck.setValue(tile, v)
-      show()
-    }}
+    set={(v) => deck.setValue(tile, v)}
   >
     {@render children()}
   </Control>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Deck } from './deck.svelte.ts'
 import { arrange, freeSpot, pack, tidy } from './layout.ts'
-import * as plans from './plans.ts'
+import { plan } from './plan.ts'
 
 const grid = { cols: 4, rows: 2 }
 const one = (x: number, y: number) => ({ x, y, w: 1, h: 1 })
@@ -19,7 +19,7 @@ describe('moving tiles', () => {
   })
 })
 
-describe.each(Object.entries(plans))('the %s pages', (_name, plan) => {
+describe('the example pages', () => {
   it.each(['desk', 'game'] as const)('%s fits sideways and upright, with an empty place to hold', (page) => {
     const tall = pack(plan[page], plan.tall)
     expect(tidy(plan[page], plan.wide)).toBe(true)
@@ -31,12 +31,12 @@ describe.each(Object.entries(plans))('the %s pages', (_name, plan) => {
 
 describe('editing', () => {
   it('undoes one change at a time', () => {
-    const deck = new Deck(plans.glass)
+    const deck = new Deck(plan)
     const before = JSON.stringify(deck.pages)
     expect(deck.resize('discord', 2, 2)).toBe(true)
     expect(deck.add(deck.pages[0]!.tiles[0])).toBe(false)
     deck.remove('steam')
-    expect(tidy(deck.pages[0]!.wide, plans.glass.wide)).toBe(true)
+    expect(tidy(deck.pages[0]!.wide, plan.wide)).toBe(true)
     deck.undo()
     expect(deck.pages[0]!.tiles.some((t) => t.id === 'steam')).toBe(true)
     deck.undo()

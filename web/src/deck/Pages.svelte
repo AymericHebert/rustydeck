@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The pages side by side, swiping between them, and moving and resizing tiles. The same for all designs.
+  // The pages side by side, swiping between them, and moving and resizing tiles.
   import { type Snippet, untrack } from 'svelte'
   import { least, type Deck, type Page, type Tile as TileData } from './deck.svelte.ts'
   import Icon from './Icon.svelte'
@@ -9,13 +9,15 @@
 
   interface Props {
     deck: Deck
-    /** Between tiles, and around the page, in points. */
-    gap: number
-    pad: number
     face: Snippet<[TileData, Spot]>
     mixer: Snippet
   }
-  const { deck, gap, pad, face, mixer }: Props = $props()
+  const { deck, face, mixer }: Props = $props()
+
+  // The same as in the CSS, in points
+  const token = (name: string) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name))
+  const gap = token('--gap')
+  const pad = token('--pad')
 
   let width = $state(0)
   let height = $state(0)
@@ -190,14 +192,14 @@
 
 <style>
   .pages { position: relative; overflow: hidden; touch-action: none; }
-  .strip { display: flex; width: 100%; height: 100%; transition: translate 0.38s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .strip { display: flex; width: 100%; height: 100%; transition: translate var(--time-page) var(--ease); }
   .pages:has(.folder) .strip { opacity: 0.35; }
   .strip.still { transition: none; }
   .page { position: relative; flex: none; width: 100%; height: 100%; }
   .floor { position: absolute; inset: 0; }
   .spot, .hole { position: absolute; top: 0; left: 0; }
   .hole { pointer-events: none; }
-  .spot { transition: translate 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), height 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .spot { transition: translate var(--time-move) var(--ease), width var(--time-move) var(--ease), height var(--time-move) var(--ease); }
   .lifted { z-index: 3; transition: none; }
   .chosen { z-index: 2; }
   .hold { width: 100%; height: 100%; }

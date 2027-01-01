@@ -1,4 +1,4 @@
-// The three designs, used with real touches in a real browser the size of the owner's iPad.
+// The deck, used with real touches in a real browser the size of the owner's iPad.
 import assert from 'node:assert/strict'
 import type { BrowserContext, CDPSession, Locator, Page } from 'playwright-core'
 import { home, openBrowser, pictures, start, step, stop } from './program.ts'
@@ -6,7 +6,6 @@ import { home, openBrowser, pictures, start, step, stop } from './program.ts'
 type Point = { x: number; y: number }
 const sideways = { width: 1366, height: 992 }
 const upright = { width: 1024, height: 1334 }
-const designs = ['Glass', 'Console', 'Blocks']
 
 class Ipad {
   readonly page: Page
@@ -94,18 +93,16 @@ async function context(viewport = sideways) {
   return made
 }
 
-async function use(name: string) {
+try {
   const own = await context()
   const ipad = await Ipad.open(own)
   const { page } = ipad
-  const check = (what: string, run: () => Promise<unknown>) => step(`${name}: ${what}`, run)
   await page.goto(`${home}/#key=abc`)
-  await page.locator('.card', { hasText: name }).click()
   await ipad.tile('discord').waitFor()
 
-  await check('the key stays in the address', async () => assert.equal(new URL(page.url()).hash, '#key=abc'))
+  await step('the key stays in the address', async () => assert.equal(new URL(page.url()).hash, '#key=abc'))
 
-  await check('a tap shows that it worked, and a failure looks different', async () => {
+  await step('a tap shows that it worked, and a failure looks different', async () => {
     await ipad.press(await ipad.middle(ipad.tile('discord')))
     await ipad.tile('discord').locator('[data-state=done]').waitFor()
     await ipad.press(await ipad.middle(ipad.tile('backup')))
@@ -113,7 +110,7 @@ async function use(name: string) {
     await page.getByText('No drive found').first().waitFor()
   })
 
-  await check('hold, swipe up and swipe down are actions of their own', async () => {
+  await step('hold, swipe up and swipe down are actions of their own', async () => {
     const discord = await ipad.middle(ipad.tile('discord'))
     await ipad.press(discord, 600)
     await page.getByText('Restart Discord').first().waitFor()
@@ -124,7 +121,7 @@ async function use(name: string) {
     await page.locator('[data-state]').first().waitFor({ state: 'detached' })
   })
 
-  await check('sideways changes the page, also from a tile or a fader, and does nothing else', async () => {
+  await step('sideways changes the page, also from a tile or a fader, and does nothing else', async () => {
     const volume = ipad.tile('volume').getByRole('slider')
     const before = await ipad.value(volume)
     await ipad.drag([await ipad.middle(ipad.tile('discord'))], -300, 20)
@@ -139,7 +136,7 @@ async function use(name: string) {
     assert.equal(await ipad.value(volume), before)
   })
 
-  await check('a fader follows the finger, and a dial turns', async () => {
+  await step('a fader follows the finger, and a dial turns', async () => {
     const volume = ipad.tile('volume').getByRole('slider')
     const track = (await ipad.box(ipad.tile('volume').locator('[data-track], .tile').last())).height
     await ipad.drag([await ipad.middle(ipad.tile('volume'))], 0, track / 2, { steps: 20 })
@@ -154,16 +151,16 @@ async function use(name: string) {
     assert.equal(await ipad.shown(), 'Desk')
   })
 
-  await check('a folder opens and closes', async () => {
+  await step('a folder opens and closes', async () => {
     await ipad.press(await ipad.middle(ipad.tile('games')))
     await page.getByRole('dialog', { name: 'Games' }).waitFor()
     await ipad.settled()
-    await page.screenshot({ path: `${pictures}/${name}-folder.png` })
+    await page.screenshot({ path: `${pictures}/deck-folder.png` })
     await page.getByRole('button', { name: 'Close', exact: true }).click()
     await page.getByRole('dialog').waitFor({ state: 'detached' })
   })
 
-  await check('the music can be paused and skipped', async () => {
+  await step('the music can be paused and skipped', async () => {
     const media = ipad.tile('media')
     await media.getByText('Low Tide').waitFor()
     await media.getByRole('button', { name: 'Next' }).click()
@@ -172,7 +169,7 @@ async function use(name: string) {
     await media.getByRole('button', { name: 'Play' }).waitFor()
   })
 
-  await check('two faders move at once in the mixer, and mute works', async () => {
+  await step('two faders move at once in the mixer, and mute works', async () => {
     await ipad.button('Mixer').click()
     assert.equal(await ipad.shown(), 'Mixer')
     const mixer = page.locator('section[aria-label=Mixer]')
@@ -183,11 +180,11 @@ async function use(name: string) {
     assert.ok(after.every((v, i) => v < before[i]! - 15), `${before} became ${after}`)
     await mixer.getByRole('button', { name: 'Mute Chat' }).click()
     assert.equal(await mixer.getByRole('button', { name: 'Mute Chat' }).getAttribute('aria-pressed'), 'true')
-    await page.screenshot({ path: `${pictures}/${name}-mixer.png` })
+    await page.screenshot({ path: `${pictures}/deck-mixer.png` })
     assert.equal(await ipad.button('Edit').isDisabled(), true)
   })
 
-  await check('editing: hold, move, resize, undo, rename, duplicate and delete', async () => {
+  await step('editing: hold, move, resize, undo, rename, duplicate and delete', async () => {
     await ipad.button('Desk').click()
     await ipad.settled()
     const desk = page.locator('section[aria-label=Desk]')
@@ -211,7 +208,7 @@ async function use(name: string) {
     await page.getByLabel('Name').fill('Chat app')
     await discord.getByText('Chat app').first().waitFor()
     await ipad.settled()
-    await page.screenshot({ path: `${pictures}/${name}-edit.png` })
+    await page.screenshot({ path: `${pictures}/deck-edit.png` })
     await ipad.button('Undo').click()
     await ipad.button('Undo').click()
     assert.equal(await discord.getByText('Chat app').count(), 0)
@@ -228,15 +225,15 @@ async function use(name: string) {
     await ipad.tile('discord').locator('[data-state]').waitFor()
   })
 
-  await check('light and dark, sideways and upright: nothing overlaps or is cut off', async () => {
+  await step('light and dark, sideways and upright: nothing overlaps or is cut off', async () => {
     for (const [view, size] of Object.entries({ sideways, upright })) {
       await page.setViewportSize(size)
-      for (const theme of ['Light', 'Dark']) {
-        await page.getByRole('button', { name: theme, exact: true }).click()
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme)
         for (const where of ['Desk', 'Game', 'Mixer']) {
           await ipad.button(where).click()
           assert.equal(await ipad.shown(), where)
-          await page.screenshot({ path: `${pictures}/${name}-${where}-${view}-${theme}.png`.toLowerCase() })
+          await page.screenshot({ path: `${pictures}/deck-${where}-${view}-${theme}.png`.toLowerCase() })
           const wrong = await page.locator(`section[aria-label=${where}]`).evaluate((section) => {
             const outer = section.getBoundingClientRect()
             const boxes = [...section.querySelectorAll('[data-tile]')].map((t) => t.getBoundingClientRect())
@@ -259,24 +256,27 @@ async function use(name: string) {
     }
   })
 
-  await check('it opens again where it was left', async () => {
+  await step('light, dark or as the iPad has it: the choice is remembered', async () => {
+    const background = () => page.locator('.sky').evaluate((sky) => getComputedStyle(sky).fill)
+    await page.setViewportSize(sideways)
+    await ipad.button('Desk').click()
+    await ipad.button('Edit').click()
+    await page.emulateMedia({ colorScheme: 'dark' })
+    const dark = await background()
+    await ipad.button('Theme: System').click()
+    assert.notEqual(await background(), dark, 'light, though the iPad is dark')
+    await ipad.settled()
+    await page.screenshot({ path: `${pictures}/deck-edit-bar.png` })
     await page.reload()
     await ipad.tile('discord').waitFor()
-    assert.equal(await page.locator('.chooser-bar [aria-current]').textContent(), name)
-    await page.getByRole('button', { name: 'Hide this bar' }).click()
-    await page.getByRole('button', { name: 'Show the bar' }).click()
-    await page.getByRole('button', { name: 'All designs' }).click()
-    await page.getByRole('heading', { name: 'Three designs' }).waitFor()
+    assert.notEqual(await background(), dark)
+    await ipad.button('Edit').click()
+    await ipad.button('Theme: Light').click()
+    await page.emulateMedia({ colorScheme: 'light' })
+    assert.equal(await background(), dark)
+    await ipad.button('Theme: Dark').click()
+    await ipad.button('Theme: System').waitFor()
   })
-  await own.close()
-}
-
-try {
-  // At the same time: each has its own browser window
-  const results = await Promise.allSettled(designs.map(use))
-  const failed = results.flatMap((r) => (r.status === 'rejected' ? [r.reason] : []))
-  for (const reason of failed) console.error(reason)
-  assert.equal(failed.length, 0)
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

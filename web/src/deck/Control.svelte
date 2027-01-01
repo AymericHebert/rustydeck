@@ -13,10 +13,9 @@
     axis?: 'up' | 'sideways' | 'turn'
     tap?: () => void
     hold?: () => void
-    moving?: (on: boolean) => void
     children: Snippet
   }
-  const { label, value, text, set, axis = 'up', tap, hold, moving, children, ...rest }: Props = $props()
+  const { label, value, text, set, axis = 'up', tap, hold, children, ...rest }: Props = $props()
 
   /** How far a dial turns, in degrees. */
   const TURN = 270
@@ -60,10 +59,7 @@
   style:--value={value}
   onkeydown={keys}
   {@attach touch(() => ({
-    press: (on) => {
-      held = on
-      moving?.(on)
-    },
+    press: (on) => (held = on),
     tap,
     hold,
     slide,

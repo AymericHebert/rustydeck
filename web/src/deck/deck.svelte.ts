@@ -96,8 +96,6 @@ export class Deck {
   chosen = $state<string | null>(null)
   folder = $state<Tile | null>(null)
   notice = $state<Notice | null>(null)
-  /** The control under a finger, for designs that show it larger. */
-  touched = $state<{ label: string; value: string; tone: Tone } | null>(null)
   private past = $state.raw<Page[][]>([])
   private timer: ReturnType<typeof setTimeout> | undefined
 

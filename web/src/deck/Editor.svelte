@@ -1,5 +1,5 @@
 <script lang="ts">
-  // What can be changed about the chosen tile. Each design places the parts its own way.
+  // What can be changed about the chosen tile.
   import { type Deck, type Gesture, least, tones } from './deck.svelte.ts'
   import { choices } from './icons.ts'
   import Icon from './Icon.svelte'

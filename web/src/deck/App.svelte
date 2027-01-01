@@ -1,17 +1,27 @@
 <script lang="ts">
-  import { setContext } from 'svelte'
+  import { onMount } from 'svelte'
+  import './app.css'
   import Control from './Control.svelte'
-  import type { Deck, Tile } from './deck.svelte.ts'
-  import { readGauge } from './deck.svelte.ts'
+  import { Deck, readGauge, type Tile } from './deck.svelte.ts'
+  import './deck.css'
   import Editor from './Editor.svelte'
-  import './glass.css'
   import Icon from './Icon.svelte'
   import type { Spot } from './layout.ts'
   import Pages from './Pages.svelte'
+  import { plan } from './plan.ts'
   import { clock, day, graph, minutes, pc, percent } from './pc.svelte.ts'
 
-  const { deck }: { deck: Deck } = $props()
-  setContext('icons', 'regular')
+  const deck = new Deck(plan)
+  onMount(() => pc.start())
+
+  const themes = ['system', 'light', 'dark'] as const
+  const names = { system: 'System', light: 'Light', dark: 'Dark' }
+  let theme = $state(themes.find((t) => t === localStorage.getItem('theme')) ?? 'system')
+  $effect(() => {
+    localStorage.setItem('theme', theme)
+    document.documentElement.dataset.theme = theme
+  })
+  const nextTheme = () => (theme = themes[(themes.indexOf(theme) + 1) % themes.length]!)
 
   /** The sheet stays out of the way of the tile that it changes. */
   const left = $derived.by(() => {
@@ -122,7 +132,7 @@
   </div>
 {/snippet}
 
-<div class={['design glass', { editing: deck.editing }]}>
+<div class={['app', { editing: deck.editing }]}>
   <svg class="wallpaper" viewBox="0 0 1366 1024" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <rect class="sky" width="1366" height="1024" />
     <circle class="sun" cx="980" cy="330" r="150" />
@@ -131,11 +141,12 @@
     <path class="r3" d="M0 730c200-40 300 60 500 70s330-130 520-120 260 60 346 40v304H0z" />
     <path class="r4" d="M0 900c160-70 360-60 560-10s420 50 806-50v184H0z" />
   </svg>
-  <Pages {deck} gap={16} pad={28} {face} {mixer} />
+  <Pages {deck} {face} {mixer} />
   <nav class="dock">
     {#if deck.editing}
       <button type="button" disabled={!deck.canUndo} onclick={() => deck.undo()}><Icon name="arrow-u-up-left" />Undo</button>
       <button type="button" onclick={() => deck.add()}><Icon name="plus" />Add tile</button>
+      <button type="button" class="theme" aria-label="Theme: {names[theme]}" onclick={nextTheme}><Icon name="circle-half" />{names[theme]}</button>
       <span class="hint">{deck.tile ? 'Pull the corner to resize' : 'Tap a tile to change it, or drag it'}</span>
       <button type="button" class="main" onclick={() => deck.edit(false)}>Done</button>
     {:else}
