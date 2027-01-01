@@ -1,5 +1,50 @@
 # Decisions and test results
 
+## Phase 3
+
+### Decided by the owner before building
+
+- **An iPad sees what actions do only while it may edit.** At other times it gets only their names, as before.
+- **The editor in the PC's browser needs no permission**, because it opens only on the PC itself.
+- **One wallpaper for the deck, and a page can have its own.** The page on the PC has another one.
+- **No accent colour for a page.** Glass uses colour only where it means something.
+
+### Decided while building
+
+- **An action never changes.** Choosing something else makes a new action, and the PC throws away those that no tile uses. So Undo only has to look at the tiles,
+  and an iPad with old pages can't run something that its tile doesn't say.
+- **The shortcut recorder is a window that has to be in front**, and closes after 30 seconds. It sees only the keys pressed in it. Nothing watches the keyboard.
+- **The list of programs is the Start menu**, read from Windows with names and icons. It also has Store apps. A program that isn't there can be chosen as a file.
+- **“If it is open already, go to its window”** is offered for programs where Windows tells the file name.
+- **Pictures are drawn anew in the browser** before they are sent: at most 640 pixels for a tile and 2732 for a wallpaper. That also removes where a photo was
+  taken. The PC takes only PNG, JPEG and WebP up to 6 MB, and names each file after its contents. It removes those that nothing uses when it starts.
+- **Importing:** the PC checks the whole file first. Then the iPad shows every step of every tile in its own words, never in words from the file, and nothing is
+  saved until the owner agrees. “Only how they look” adds the pages without any actions. Everything gets new IDs, so an import can't replace something.
+- **An exported file also holds the texts that tiles type.** The window for exporting says so.
+- **The PC's editor can't run actions.** It only changes them.
+- **Old decks are brought along.** `deck.json` has version 2. The file from version 0.4 is kept as `deck-version-1.json`.
+- **All 1,512 icons of Phosphor** are in the program. The iPad loads them only when somebody looks for an icon.
+- **Light or dark** moved into the Deck panel. Each device has its own.
+
+### Results
+
+The owner hasn't tried it yet.
+
+| Checked automatically | Where |
+|---|---|
+| Building a page from nothing: every kind of tile and action, icons, emoji, an own picture, folders, sizes, wallpapers, Undo | Linux in Chromium, and real Windows in Edge (GitHub's PC) |
+| Exporting, deleting and importing a page; what it shows first; damaged files are refused | The same |
+| The editor in the PC's browser, with a mouse. The iPad follows. It can't run anything | The same |
+| Nothing for the editor answers without permission. Nobody hears what actions do. The log holds none of it | The same |
+| The list of programs, and their icons | Real Windows, with its 126 programs |
+| Opening a program from that list | Real Windows |
+| The window that records a shortcut, and the windows for choosing a file or folder | Real Windows, with real keys. In the browser test, a pretend PC answers |
+| A deck from version 0.4 comes along | Linux and Windows, with a test file. Not with the owner's own deck |
+
+**Not tried anywhere, so the owner's test is the first time:** all of it in Safari on the iPad, above all choosing a photo, saving the exported file through the
+Share window, and choosing a file to import; the keyboard with emoji in the iPad's own look; going to an open window of a program that the owner chose; a list with
+the owner's programs, such as games from Steam.
+
 ## Phase 2
 
 ### Decided by the owner before building
