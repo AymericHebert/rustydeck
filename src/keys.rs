@@ -11,14 +11,14 @@ pub enum Key {
 const MOST_KEYS: usize = 6;
 
 #[rustfmt::skip]
-const NAMES: [(&str, u16); 42] = [
-    ("ctrl", 0x11), ("shift", 0x10), ("alt", 0x12), ("win", 0x5B),
-    ("enter", 0x0D), ("tab", 0x09), ("esc", 0x1B), ("space", 0x20), ("backspace", 0x08), ("delete", 0x2E), ("insert", 0x2D),
-    ("home", 0x24), ("end", 0x23), ("pageup", 0x21), ("pagedown", 0x22), ("left", 0x25), ("up", 0x26), ("right", 0x27), ("down", 0x28),
-    ("printscreen", 0x2C), ("pause", 0x13), ("menu", 0x5D), ("capslock", 0x14), ("scrolllock", 0x91), ("numlock", 0x90),
-    ("playpause", 0xB3), ("nexttrack", 0xB0), ("previoustrack", 0xB1), ("stopmedia", 0xB2),
-    ("num0", 0x60), ("num1", 0x61), ("num2", 0x62), ("num3", 0x63), ("num4", 0x64), ("num5", 0x65), ("num6", 0x66), ("num7", 0x67),
-    ("num8", 0x68), ("num9", 0x69), ("numplus", 0x6B), ("numminus", 0x6D), ("nummultiply", 0x6A),
+const NAMES: [(&str, u16); 44] = [
+    ("Ctrl", 0x11), ("Shift", 0x10), ("Alt", 0x12), ("Win", 0x5B),
+    ("Enter", 0x0D), ("Tab", 0x09), ("Esc", 0x1B), ("Space", 0x20), ("Backspace", 0x08), ("Delete", 0x2E), ("Insert", 0x2D),
+    ("Home", 0x24), ("End", 0x23), ("PageUp", 0x21), ("PageDown", 0x22), ("Left", 0x25), ("Up", 0x26), ("Right", 0x27), ("Down", 0x28),
+    ("PrintScreen", 0x2C), ("Pause", 0x13), ("Menu", 0x5D), ("CapsLock", 0x14), ("ScrollLock", 0x91), ("NumLock", 0x90),
+    ("PlayPause", 0xB3), ("NextTrack", 0xB0), ("PreviousTrack", 0xB1), ("StopMedia", 0xB2),
+    ("Num0", 0x60), ("Num1", 0x61), ("Num2", 0x62), ("Num3", 0x63), ("Num4", 0x64), ("Num5", 0x65), ("Num6", 0x66), ("Num7", 0x67),
+    ("Num8", 0x68), ("Num9", 0x69), ("NumPlus", 0x6B), ("NumMinus", 0x6D), ("NumMultiply", 0x6A), ("NumDivide", 0x6F), ("NumDecimal", 0x6E),
 ];
 
 /// The keys in the order to press them. `+` itself is written `Plus`.
@@ -39,7 +39,7 @@ fn one(name: &str) -> Option<Key> {
     if lower == "plus" {
         return Some(Key::Char('+'));
     }
-    if let Some((_, code)) = NAMES.iter().find(|(known, _)| *known == lower) {
+    if let Some((_, code)) = NAMES.iter().find(|(known, _)| known.eq_ignore_ascii_case(name)) {
         return Some(Key::Code(*code));
     }
     if let Some(n) = lower.strip_prefix('f').and_then(|n| n.parse::<u16>().ok()).filter(|n| (1..=24).contains(n)) {
@@ -51,6 +51,16 @@ fn one(name: &str) -> Option<Key> {
         (Some(c), None) if c.is_ascii_alphanumeric() => Some(Key::Code(c.to_ascii_uppercase() as u16)),
         (Some(c), None) if !c.is_whitespace() && !c.is_control() => Some(Key::Char(c)),
         _ => None,
+    }
+}
+
+/// How to write this key, if its name doesn't depend on the keyboard layout.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn name_of(code: u16) -> Option<String> {
+    match code {
+        0x70..=0x87 => Some(format!("F{}", code - 0x6F)),
+        0x30..=0x39 | 0x41..=0x5A => char::from_u32(code.into()).map(String::from),
+        _ => NAMES.iter().find(|(_, known)| *known == code).map(|(name, _)| name.to_string()),
     }
 }
 
@@ -71,6 +81,15 @@ mod tests {
         assert_eq!(parse("Win+."), Ok(vec![Key::Code(0x5B), Key::Char('.')]));
         for wrong in ["", "Ctrl+", "Ctrl++", "Hello", "F25", "F0", "Ctrl+Ctrl", "A+B+C+D+E+F+G", "Ctrl+\n"] {
             assert!(parse(wrong).is_err(), "{wrong:?} should be refused");
+        }
+    }
+
+    #[test]
+    fn every_name_is_understood() {
+        for code in 0..0xFF {
+            if let Some(name) = name_of(code) {
+                assert_eq!(parse(&name), Ok(vec![Key::Code(code)]), "{name}");
+            }
         }
     }
 }

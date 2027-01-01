@@ -170,6 +170,12 @@ impl Devices {
         Some(id)
     }
 
+    /// Who has this key, for a single request.
+    pub fn who_has(&self, key: &str) -> Option<String> {
+        let hash = hash(key);
+        self.inner.lock().unwrap().saved.devices.iter().find(|d| d.key_hash == hash).map(|d| d.id.clone())
+    }
+
     pub fn left(&self, id: &str) {
         let mut inner = self.inner.lock().unwrap();
         let count = inner.connected.get(id).map_or(0, |n| n.saturating_sub(1));

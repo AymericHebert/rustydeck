@@ -12,15 +12,15 @@ use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
 use crate::actions::{Done, Failure, Volume, failed};
-use crate::deck::Page;
+use crate::deck::Changes;
 use crate::platform;
 use crate::state::App;
 
 /// Close a connection that has been silent for this long. The pages say something every second.
 const SILENCE: Duration = Duration::from_secs(15);
 const TO_SAY_HELLO: Duration = Duration::from_secs(5);
-/// Enough for 20 full pages
-const LONGEST_MESSAGE: usize = 512 * 1024;
+/// Enough for 20 full pages with everything that they do
+const LONGEST_MESSAGE: usize = 4 * 1024 * 1024;
 const LONGEST_HELLO: usize = 1024;
 const MOST_RUNNING: usize = 8;
 
@@ -43,9 +43,7 @@ enum FromPage {
     },
     /// Asks the owner, on the PC, for permission to edit
     Edit,
-    Save {
-        pages: Vec<Page>,
-    },
+    Save(Changes),
 }
 
 #[derive(Serialize)]
@@ -57,6 +55,40 @@ struct Ran {
     failure: Option<Failure>,
 }
 
+/// Who is at the other end.
+enum Who {
+    /// An iPad, by its ID
+    Ipad(String),
+    /// The editor in the PC's own browser. It may always edit, and never runs anything: the keys would go to the browser.
+    Pc,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Editing {
+    No,
+    Until(Instant),
+    Always,
+}
+
+impl Who {
+    fn may_be_here(&self, app: &App) -> bool {
+        match self {
+            Who::Ipad(id) => app.devices.is_paired(id),
+            Who::Pc => true,
+        }
+    }
+
+    fn editing(&self, app: &App) -> Editing {
+        match self {
+            Who::Ipad(id) => match app.devices.may_edit_until(id) {
+                Some(until) if until > Instant::now() => Editing::Until(until),
+                _ => Editing::No,
+            },
+            Who::Pc => Editing::Always,
+        }
+    }
+}
+
 pub async fn live(State(app): State<Arc<App>>, upgrade: WebSocketUpgrade) -> Response {
     if app.waiting.available_permits() == 0 {
         return (StatusCode::SERVICE_UNAVAILABLE, "Too many connections").into_response();
@@ -65,9 +97,18 @@ pub async fn live(State(app): State<Arc<App>>, upgrade: WebSocketUpgrade) -> Res
         let Some(device) = hello(&app, &mut socket).await else { return };
         if let Ok(_place) = app.connections.try_acquire() {
             app.tell_everyone();
-            talk(&app, &mut socket, &device).await;
+            talk(&app, &mut socket, &Who::Ipad(device.clone())).await;
         }
         app.devices.left(&device);
+    })
+}
+
+/// The router lets only the PC itself come here.
+pub async fn on_the_pc(State(app): State<Arc<App>>, upgrade: WebSocketUpgrade) -> Response {
+    upgrade.max_message_size(LONGEST_MESSAGE).on_upgrade(move |mut socket| async move {
+        if let Ok(_place) = app.connections.try_acquire() {
+            talk(&app, &mut socket, &Who::Pc).await;
+        }
     })
 }
 
@@ -90,16 +131,16 @@ async fn hello(app: &App, socket: &mut WebSocket) -> Option<String> {
 struct Told {
     deck: u64,
     volume: Option<Option<Volume>>,
-    may_edit_until: Option<Option<Instant>>,
+    editing: Option<Editing>,
 }
 
 /// Ends when the iPad leaves, is removed, goes silent or sends nonsense. The page then connects again by itself.
-async fn talk(app: &Arc<App>, socket: &mut WebSocket, device: &str) {
+async fn talk(app: &Arc<App>, socket: &mut WebSocket, who: &Who) {
     let mut changed = app.changed.subscribe();
     let mut told = Told::default();
     let (ran, mut results) = mpsc::channel::<Ran>(MOST_RUNNING);
     let mut heard = tokio::time::Instant::now();
-    if say(socket, &json!({ "type": "welcome" })).await.is_none() || news(app, socket, device, &mut told).await.is_none() {
+    if say(socket, &json!({ "type": "welcome" })).await.is_none() || news(app, socket, who, &mut told).await.is_none() {
         return;
     }
     loop {
@@ -110,7 +151,7 @@ async fn talk(app: &Arc<App>, socket: &mut WebSocket, device: &str) {
                 continue;
             }
             Ok(()) = changed.changed() => {
-                if news(app, socket, device, &mut told).await.is_none() { return }
+                if news(app, socket, who, &mut told).await.is_none() { return }
                 continue;
             }
             () = tokio::time::sleep_until(heard + SILENCE) => return,
@@ -119,14 +160,16 @@ async fn talk(app: &Arc<App>, socket: &mut WebSocket, device: &str) {
         heard = tokio::time::Instant::now();
         let Message::Text(text) = message else { continue };
         // Nothing that was sent before the removal is done after it
-        if !app.devices.is_paired(device) {
+        if !who.may_be_here(app) {
             let _ = say(socket, &json!({ "type": "unpaired" })).await;
             return;
         }
         let answer = match serde_json::from_str(&text) {
             Ok(FromPage::Ping { n }) => json!({ "type": "pong", "n": n }),
             Ok(FromPage::Run { n, action, confirmed }) => {
-                start(app, n, action, confirmed, &ran);
+                if let Who::Ipad(_) = who {
+                    start(app, n, action, confirmed, &ran);
+                }
                 continue;
             }
             Ok(FromPage::Volume { level }) => {
@@ -136,12 +179,14 @@ async fn talk(app: &Arc<App>, socket: &mut WebSocket, device: &str) {
                 continue;
             }
             Ok(FromPage::Edit) => {
-                app.devices.ask_to_edit(device);
+                if let Who::Ipad(id) = who {
+                    app.devices.ask_to_edit(id);
+                }
                 continue;
             }
-            Ok(FromPage::Save { pages }) => match save(app, device, pages) {
+            Ok(FromPage::Save(changes)) => match save(app, who, changes) {
                 Ok(number) => {
-                    // This iPad has these pages already
+                    // This one has these pages already
                     told.deck = number;
                     app.tell_everyone();
                     json!({ "type": "saved", "ok": true })
@@ -149,7 +194,7 @@ async fn talk(app: &Arc<App>, socket: &mut WebSocket, device: &str) {
                 Err(why) => {
                     told.deck = 0;
                     let refused = json!({ "type": "saved", "ok": false, "reason": why });
-                    if say(socket, &refused).await.is_none() || news(app, socket, device, &mut told).await.is_none() {
+                    if say(socket, &refused).await.is_none() || news(app, socket, who, &mut told).await.is_none() {
                         return;
                     }
                     continue;
@@ -168,11 +213,11 @@ async fn talk(app: &Arc<App>, socket: &mut WebSocket, device: &str) {
     }
 }
 
-fn save(app: &App, device: &str, pages: Vec<Page>) -> Result<u64, String> {
-    if app.devices.may_edit_until(device).is_none_or(|until| until <= Instant::now()) {
+fn save(app: &App, who: &Who, changes: Changes) -> Result<u64, String> {
+    if who.editing(app) == Editing::No {
         return Err("Editing is not allowed any more. Allow it again on the PC.".into());
     }
-    app.deck.save(pages).map_err(|why| {
+    app.deck.save(changes).map_err(|why| {
         log::warn!("refused changed pages: {why}");
         format!("This could not be saved: {why}.")
     })
@@ -207,12 +252,17 @@ async fn run(app: &Arc<App>, action: crate::actions::Action) -> Done {
 }
 
 /// Sends what changed since the last time. `None` if the connection is over.
-async fn news(app: &App, socket: &mut WebSocket, device: &str, told: &mut Told) -> Option<()> {
-    if !app.devices.is_paired(device) {
+async fn news(app: &App, socket: &mut WebSocket, who: &Who, told: &mut Told) -> Option<()> {
+    if !who.may_be_here(app) {
         let _ = say(socket, &json!({ "type": "unpaired" })).await;
         return None;
     }
-    if let Some((number, deck)) = app.deck.newer_than(told.deck) {
+    let editing = who.editing(app);
+    if told.editing != Some(editing) && editing != Editing::No {
+        // Once more, now with what the actions do
+        told.deck = 0;
+    }
+    if let Some((number, deck)) = app.deck.newer_than(told.deck, editing != Editing::No) {
         say(socket, &deck).await?;
         told.deck = number;
     }
@@ -221,12 +271,15 @@ async fn news(app: &App, socket: &mut WebSocket, device: &str, told: &mut Told) 
         say(socket, &json!({ "type": "volume", "volume": volume })).await?;
         told.volume = Some(volume);
     }
-    let until = app.devices.may_edit_until(device);
-    if told.may_edit_until != Some(until) {
-        // From here on, the iPad counts down by itself
-        let seconds = until.map_or(0, |u| u.saturating_duration_since(Instant::now()).as_secs());
+    if told.editing != Some(editing) {
+        // From here on, the iPad counts down by itself. Nothing means without end.
+        let seconds = match editing {
+            Editing::No => Some(0),
+            Editing::Until(until) => Some(until.saturating_duration_since(Instant::now()).as_secs()),
+            Editing::Always => None,
+        };
         say(socket, &json!({ "type": "editing", "seconds": seconds })).await?;
-        told.may_edit_until = Some(until);
+        told.editing = Some(editing);
     }
     Some(())
 }

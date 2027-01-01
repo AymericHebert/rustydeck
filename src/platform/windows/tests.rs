@@ -82,6 +82,84 @@ fn keys_text_and_windows() {
     assert_eq!(unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() }, window);
     close(window);
     close(field);
+
+    shortcut_window();
+    file_window();
+    a_program_from_the_start_menu(&program);
+}
+
+fn title_in_front() -> String {
+    text(unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() })
+}
+
+fn wait_until(what: &str, mut there: impl FnMut() -> bool) {
+    let start = Instant::now();
+    while !there() {
+        assert!(start.elapsed() < Duration::from_secs(15), "{what} did not happen. In front: {:?}", title_in_front());
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    std::thread::sleep(Duration::from_millis(300));
+}
+
+fn shortcut_window() {
+    for keys in ["Ctrl+Shift+K", "Alt+F4", "F5", "Ctrl+W", "Shift+Tab", "PageDown"] {
+        let asked = std::thread::spawn(record_shortcut);
+        wait_until("the shortcut window", || title_in_front() == "rustydeck");
+        press(&keys::parse(keys).unwrap()).unwrap();
+        assert_eq!(asked.join().unwrap(), Ok(Some(keys.to_string())));
+        wait_until("closing the shortcut window", || title_in_front() != "rustydeck");
+    }
+    let asked = std::thread::spawn(record_shortcut);
+    wait_until("the shortcut window", || title_in_front() == "rustydeck");
+    close(unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() });
+    assert_eq!(asked.join().unwrap(), Ok(None));
+}
+
+fn file_window() {
+    let file = std::env::temp_dir().join("rustydeck test file.txt");
+    std::fs::write(&file, "").unwrap();
+    let file = file.to_string_lossy().into_owned();
+    let asked = std::thread::spawn(|| choose_file(false));
+    wait_until("the file window", || title_in_front() == "Choose a file for your tile");
+    type_text(&file).unwrap();
+    press(&keys::parse("Enter").unwrap()).unwrap();
+    let chosen = asked.join().unwrap().unwrap().unwrap();
+    // Windows may write the same folder in a longer way
+    assert_eq!(chosen.rsplit('\\').next(), file.rsplit('\\').next());
+    std::fs::remove_file(file).unwrap();
+
+    let asked = std::thread::spawn(|| choose_file(true));
+    wait_until("the folder window", || title_in_front() == "Choose a folder for your tile");
+    press(&keys::parse("Esc").unwrap()).unwrap();
+    assert_eq!(asked.join().unwrap(), Ok(None));
+}
+
+fn a_program_from_the_start_menu(own: &str) {
+    let all = programs();
+    let Some(notepad) = all.iter().find(|p| p.file.as_deref().is_some_and(|f| f.eq_ignore_ascii_case("notepad.exe"))) else {
+        return eprintln!("SKIPPED: no Notepad among {} programs", all.len());
+    };
+    wait_until("closing Notepad", || bring_to_front("notepad.exe") == Ok(false));
+    let open = Action::Switch { program: "notepad.exe".into(), open: format!("shell:AppsFolder\\{}", notepad.id) };
+    assert_eq!(open.run(), Ok(()));
+    close(unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() });
+    assert_eq!(bring_to_front(own), Ok(false));
+}
+
+#[test]
+fn programs_have_names_and_pictures() {
+    let all = programs();
+    // Wine has no Start menu
+    let Some(first) = all.first() else { return eprintln!("SKIPPED: no programs") };
+    println!("{} programs, the first: {first:?}", all.len());
+    assert!(all.iter().all(|p| !p.name.is_empty() && !p.id.is_empty()));
+    let pictures: Vec<_> = all.iter().take(20).filter_map(|p| program_picture(&p.id)).collect();
+    assert!(!pictures.is_empty());
+    for png in &pictures {
+        let size = imagesize::blob_size(png).unwrap();
+        assert!(size.width >= 32 && size.height >= 32, "{size:?}");
+    }
+    assert_eq!(program_picture("Nothing.At.All"), None);
 }
 
 #[test]

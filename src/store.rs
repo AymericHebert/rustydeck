@@ -30,6 +30,12 @@ fn set_aside(file: &Path, why: &str) -> String {
     }
 }
 
+/// Whether an unreadable copy of this file is being kept.
+pub fn has_set_aside(folder: &Path, name: &str) -> bool {
+    let kept = |file: &str| file.starts_with("unreadable-") && file.ends_with(&format!("-{name}"));
+    std::fs::read_dir(folder).into_iter().flatten().flatten().any(|e| kept(&e.file_name().to_string_lossy()))
+}
+
 /// Writes beside the old file first, so that a power cut leaves the old or the new one, never half of each.
 pub fn write<T: Serialize>(file: &Path, contents: &T) -> std::io::Result<()> {
     let new = file.with_extension("new");
@@ -58,6 +64,7 @@ mod tests {
         let file = folder.join("a.json");
         let any = |_: &u32| Ok(());
         assert_eq!(read::<u32>(&file, any), Ok(None));
+        assert!(!has_set_aside(&folder, "a.json"));
         write(&file, &7).unwrap();
         write(&file, &8).unwrap();
         assert_eq!(read(&file, any), Ok(Some(8)));
@@ -67,6 +74,7 @@ mod tests {
             assert!(!file.exists());
             assert_eq!(std::fs::read_to_string(folder.join(format!("unreadable-{n}-a.json"))).unwrap(), format!("broken {n}"));
         }
+        assert!(has_set_aside(&folder, "a.json") && !has_set_aside(&folder, "b.json"));
         write(&file, &9).unwrap();
         assert!(read::<u32>(&file, |_| Err("made by a newer version".into())).is_err());
         std::fs::remove_dir_all(folder).unwrap();

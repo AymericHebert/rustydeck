@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use crate::actions::{Done, Failure, Volume};
+use crate::edit::Program;
 use crate::keys::Key;
 
 static VOLUME: Mutex<Volume> = Mutex::new(Volume { level: 0.4, muted: false });
@@ -52,6 +53,34 @@ pub fn handles(_scheme: &str) -> bool {
 
 pub fn open_target(target: &str, arguments: &str) -> Done {
     note(format!("open {target} {arguments}").trim_end().into())
+}
+
+pub fn programs() -> Vec<Program> {
+    let program = |id: &str, name: &str, file: Option<&str>| Program { id: id.into(), name: name.into(), file: file.map(str::to_owned) };
+    let mut all = vec![
+        program("Pretend.Calculator_8wekyb3d8bbwe!App", "Calculator", None),
+        program("Firefox-308046B0AF4A39CB", "Firefox", Some("firefox.exe")),
+        program("Pretend.Paint", "Paint", Some("mspaint.exe")),
+    ];
+    all.extend((1..=60).map(|n| program(&format!("Pretend.{n}"), &format!("Some program {n}"), None)));
+    all
+}
+
+pub fn program_picture(id: &str) -> Option<Vec<u8>> {
+    (!id.ends_with('7')).then(|| include_bytes!("../../assets/icon/web-192.png").to_vec())
+}
+
+/// What the owner would do at the PC: the text in this file, or nothing for Cancel.
+fn owner(file: &str) -> Result<Option<String>, Failure> {
+    Ok(folder().and_then(|f| std::fs::read_to_string(f.join(file)).ok()))
+}
+
+pub fn record_shortcut() -> Result<Option<String>, Failure> {
+    owner("pretend-shortcut")
+}
+
+pub fn choose_file(folder: bool) -> Result<Option<String>, Failure> {
+    owner(if folder { "pretend-folder" } else { "pretend-file" })
 }
 
 pub fn bring_to_front(program: &str) -> Result<bool, Failure> {
