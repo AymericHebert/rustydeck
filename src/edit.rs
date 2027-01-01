@@ -1,9 +1,8 @@
 //! What the editor needs beside the live connection: pictures, the installed programs, imported pages, and questions on the PC's screen.
-//! On `https`, only for an iPad that may edit now. On plain `http`, only on the PC itself.
+//! Only on the PC itself. An iPad gets the pictures, and nothing else of this.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use std::time::Instant;
 
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
@@ -51,15 +50,6 @@ pub async fn only_paired(State(app): State<Arc<App>>, request: Request, next: Ne
     match device(&app, request.headers()) {
         Some(_) => next.run(request).await,
         None => (StatusCode::UNAUTHORIZED, "This device is not paired.").into_response(),
-    }
-}
-
-pub async fn only_while_editing(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {
-    let may_edit = |id: String| app.devices.may_edit_until(&id).is_some_and(|until| until > Instant::now());
-    if device(&app, request.headers()).is_some_and(may_edit) {
-        next.run(request).await
-    } else {
-        refused("Editing is not allowed. Allow it on the PC.")
     }
 }
 

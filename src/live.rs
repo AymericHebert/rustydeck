@@ -1,7 +1,8 @@
-//! The live connection with an iPad. It has to show its key first. Nothing else gets an answer before that.
+//! The live connection with an iPad, and with the editor in the PC's own browser.
+//! An iPad has to show its key first. Nothing else gets an answer before that.
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use axum::extract::State;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
@@ -41,8 +42,7 @@ enum FromPage {
     Volume {
         level: f32,
     },
-    /// Asks the owner, on the PC, for permission to edit
-    Edit,
+    /// Only the PC's own browser may do this
     Save(Changes),
 }
 
@@ -59,15 +59,8 @@ struct Ran {
 enum Who {
     /// An iPad, by its ID
     Ipad(String),
-    /// The editor in the PC's own browser. It may always edit, and never runs anything: the keys would go to the browser.
+    /// The editor in the PC's own browser. Only this one may edit. It never runs anything: the keys would go to the browser.
     Pc,
-}
-
-#[derive(Clone, Copy, PartialEq)]
-enum Editing {
-    No,
-    Until(Instant),
-    Always,
 }
 
 impl Who {
@@ -78,14 +71,8 @@ impl Who {
         }
     }
 
-    fn editing(&self, app: &App) -> Editing {
-        match self {
-            Who::Ipad(id) => match app.devices.may_edit_until(id) {
-                Some(until) if until > Instant::now() => Editing::Until(until),
-                _ => Editing::No,
-            },
-            Who::Pc => Editing::Always,
-        }
+    fn edits(&self) -> bool {
+        matches!(self, Who::Pc)
     }
 }
 
@@ -131,7 +118,6 @@ async fn hello(app: &App, socket: &mut WebSocket) -> Option<String> {
 struct Told {
     deck: u64,
     volume: Option<Option<Volume>>,
-    editing: Option<Editing>,
 }
 
 /// Ends when the iPad leaves, is removed, goes silent or sends nonsense. The page then connects again by itself.
@@ -178,12 +164,6 @@ async fn talk(app: &Arc<App>, socket: &mut WebSocket, who: &Who) {
                 }
                 continue;
             }
-            Ok(FromPage::Edit) => {
-                if let Who::Ipad(id) = who {
-                    app.devices.ask_to_edit(id);
-                }
-                continue;
-            }
             Ok(FromPage::Save(changes)) => match save(app, who, changes) {
                 Ok(number) => {
                     // This one has these pages already
@@ -214,8 +194,8 @@ async fn talk(app: &Arc<App>, socket: &mut WebSocket, who: &Who) {
 }
 
 fn save(app: &App, who: &Who, changes: Changes) -> Result<u64, String> {
-    if who.editing(app) == Editing::No {
-        return Err("Editing is not allowed any more. Allow it again on the PC.".into());
+    if !who.edits() {
+        return Err("The deck can only be changed on the PC.".into());
     }
     app.deck.save(changes).map_err(|why| {
         log::warn!("refused changed pages: {why}");
@@ -257,12 +237,7 @@ async fn news(app: &App, socket: &mut WebSocket, who: &Who, told: &mut Told) -> 
         let _ = say(socket, &json!({ "type": "unpaired" })).await;
         return None;
     }
-    let editing = who.editing(app);
-    if told.editing != Some(editing) && editing != Editing::No {
-        // Once more, now with what the actions do
-        told.deck = 0;
-    }
-    if let Some((number, deck)) = app.deck.newer_than(told.deck, editing != Editing::No) {
+    if let Some((number, deck)) = app.deck.newer_than(told.deck, who.edits()) {
         say(socket, &deck).await?;
         told.deck = number;
     }
@@ -270,16 +245,6 @@ async fn news(app: &App, socket: &mut WebSocket, who: &Who, told: &mut Told) -> 
     if told.volume != Some(volume) {
         say(socket, &json!({ "type": "volume", "volume": volume })).await?;
         told.volume = Some(volume);
-    }
-    if told.editing != Some(editing) {
-        // From here on, the iPad counts down by itself. Nothing means without end.
-        let seconds = match editing {
-            Editing::No => Some(0),
-            Editing::Until(until) => Some(until.saturating_duration_since(Instant::now()).as_secs()),
-            Editing::Always => None,
-        };
-        say(socket, &json!({ "type": "editing", "seconds": seconds })).await?;
-        told.editing = Some(editing);
     }
     Some(())
 }

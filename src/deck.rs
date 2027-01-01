@@ -33,7 +33,10 @@ pub struct Deck {
     pub pages: Vec<Page>,
     #[serde(default)]
     pub wallpaper: Wallpaper,
-    /// For the page on the PC itself
+    /// Light or dark, on the iPad and in the window on the PC
+    #[serde(default)]
+    pub theme: Theme,
+    /// Behind the window on the PC
     #[serde(default)]
     pub pc_wallpaper: Wallpaper,
     pub actions: BTreeMap<String, Saved>,
@@ -92,6 +95,16 @@ impl Wallpaper {
             Wallpaper::Picture(id) => Some(id),
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Theme {
+    /// As each device has it
+    #[default]
+    System,
+    Light,
+    Dark,
 }
 
 /// How large the tiles of a page are. Smaller ones leave room for more.
@@ -191,7 +204,14 @@ pub enum Gesture {
 
 impl Deck {
     pub fn new(pages: Vec<Page>, actions: BTreeMap<String, Saved>) -> Deck {
-        Deck { version: VERSION, pages, wallpaper: Wallpaper::default(), pc_wallpaper: Wallpaper::default(), actions }
+        Deck {
+            version: VERSION,
+            pages,
+            wallpaper: Wallpaper::default(),
+            theme: Theme::default(),
+            pc_wallpaper: Wallpaper::default(),
+            actions,
+        }
     }
 
     fn tiles(&self) -> impl Iterator<Item = &Tile> {
@@ -281,23 +301,24 @@ impl Deck {
         Ok(())
     }
 
-    /// What the iPad gets. Only while it may edit, it sees what the actions start and type. Otherwise it gets their names.
-    pub fn for_ipad(&self, may_edit: bool) -> serde_json::Value {
+    /// What a page gets. Only the editor sees what the actions start and type. An iPad gets their names.
+    pub fn shown(&self, to_editor: bool) -> serde_json::Value {
         let shown = self.actions.iter().map(|(id, saved)| {
-            let mut shown = if may_edit { json!(saved) } else { json!({ "name": saved.name }) };
+            let mut shown = if to_editor { json!(saved) } else { json!({ "name": saved.name }) };
             shown["confirm"] = saved.action.needs_a_yes().into();
             (id.clone(), shown)
         });
         let actions = shown.collect::<serde_json::Map<_, _>>();
-        json!({ "type": "deck", "pages": self.pages, "wallpaper": self.wallpaper, "actions": actions })
+        json!({ "type": "deck", "pages": self.pages, "wallpaper": self.wallpaper, "theme": self.theme, "actions": actions })
     }
 }
 
-/// What an iPad changed.
+/// What the editor changed.
 #[derive(Deserialize)]
 pub struct Changes {
     pub pages: Vec<Page>,
     pub wallpaper: Wallpaper,
+    pub theme: Theme,
     /// Those that are new. The PC has the others already.
     pub actions: BTreeMap<String, Saved>,
 }
@@ -354,10 +375,10 @@ impl DeckStore {
         (DeckStore { file, now: Mutex::new((1, deck)) }, problem)
     }
 
-    /// The deck for the iPad if it is newer than what that iPad has seen.
-    pub fn newer_than(&self, seen: u64, may_edit: bool) -> Option<(u64, serde_json::Value)> {
+    /// The deck if it is newer than what this page has seen.
+    pub fn newer_than(&self, seen: u64, to_editor: bool) -> Option<(u64, serde_json::Value)> {
         let now = self.now.lock().unwrap();
-        (now.0 != seen).then(|| (now.0, now.1.for_ipad(may_edit)))
+        (now.0 != seen).then(|| (now.0, now.1.shown(to_editor)))
     }
 
     pub fn pictures(&self) -> HashSet<PictureId> {
@@ -372,11 +393,12 @@ impl DeckStore {
         self.now.lock().unwrap().1.actions.get(id).map(|saved| saved.action.clone())
     }
 
-    /// Takes changes from an iPad or the PC's browser. Gives the number of this change.
+    /// Takes changes from the editor. Gives the number of this change.
     pub fn save(&self, new: Changes) -> Result<u64, String> {
         self.change(|deck| {
             deck.pages = new.pages;
             deck.wallpaper = new.wallpaper;
+            deck.theme = new.theme;
             deck.actions.extend(new.actions);
             deck.forget_unused_actions();
         })
@@ -406,7 +428,7 @@ mod tests {
     use crate::store::test_folder;
 
     fn save(store: &DeckStore, pages: Vec<Page>) -> Result<u64, String> {
-        store.save(Changes { pages, wallpaper: Wallpaper::default(), actions: BTreeMap::new() })
+        store.save(Changes { pages, wallpaper: Wallpaper::default(), theme: Theme::Dark, actions: BTreeMap::new() })
     }
 
     fn pages(store: &DeckStore) -> Vec<Page> {
@@ -477,13 +499,13 @@ mod tests {
     }
 
     #[test]
-    fn the_ipad_sees_what_an_action_contains_only_while_it_may_edit() {
+    fn an_ipad_never_sees_what_an_action_contains() {
         let secret = Saved { name: "Greeting".into(), action: Action::Text { text: "my secret".into() } };
         let mut deck = starter::deck();
         deck.actions.insert("greeting".into(), secret);
-        let sent = deck.for_ipad(false).to_string();
+        let sent = deck.shown(false).to_string();
         assert!(sent.contains("Greeting") && !sent.contains("my secret"));
-        assert!(deck.for_ipad(true).to_string().contains("my secret"));
+        assert!(deck.shown(true).to_string().contains("my secret"));
     }
 
     #[test]
@@ -494,7 +516,12 @@ mod tests {
             let mut pages = pages(&store);
             pages[0].tiles[1].does = BTreeMap::from([(Gesture::Tap, "new".to_string())]);
             let action = Saved { name: "New".into(), action: Action::Keys { keys: keys.into() } };
-            Changes { pages, wallpaper: Wallpaper::Ready("waves".into()), actions: BTreeMap::from([("new".into(), action)]) }
+            Changes {
+                pages,
+                wallpaper: Wallpaper::Ready("waves".into()),
+                theme: Theme::Light,
+                actions: BTreeMap::from([("new".into(), action)]),
+            }
         };
         assert!(store.action("downloads").is_some());
         assert!(store.save(with("Ctrl+Nothing")).unwrap_err().contains("no key is called"));
@@ -521,6 +548,7 @@ mod tests {
         assert_eq!(problem, None);
         assert_eq!(pages(&store)[0].name, "Mine");
         assert!(store.action("copy").is_some());
+        assert_eq!(store.now.lock().unwrap().1.theme, Theme::System);
         assert_eq!(std::fs::read_to_string(folder.join("deck-version-1.json")).unwrap(), old);
         save(&store, pages(&store)).unwrap();
         assert!(std::fs::read_to_string(folder.join("deck.json")).unwrap().contains("\"version\": 2"));

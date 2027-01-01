@@ -1,6 +1,6 @@
-//! Which iPads may use the deck, how a new one is added, and which one may edit just now.
+//! Which iPads may use the deck, and how a new one is added.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -13,7 +13,6 @@ use crate::store;
 const VERSION: u32 = 1;
 const CODE_LASTS: Duration = Duration::from_secs(5 * 60);
 const MOST_TRIES: u32 = 5;
-const EDITING_LASTS: Duration = Duration::from_secs(15 * 60);
 const MOST_DEVICES: usize = 20;
 
 #[derive(Serialize, Deserialize, Default)]
@@ -43,8 +42,6 @@ struct Inner {
     saved: Saved,
     code: Option<Code>,
     connected: HashMap<String, u32>,
-    editing: HashMap<String, Instant>,
-    asks_to_edit: HashSet<String>,
 }
 
 pub struct Devices {
@@ -60,8 +57,6 @@ pub struct Shown {
     name: String,
     connected: bool,
     last_seen: u64,
-    asks_to_edit: bool,
-    editing_seconds: u64,
 }
 
 impl Shown {
@@ -145,8 +140,6 @@ impl Devices {
     pub fn remove(&self, id: &str) -> Result<(), String> {
         let mut inner = self.inner.lock().unwrap();
         inner.saved.devices.retain(|d| d.id != id);
-        inner.editing.remove(id);
-        inner.asks_to_edit.remove(id);
         log::info!("removed a device");
         store::write(&self.file, &inner.saved).map_err(|e| {
             log::error!("saving the paired iPads: {e}");
@@ -183,7 +176,6 @@ impl Devices {
             inner.connected.insert(id.into(), count);
         } else {
             inner.connected.remove(id);
-            inner.asks_to_edit.remove(id);
         }
     }
 
@@ -195,44 +187,16 @@ impl Devices {
         !self.inner.lock().unwrap().connected.is_empty()
     }
 
-    pub fn list(&self, now: Instant) -> Vec<Shown> {
+    pub fn list(&self) -> Vec<Shown> {
         let inner = self.inner.lock().unwrap();
         let shown = |d: &Device| Shown {
             id: d.id.clone(),
             name: d.name.clone(),
             connected: inner.connected.contains_key(&d.id),
             last_seen: d.last_seen,
-            asks_to_edit: inner.asks_to_edit.contains(&d.id),
-            editing_seconds: seconds_left(&inner, &d.id, now),
         };
         inner.saved.devices.iter().map(shown).collect()
     }
-
-    // ---- editing
-
-    pub fn ask_to_edit(&self, id: &str) {
-        self.inner.lock().unwrap().asks_to_edit.insert(id.into());
-    }
-
-    /// Only the PC page calls this. `false` takes the permission back.
-    pub fn allow_editing(&self, id: &str, allow: bool, now: Instant) {
-        let mut inner = self.inner.lock().unwrap();
-        inner.asks_to_edit.remove(id);
-        if allow && inner.saved.devices.iter().any(|d| d.id == id) {
-            inner.editing.insert(id.into(), now + EDITING_LASTS);
-        } else {
-            inner.editing.remove(id);
-        }
-    }
-
-    /// Until when this iPad may edit. This can be in the past.
-    pub fn may_edit_until(&self, id: &str) -> Option<Instant> {
-        self.inner.lock().unwrap().editing.get(id).copied()
-    }
-}
-
-fn seconds_left(inner: &Inner, id: &str, now: Instant) -> u64 {
-    inner.editing.get(id).map_or(0, |until| until.saturating_duration_since(now).as_secs())
 }
 
 fn hash(key: &str) -> String {
@@ -284,8 +248,8 @@ mod tests {
         let (again, problem) = Devices::load(file);
         assert_eq!(problem, None);
         let id = again.enter(&key).unwrap();
-        assert_eq!(again.list(now)[0].name, "iPad script");
-        assert!(again.list(now)[0].connected);
+        assert_eq!(again.list()[0].name, "iPad script");
+        assert!(again.list()[0].connected);
         again.left(&id);
         assert!(!again.anyone_connected());
     }
@@ -340,31 +304,11 @@ mod tests {
     }
 
     #[test]
-    fn editing_lasts_15_minutes_and_only_for_one_ipad() {
-        let (devices, _) = devices("editing");
-        let now = Instant::now();
-        let ids: Vec<_> = (0..2).map(|_| devices.enter(&devices.pair(&digits(&devices, now), "x", now).unwrap()).unwrap()).collect();
-        let may_edit = |id: &str, now| devices.may_edit_until(id).is_some_and(|until| until > now);
-        assert!(!may_edit(&ids[0], now));
-        devices.ask_to_edit(&ids[0]);
-        assert!(devices.list(now)[0].asks_to_edit);
-        assert!(!may_edit(&ids[0], now), "asking is not enough");
-        devices.allow_editing(&ids[0], true, now);
-        assert_eq!(devices.list(now)[0].editing_seconds, 15 * 60);
-        assert!(!may_edit(&ids[1], now));
-        assert!(!may_edit(&ids[0], now + EDITING_LASTS));
-        devices.allow_editing(&ids[0], false, now);
-        assert!(!may_edit(&ids[0], now));
-        devices.allow_editing("unknown", true, now);
-        assert!(!may_edit("unknown", now));
-    }
-
-    #[test]
     fn an_unreadable_file_lets_nobody_in() {
         let (_, file) = devices("unreadable");
         std::fs::write(&file, "[]").unwrap();
         let (devices, problem) = Devices::load(file);
         assert!(problem.unwrap().contains("Pair your iPad again"));
-        assert!(devices.list(Instant::now()).is_empty());
+        assert!(devices.list().is_empty());
     }
 }

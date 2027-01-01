@@ -61,6 +61,12 @@ pub fn programs() -> Vec<Program> {
         program("Pretend.Calculator_8wekyb3d8bbwe!App", "Calculator", None),
         program("Firefox-308046B0AF4A39CB", "Firefox", Some("firefox.exe")),
         program("Pretend.Paint", "Paint", Some("mspaint.exe")),
+        program("Pretend.Zen", "Zen Browser", Some("zen.exe")),
+        // As its installer really does it
+        program("Pretend.Discord", "Discord", Some("Update.exe")),
+        program("Pretend.Spotify", "Spotify", Some("Spotify.exe")),
+        program("Pretend.Steam", "Steam", Some("steam.exe")),
+        program("Pretend.BattleNet", "Battle.net", Some("Battle.net Launcher.exe")),
     ];
     all.extend((1..=60).map(|n| program(&format!("Pretend.{n}"), &format!("Some program {n}"), None)));
     all

@@ -10,7 +10,7 @@ use axum::body::Body;
 use axum::extract::{ConnectInfo, DefaultBodyLimit, Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri, header};
 use axum::middleware::{self, Next};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use rust_embed::RustEmbed;
@@ -62,9 +62,9 @@ pub fn setup_router(app: Arc<App>) -> Router {
         .route("/api/pc", get(pc))
         .route("/api/pc/code", post(make_code).delete(forget_code))
         .route("/api/pc/remove", post(remove))
-        .route("/api/pc/editing", post(allow_editing))
         .route("/api/pc/wallpaper", post(set_wallpaper))
-        .route("/editor", get(|| file("editor.html")))
+        // Where the editor was before 0.6.0
+        .route("/editor", get(|| async { Redirect::permanent("/pc") }))
         .route("/api/pc/live", get(live::on_the_pc))
         .merge(edit::routes())
         .merge(edit::picture_routes())
@@ -77,14 +77,13 @@ pub fn setup_router(app: Arc<App>) -> Router {
     finish(router, app)
 }
 
-/// `https`. Without pairing there is only the pairing itself, and an example that controls nothing.
+/// `https`. Without pairing there is only the pairing itself, and an example that controls nothing. Nothing here can change the deck.
 pub fn deck_router(app: Arc<App>) -> Router {
     let router = Router::new()
         .route("/", get(|| file("index.html")))
         .route("/example", get(|| file("example.html")))
         .route("/api/pair", post(pair))
         .route("/live", get(live::live))
-        .merge(edit::routes().route_layer(middleware::from_fn_with_state(app.clone(), edit::only_while_editing)))
         .merge(edit::picture_routes().route_layer(middleware::from_fn_with_state(app.clone(), edit::only_paired)));
     finish(router, app)
 }
@@ -240,7 +239,7 @@ async fn pc(State(app): State<Arc<App>>) -> Response {
     let pair =
         code.as_ref().and_then(|c| c.digits.as_ref()).zip(secure_address(&app)).map(|(digits, a)| Link::new(format!("{a}#pair={digits}")));
     let made = app.secure.as_ref().map_or(0, |s| s.certificate.made());
-    let devices = app.devices.list(now);
+    let devices = app.devices.list();
     let body = json!({
         "version": env!("CARGO_PKG_VERSION"),
         "setup": app.name.as_ref().map(|name| Link::new(format!("http://{name}:{}/", app.port))),
@@ -277,18 +276,6 @@ async fn remove(State(app): State<Arc<App>>, Json(what): Json<Remove>) -> Respon
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(why) => (StatusCode::INTERNAL_SERVER_ERROR, why).into_response(),
     }
-}
-
-#[derive(Deserialize)]
-struct AllowEditing {
-    id: String,
-    allow: bool,
-}
-
-async fn allow_editing(State(app): State<Arc<App>>, Json(what): Json<AllowEditing>) -> StatusCode {
-    app.devices.allow_editing(&what.id, what.allow, Instant::now());
-    app.tell_everyone();
-    StatusCode::NO_CONTENT
 }
 
 async fn set_wallpaper(State(app): State<Arc<App>>, Json(wallpaper): Json<Wallpaper>) -> Response {
