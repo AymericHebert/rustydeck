@@ -65,7 +65,7 @@ Icon colours: charcoal `#3A3940` to `#242429`, white `#FFFFFF`, coral `#FF8B66` 
 ### Not in version 1
 
 - Native iPad app, App Store release, or access from outside the home network
-- Plugin store, OBS, Discord or RGB controls
+- Plugin store, OBS or RGB controls. Discord was on this list too, until the owner asked for it: see Phase 4b
 - Apple Pencil pressure
 
 ---
