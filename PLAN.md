@@ -27,6 +27,7 @@ Read this whole file before starting any phase.
 
 ## 2. What the owner asked for
 
+- Connect over **Wi-Fi and USB-C**.
 - Use the iPad **as an extra monitor or as a deck**, and switch between the two easily.
 - **Web or native, whichever works best and is easiest.** Decision: web app.
 - **Free.** No Mac, paid Apple account, subscription or cloud service.
@@ -37,11 +38,14 @@ Read this whole file before starting any phase.
 
 ### Owner's setup
 
-- Windows PC with an MSI RTX 5070 Ti, and an iPad. No Mac.
+- Windows PC with an MSI RTX 5070 Ti, and an iPad Pro. No Mac.
+- iPadOS 27, and an iPad without mobile data (Wi-Fi only).
+- Windows 11, version 25H2 or newer. The PC is on Ethernet. Smart App Control was not found on it. No VPN.
+- The owner is buying a USB-C to Ethernet adapter for the iPad.
 - SteelSeries Arctis 7+ with a ChatMix wheel.
 - **rustymix**, the owner's audio mixer in Rust: https://github.com/AymericHebert/rustymix
 
-Ask at the start of Phase 0: iPad model and iPadOS version, Windows version, and whether the PC uses Ethernet or Wi-Fi.
+Ask the owner questions with a form, not as a list in the chat.
 
 ### Name and icon (decided by the owner)
 
@@ -72,11 +76,14 @@ Icon colours: charcoal `#3A3940` to `#242429`, white `#FFFFFF`, coral `#FF8B66` 
 
 | Topic | Decision | Why |
 |---|---|---|
+| Connection | Wi-Fi, or USB-C through an Ethernet adapter on the iPad. Same address for both | Safari can't reach a PC over a plain USB-C cable from a Wi-Fi only iPad |
+| Address | The PC's name (`http://pc-name.local:47800`), with its number as a backup | The number can change, and would break the Home Screen icon |
+| Licence | MIT, like rustymix | |
 | iPad side | Web app in Safari, added to the Home Screen | No Mac, signing or App Store |
 | PC side | One Rust `.exe` with a tray icon and the web files embedded | Same language as rustymix; nothing else to install |
 | Server | `axum` + `tokio`, with a WebSocket for live updates | Mature and small |
 | Windows features | Microsoft's `windows` crate | Covers audio, media, input and screen capture |
-| Web UI | TypeScript + Vite, with a light framework (Svelte or Preact) | Fast on iPad; you pick one and explain why |
+| Web UI | TypeScript + Vite, with Svelte | Small and fast on iPad, with dragging and animation built in |
 | Settings | One JSON file in `%APPDATA%\rustydeck\`, with a version number | Easy to back up, share and migrate |
 | Builds | GitHub Actions on `windows-latest` | The owner needs no build tools |
 
@@ -91,7 +98,7 @@ iPad (Safari web app)                      Windows PC (rustydeck.exe)
 
 ### Traps to know about
 
-- **Plain `http://` on a home network is not a "secure context".** Screen Wake Lock, service workers and WebCodecs won't be available. Don't design around them without solving this first. Initially, have the owner set the iPad's Auto-Lock to Never while using the deck.
+- **Plain `http://` on a home network is not a "secure context".** Screen Wake Lock, service workers and WebCodecs won't be available. Don't design around them without solving this first. Initially, have the owner set the iPad's Auto-Lock to Never while using the deck. Phase 0 also tests `https` with a certificate made on the PC. Choose between the two before Phase 2.
 - **A Home Screen web app has its own storage**, separate from Safari's. Pairing done in Safari may be lost when the icon is opened. Test this early. Possible fix: keep the pairing key in the saved address after `#`, which is never sent to the server.
 - **Apps running as administrator ignore simulated keys** from a normal program. Show a clear message. Don't run rustydeck as administrator to avoid it.
 - **Some games and anti-cheat systems block simulated input.** Never try to bypass them.
@@ -107,7 +114,7 @@ rustydeck can start programs and press keys, so treat it as sensitive.
 - Each iPad gets its own long random key. The PC stores only a hash and can remove a device.
 - Check the `Host` and `Origin` headers so that a website can't talk to rustydeck.
 - The iPad sends the **ID of a saved action**, never a raw command.
-- Creating or changing an action that runs a program or script must be confirmed on the PC.
+- Editing must be allowed on the PC, once per session: "Allow editing from this iPad" lasts 15 minutes. This covers every kind of action, because shortcuts and macros can start programs too.
 - Accept local-network connections only. The firewall rule covers **Private** networks only.
 - No telemetry. Never log keys, typed text or macro contents.
 - Show a visible tray indicator while the screen is being streamed.
@@ -123,7 +130,7 @@ Existing decks look like grids of identical icons. This one should feel like a c
 - **Tile types:** button, toggle, slider, dial, stat graph, now playing, clock, mixer channel, folder.
 - **Customize each tile:** icon, emoji or own image; label; colour; background; size; what tap, hold and swipe do.
 - **Customize each page:** grid density, wallpaper, accent colour, linked apps.
-- **Edit on the iPad:** hold a tile to enter edit mode, then drag to move, pull a corner to resize, tap to change. Include undo.
+- **Edit on the iPad:** tap an Edit button, or hold an empty space, to enter edit mode. Holding a tile stays free for the tile's own action. Then drag to move, pull a corner to resize, tap to change. Include undo.
 - **Feedback:** every touch reacts at once. Show whether an action succeeded, failed or is running.
 - Touch targets of at least 44 pt. Works in landscape and portrait. Readable from arm's length.
 
@@ -141,6 +148,7 @@ Existing decks look like grids of identical icons. This one should feel like a c
 - Tray icon with Open, Show QR code and Quit.
 - A test page with a live connection that reconnects after Wi-Fi drops or the PC sleeps.
 - Test on the real iPad: Home Screen full-screen mode, whether storage survives, and round-trip delay.
+- Test the connection over USB-C with the Ethernet adapter.
 - Check whether Safari can play a small WebRTC test video over plain `http://`. **Verify**: Phase 6 depends on it.
 
 **You test**
@@ -148,8 +156,9 @@ Existing decks look like grids of identical icons. This one should feel like a c
 2. Scan the QR code with the iPad.
 3. Add the page to the Home Screen and open it from there. The rustydeck icon shows there, and in the PC tray.
 4. Turn the iPad's Wi-Fi off and on. The page reconnects by itself.
+5. Plug in the Ethernet adapter and turn Wi-Fi off. The page still works.
 
-**Done when** all four work and the results are in `docs/DECISIONS.md`.
+**Done when** all five work and the results are in `docs/DECISIONS.md`.
 
 ### Phase 1: Design prototype
 
@@ -293,7 +302,6 @@ Before starting, study these open-source projects for ideas, and respect their l
 ## 7. Ideas for later
 
 - Discord mute and deafen, OBS scenes, and lights through OpenRGB
-- Cable connection using USB-C Ethernet
 - Android tablets and phones
 - Plugins
 - rustyfiles add-on version
@@ -334,7 +342,7 @@ Until Phase 6 is done, EternalMonitor can cover the monitor side.
 
 | Phase | Status | Notes |
 |---|---|---|
-| 0 Setup and risk checks | Not started | |
+| 0 Setup and risk checks | In progress | Built. Waiting for the owner's tests on the PC and iPad |
 | 1 Design prototype | Not started | |
 | 2 Pairing and deck | Not started | |
 | 3 Editor | Not started | |
