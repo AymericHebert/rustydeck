@@ -10,17 +10,16 @@ The iPad column comes only from the owner's tests: iPad Pro (1366x1024), iPadOS 
 |---|---|---|
 | Page opens through the PC's name | Yes | Yes |
 | Page opens through the PC's number | Yes | Yes |
-| Full screen from the Home Screen | Not possible there | Opens as its own app, 1366x992. The other 32 px are probably the iPad's status bar. The icon is right. Owner to confirm that no Safari bars show |
+| Full screen from the Home Screen | Not possible there | Yes. Only the iPad's own clock and battery line stays at the top, so the page gets 1366x992 points. The icon is right |
 | Key after `#` survives Add to Home Screen | Not possible there | Yes |
-| Storage survives | Reload: yes | In Safari: yes. Not shared with the Home Screen. Closing and reopening the Home Screen app: not tested |
+| Storage survives | Reload: yes | In Safari: yes. Not shared with the Home Screen. Closing and reopening the Home Screen app: yes |
 | Reconnects after the PC program restarts | Yes | Yes |
 | Reconnects after Wi-Fi off and on, and after PC sleep | Simulated only | Yes, both |
 | Round trip | Under 1 ms on the same machine, which says nothing about Wi-Fi | Median 10 to 17 ms, slowest 22 ms |
 | WebRTC video over plain `http` | Chromium: yes, 720p at 30 per second | **Yes**, 720p at 30 per second, none dropped, in Safari and from the Home Screen |
 | WebCodecs over plain `http` | Not tested | Reported as available, which the plan didn't expect. Not used yet |
-| `https` with our own certificate | Works, certificate checks out | Not tested |
-| Wake Lock over `https` | Not tested | Not tested |
-| USB-C Ethernet adapter | Not possible there | Waiting for the adapter |
+| `https` with our own certificate | Works, certificate checks out | **Yes**, no warning, video too, in Safari and from the Home Screen |
+| Wake Lock over `https` | Not tested | **Yes**, the screen stayed on for 3 minutes with Auto-Lock at 2 |
 
 ### Found on the owner's PC
 
@@ -35,13 +34,15 @@ The iPad column comes only from the owner's tests: iPad Pro (1366x1024), iPadOS 
 
 ### Decisions
 
+- **`https` from now on** (owner's choice). Both worked equally well, but only `https` keeps the screen on and encrypts the traffic.
+  Plain `http` remains for installing the certificate. Phase 2 builds the guided setup and switches the rest of plain `http` off.
 - **Svelte** for the pages: small, and has dragging and animation built in.
 - **Ports 47800 (`http`) and 47801 (`https`)**, fixed, because the Home Screen icon remembers the address.
-- **The PC's `.local` name comes first.** Windows answers for it by itself on private networks. The number is the backup.
-- **USB-C means a USB-C to Ethernet adapter.** A Wi-Fi only iPad gives Safari no network over a plain cable
-  ([Apple forum](https://developer.apple.com/forums/thread/821159)). Plug the adapter into the router, and the address stays the same.
-  A cable straight to a second PC port should work through self-assigned addresses, but Windows treats such a network as public,
-  so the firewall needs attention. Prefer the router.
+- **The PC's `.local` name is the address.** Windows answers for it by itself on private networks, and it worked on the owner's network.
+  The number works only over plain `http`.
+- **No cable connection for now** (owner's choice). It is in the ideas for later. What is known: a Wi-Fi only iPad most likely gives
+  Safari no network over a plain USB-C cable ([Apple forum](https://developer.apple.com/forums/thread/821159)). A USB-C to Ethernet
+  adapter on the iPad, plugged into the router, should work with the same address. Neither was tested.
 - **No web app manifest for now.** A manifest's fixed start address could drop the key after `#`, which Phase 2 needs for pairing.
   iPadOS uses `apple-touch-icon` without one. `web-192.png` and `web-512.png` are kept for later.
 - **The certificate authority's key is thrown away** right after it signs this PC's certificate, and the authority is limited to this

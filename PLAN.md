@@ -27,7 +27,6 @@ Read this whole file before starting any phase.
 
 ## 2. What the owner asked for
 
-- Connect over **Wi-Fi and USB-C**.
 - Use the iPad **as an extra monitor or as a deck**, and switch between the two easily.
 - **Web or native, whichever works best and is easiest.** Decision: web app.
 - **Free.** No Mac, paid Apple account, subscription or cloud service.
@@ -41,7 +40,6 @@ Read this whole file before starting any phase.
 - Windows PC with an MSI RTX 5070 Ti, and an iPad Pro. No Mac.
 - iPadOS 27, and an iPad without mobile data (Wi-Fi only).
 - Windows 11, version 25H2 or newer. The PC is on Ethernet. Smart App Control was not found on it. No VPN.
-- The owner is buying a USB-C to Ethernet adapter for the iPad.
 - SteelSeries Arctis 7+ with a ChatMix wheel.
 - **rustymix**, the owner's audio mixer in Rust: https://github.com/AymericHebert/rustymix
 
@@ -76,8 +74,8 @@ Icon colours: charcoal `#3A3940` to `#242429`, white `#FFFFFF`, coral `#FF8B66` 
 
 | Topic | Decision | Why |
 |---|---|---|
-| Connection | Wi-Fi, or USB-C through an Ethernet adapter on the iPad. Same address for both | Safari can't reach a PC over a plain USB-C cable from a Wi-Fi only iPad |
-| Address | The PC's name (`http://pc-name.local:47800`), with its number as a backup | The number can change, and would break the Home Screen icon |
+| Connection | Wi-Fi, over `https` with a certificate made on the PC | The screen can stay on, and the traffic is encrypted. Tested on the owner's iPad |
+| Address | The PC's name (`https://pc-name.local:47801`) | The PC's number can change, and would break the Home Screen icon. The certificate covers only the name |
 | Licence | MIT, like rustymix | |
 | iPad side | Web app in Safari, added to the Home Screen | No Mac, signing or App Store |
 | PC side | One Rust `.exe` with a tray icon and the web files embedded | Same language as rustymix; nothing else to install |
@@ -98,8 +96,9 @@ iPad (Safari web app)                      Windows PC (rustydeck.exe)
 
 ### Traps to know about
 
-- **Plain `http://` on a home network is not a "secure context".** Screen Wake Lock and service workers aren't available on the owner's iPad. WebCodecs is reported as available on iPadOS 27, but is untested. Don't design around them without solving this first. Initially, have the owner set the iPad's Auto-Lock to Never while using the deck. Phase 0 also tests `https` with a certificate made on the PC. Choose between the two before Phase 2.
-- **A Home Screen web app has its own storage**, separate from Safari's. Pairing done in Safari may be lost when the icon is opened. Test this early. Possible fix: keep the pairing key in the saved address after `#`, which is never sent to the server.
+- **Plain `http://` on a home network is not a "secure context".** Screen Wake Lock and service workers don't work there. That is why rustydeck uses `https`. Plain `http` stays only for installing the certificate on a new iPad.
+- **The certificate lasts about two years**, and is made again when the PC is renamed. The iPad then needs the new one. Warn the owner in time.
+- **A Home Screen web app has its own storage**, separate from Safari's. Pairing done in Safari is lost when the icon is opened. Keep the pairing key in the saved address after `#`, which is never sent to the server. Tested in Phase 0: the key survives Add to Home Screen.
 - **Apps running as administrator ignore simulated keys** from a normal program. Show a clear message. Don't run rustydeck as administrator to avoid it.
 - **Some games and anti-cheat systems block simulated input.** Never try to bypass them.
 - **CPU temperature usually needs a kernel driver.** Don't ship one. Show it only if a tool such as LibreHardwareMonitor is already running and sharing it. GPU temperature comes from NVIDIA's NVML.
@@ -148,7 +147,6 @@ Existing decks look like grids of identical icons. This one should feel like a c
 - Tray icon with Open, Show QR code and Quit.
 - A test page with a live connection that reconnects after Wi-Fi drops or the PC sleeps.
 - Test on the real iPad: Home Screen full-screen mode, whether storage survives, and round-trip delay.
-- Test the connection over USB-C with the Ethernet adapter.
 - Check whether Safari can play a small WebRTC test video over plain `http://`. **Verify**: Phase 6 depends on it.
 
 **You test**
@@ -156,9 +154,8 @@ Existing decks look like grids of identical icons. This one should feel like a c
 2. Scan the QR code with the iPad.
 3. Add the page to the Home Screen and open it from there. The rustydeck icon shows there, and in the PC tray.
 4. Turn the iPad's Wi-Fi off and on. The page reconnects by itself.
-5. Plug in the Ethernet adapter and turn Wi-Fi off. The page still works.
 
-**Done when** all five work and the results are in `docs/DECISIONS.md`.
+**Done when** all four work and the results are in `docs/DECISIONS.md`.
 
 ### Phase 1: Design prototype
 
@@ -177,6 +174,7 @@ Existing decks look like grids of identical icons. This one should feel like a c
 
 **Goal:** buttons that do useful things.
 
+- A guided setup for a new iPad: install the certificate over plain `http`, then pair over `https`. After this, plain `http` does nothing else.
 - Pairing and device removal, following section 4.
 - Pages, folders, swipe navigation and saved layouts.
 - Actions: open an app, file, folder or website; switch to an app that is already open; press a shortcut; type text; run a macro with delays.
@@ -261,7 +259,7 @@ Known from rustymix 0.5.0. **Verify** against the current code:
 
 1. **Mirror.** Capture an existing screen and send it to Safari. Target: WebRTC with H.264 encoded on the graphics card.
    - **Check:** measure real delay by filming both screens in slow motion. Aim for under 80 ms on good Wi-Fi.
-   - If WebRTC failed in Phase 0, present the alternatives first, such as a local certificate or a simpler image stream.
+   - Phase 0 showed that Safari plays WebRTC H.264 from the PC at 720p and 30 frames per second.
 2. **Touch.** Tap, drag, scroll and right-click by holding.
 3. **Extra screen.** Use an existing open-source, signed virtual display driver. Look at Virtual Display Driver first, and check its signature, licence and Windows support. **Never write a driver or ask the owner to turn off Windows security.**
    - Match the iPad's shape and resolution. Remove the screen on disconnect, so windows don't get lost.
@@ -301,6 +299,7 @@ Before starting, study these open-source projects for ideas, and respect their l
 
 ## 7. Ideas for later
 
+- Cable connection, with a USB-C to Ethernet adapter on the iPad. A plain USB-C cable most likely can't work from Safari on a Wi-Fi only iPad. See `docs/DECISIONS.md`
 - Discord mute and deafen, OBS scenes, and lights through OpenRGB
 - Android tablets and phones
 - Plugins
@@ -342,7 +341,7 @@ Until Phase 6 is done, EternalMonitor can cover the monitor side.
 
 | Phase | Status | Notes |
 |---|---|---|
-| 0 Setup and risk checks | In progress | Works on the PC and iPad over Wi-Fi, including video. Still open: the `https` test and USB-C |
+| 0 Setup and risk checks | **Complete** | Tested on the owner's PC and iPad. Results in `docs/DECISIONS.md` |
 | 1 Design prototype | Not started | |
 | 2 Pairing and deck | Not started | |
 | 3 Editor | Not started | |

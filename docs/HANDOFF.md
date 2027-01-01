@@ -1,7 +1,6 @@
 # Handoff
 
-**State:** Phase 0 is built. It is **not complete**: Wi-Fi, reconnection and video work on the
-owner's PC and iPad. The `https` and USB-C tests are open.
+**State:** Phase 0 is complete. Everything in its test list works on the owner's PC and iPad. Phase 1 has not started.
 
 ## What exists
 
@@ -21,10 +20,24 @@ owner's PC and iPad. The `https` and USB-C tests are open.
 `.github/workflows/build.yml` runs on pull requests. Its artifact `rustydeck` is the program for the owner to try.
 `release.yml` is started by hand, and GitHub only shows its button once it is on `main`.
 
+## What doesn't exist yet
+
+- No pairing and no actions. The pages are for testing only, and control nothing on the PC.
+- Plain `http` still serves the test page. Phase 2 reduces it to installing the certificate.
+- The PC page still offers **Name** first, not **Secure (https)**. Phase 2 replaces that page with the guided setup.
+
+## Good to know for Phase 1
+
+- **The iPad:** iPad Pro, iPadOS 27. The page gets 1366x992 points at 2x in landscape from the Home Screen. Design for that first.
+- The owner already has the certificate installed, and a Home Screen icon for `https`.
+- The three designs need fake data only. Serve them from rustydeck itself, so that the owner opens them on the real iPad: a pull
+  request builds `rustydeck.exe`, and its link is `https://github.com/AymericHebert/rustydeck/actions/runs/<run>/artifacts/<artifact>`.
+- Raise the version in `Cargo.toml` and `rustydeck.rc` for every build the owner tries. The PC page shows it.
+- The owner replaces `rustydeck.exe` in the same folder each time, so that Windows keeps its firewall permission.
+- rustymix's palette is in `src/look.rs` of https://github.com/AymericHebert/rustymix, which is public.
+- `web/src/look.css` is a stand-in. Replace it.
+- Ask questions with a form. Give exact steps. The owner doesn't code.
+
 ## Exact next step
 
-1. Get the owner's `https` results: does the page open without a warning, and does **Keep screen on** work from the Home Screen?
-2. Put them in the table in `docs/DECISIONS.md`, and fix what failed.
-3. Decide between `http` and `https` with the owner. Use a form for questions.
-4. Test the USB-C Ethernet adapter when it arrives.
-5. Only then set Phase 0 to complete in `PLAN.md`, and wait for the owner to start Phase 1.
+Start Phase 1 when the owner asks: show three clearly different designs, and stop until they choose one.
