@@ -27,13 +27,8 @@
   --frost: blur(22px) saturate(1.5);
   --frost-deep: blur(40px);
 
-  /* The picture behind the glass */
-  --sky: light-dark(#dfe3ea, #24242b);
-  --sun: light-dark(#ff9d7c, #ff8b66);
-  --hill-1: light-dark(#b9c6d4, #4b3f52);
-  --hill-2: light-dark(#9db3c4, #37384a);
-  --hill-3: light-dark(#7d9bb0, #26303f);
-  --hill-4: light-dark(#5f8299, #18202b);
+  /* Around the picture behind the glass. The pictures themselves are in wallpapers.ts */
+  --around: light-dark(#5f8299, #18202b);
 
   /* Space. Pages.svelte reads --gap and --pad too */
   --gap: 16px;

@@ -22,6 +22,7 @@
     'data-size': `${spot.w}x${spot.h}`,
     'data-state': notice?.state,
     'data-on': on || undefined,
+    'data-background': tile.background === 'glass' || (tile.background === 'picture' && !tile.picture) ? undefined : tile.background,
   })
   const can = (gesture: Gesture) => (tile.does[gesture] || (gesture === 'tap' && tile.kind === 'folder') ? () => deck.act(tile, gesture) : undefined)
   const value = $derived(deck.pc.value(tile))

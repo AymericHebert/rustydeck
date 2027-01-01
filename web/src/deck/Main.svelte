@@ -14,7 +14,7 @@
 
   // Saves a moment after the last change, and at once when editing ends
   $effect(() => {
-    const now = JSON.stringify(deck.pages)
+    const now = JSON.stringify(deck.saved)
     const timer = setTimeout(() => remote.save(now), deck.editing ? 400 : 0)
     return () => clearTimeout(timer)
   })

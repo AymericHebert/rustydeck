@@ -1,7 +1,10 @@
 <script lang="ts">
   // The page on the PC itself: adds and removes iPads, and allows editing. Matches `pc` in `src/server.rs`.
   import { onMount } from 'svelte'
+  import type { Wallpaper as Choice } from '../deck/deck.svelte.ts'
+  import { Tools } from '../deck/tools.svelte.ts'
   import Wallpaper from '../deck/Wallpaper.svelte'
+  import WallpaperPicker from '../deck/WallpaperPicker.svelte'
 
   interface Link { url: string; qr: string }
   interface Device { id: string; name: string; connected: boolean; lastSeen: number; asksToEdit: boolean; editingSeconds: number }
@@ -14,8 +17,10 @@
     needCertificate: Device[]
     publicNetworks: string[]
     problems: string[]
+    wallpaper: Choice
   }
 
+  const tools = new Tools(() => undefined)
   let info = $state<Info | null>(null)
   let gone = $state(false)
   let adding = $state(false)
@@ -82,7 +87,7 @@
   const when = (s: number) => new Date(s * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
 </script>
 
-<Wallpaper />
+<Wallpaper wallpaper={info?.wallpaper} url={(id) => tools.url(id)} />
 <main>
   <header>
     <img src="/rustydeck.svg" alt="" width="64" height="64" />
@@ -192,6 +197,22 @@
         <p class="soft">None yet.</p>
       {/each}
     </section>
+    {#if !adding}
+      <section class="card">
+        <div class="top">
+          <div>
+            <h2>Your deck</h2>
+            <p class="soft">Change pages and tiles here, with mouse and keyboard. The iPad follows at once.</p>
+          </div>
+          <a class="button main" href="/editor">Edit the deck</a>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Wallpaper of this page</h2>
+        <p class="soft">The deck has its own. To change that one, press Edit, then Deck.</p>
+        <div class="wallpapers"><WallpaperPicker {tools} value={info.wallpaper} choose={(wallpaper) => void send('wallpaper', wallpaper)} /></div>
+      </section>
+    {/if}
   {/if}
 </main>
 
@@ -203,6 +224,8 @@
   .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
   .device { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--track); }
   .device > div { display: grid; flex: 1 1 200px; }
+  .top .button { flex: none; }
+  .wallpapers { max-width: 620px; margin-top: 14px; }
   .ask { color: var(--coral); font-weight: 600; }
   .danger { color: var(--danger); }
 </style>

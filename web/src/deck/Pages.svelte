@@ -3,7 +3,7 @@
   import { type Snippet, untrack } from 'svelte'
   import { least, type Deck, type Page, type Tile as TileData } from './deck.svelte.ts'
   import Icon from './Icon.svelte'
-  import type { Layout, Spot } from './layout.ts'
+  import type { Grid, Layout, Spot } from './layout.ts'
   import Tile from './Tile.svelte'
   import { direction, touch } from './touch.ts'
 
@@ -21,12 +21,16 @@
 
   let width = $state(0)
   let height = $state(0)
-  const cell = $derived({
-    w: (width - 2 * pad - (deck.grid.cols - 1) * gap) / deck.grid.cols,
-    h: (height - 2 * pad - (deck.grid.rows - 1) * gap) / deck.grid.rows,
-  })
-  const stepX = $derived(cell.w + gap)
-  const stepY = $derived(cell.h + gap)
+  /** The places of a page. Each page has its own size of tiles. */
+  function measure({ cols, rows }: Grid) {
+    const w = (width - 2 * pad - (cols - 1) * gap) / cols
+    const h = (height - 2 * pad - (rows - 1) * gap) / rows
+    return { cols, rows, w, h, stepX: w + gap, stepY: h + gap }
+  }
+  const now = $derived(measure(deck.grid))
+  let node: HTMLDivElement
+  /** The PC's browser shows the iPad smaller than it is. Fingers and mice are measured on the screen. */
+  const shrunk = () => node.getBoundingClientRect().width / width || 1
   const size = (cells: number, one: number) => cells * one + (cells - 1) * gap
 
   // ---- swiping between pages
@@ -39,9 +43,9 @@
   }
   function move(e: PointerEvent) {
     if (drag?.id !== e.pointerId) return
-    const dx = e.clientX - drag.x
+    const dx = (e.clientX - drag.x) / shrunk()
     if (!drag.going) {
-      const way = direction(dx, e.clientY - drag.y)
+      const way = direction(e.clientX - drag.x, e.clientY - drag.y)
       if (way === 'y') drag = null
       if (way !== 'x' || !drag) return
       drag.going = true
@@ -65,18 +69,18 @@
 
   function pull(page: Page, tile: TileData, corner: boolean, dx: number, dy: number) {
     if (moving?.id !== tile.id) {
-      deck.chosen = tile.id
+      deck.choose(tile.id)
       moving = { id: tile.id, x: 0, y: 0, corner, from: $state.snapshot(deck.layout(page)), forget: deck.remember() }
     }
-    moving.x += dx
-    moving.y += dy
+    moving.x += dx / shrunk()
+    moving.y += dy / shrunk()
     const old = moving.from[tile.id]!
-    const [right, below] = [Math.round(moving.x / stepX), Math.round(moving.y / stepY)]
+    const [right, below] = [Math.round(moving.x / now.stepX), Math.round(moving.y / now.stepY)]
     const small = least(tile.kind)
     const within = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v))
     const spot = corner
-      ? { ...old, w: within(old.w + right, small.w, deck.grid.cols - old.x), h: within(old.h + below, small.h, deck.grid.rows - old.y) }
-      : { ...old, x: within(old.x + right, 0, deck.grid.cols - old.w), y: within(old.y + below, 0, deck.grid.rows - old.h) }
+      ? { ...old, w: within(old.w + right, small.w, now.cols - old.x), h: within(old.h + below, small.h, now.rows - old.y) }
+      : { ...old, x: within(old.x + right, 0, now.cols - old.w), y: within(old.y + below, 0, now.rows - old.h) }
     // No room there: the tile stays where it last fitted
     deck.put(tile.id, spot, moving.from)
   }
@@ -87,12 +91,42 @@
   }
 
   /** Where a tile is drawn: in its place, or under the finger. */
-  function box(tile: TileData, spot: Spot) {
-    const at = { x: pad + spot.x * stepX, y: pad + spot.y * stepY, w: size(spot.w, cell.w), h: size(spot.h, cell.h) }
+  function box(tile: TileData, spot: Spot, { w, h, stepX, stepY }: ReturnType<typeof measure>) {
+    const at = { x: pad + spot.x * stepX, y: pad + spot.y * stepY, w: size(spot.w, w), h: size(spot.h, h) }
     if (moving?.id !== tile.id) return at
     const old = moving.from[tile.id]!
-    if (moving.corner) return { ...at, w: Math.max(cell.w, size(old.w, cell.w) + moving.x), h: Math.max(cell.h, size(old.h, cell.h) + moving.y) }
+    if (moving.corner) return { ...at, w: Math.max(w, size(old.w, w) + moving.x), h: Math.max(h, size(old.h, h) + moving.y) }
     return { ...at, x: pad + old.x * stepX + moving.x, y: pad + old.y * stepY + moving.y }
+  }
+
+  // ---- the order in a folder
+
+  let carried = $state<{ id: string; x: number; y: number; from: number; forget: () => void } | null>(null)
+
+  /** Three beside each other, as in the CSS. The others make room while the finger moves. */
+  function carry(tile: TileData, dx: number, dy: number) {
+    const inside = deck.folder?.inside
+    if (!inside) return
+    if (carried?.id !== tile.id) {
+      deck.choose(tile.id)
+      carried = { id: tile.id, x: 0, y: 0, from: inside.indexOf(tile), forget: deck.remember() }
+    }
+    carried.x += dx / shrunk()
+    carried.y += dy / shrunk()
+    const col = (carried.from % 3) + Math.round(carried.x / now.stepX)
+    const row = Math.floor(carried.from / 3) + Math.round(carried.y / now.stepY)
+    if (col >= 0 && col < 3 && row >= 0) deck.reorder(tile.id, Math.min(inside.length - 1, row * 3 + col))
+  }
+  function putDown() {
+    if (carried && deck.folder?.inside?.findIndex((t) => t.id === carried!.id) === carried.from) carried.forget()
+    carried = null
+  }
+  /** The tile under the finger is drawn where the finger is, not where it will land. */
+  function offset(tile: TileData, n: number) {
+    if (carried?.id !== tile.id) return undefined
+    const x = ((carried.from % 3) - (n % 3)) * now.stepX + carried.x
+    const y = (Math.floor(carried.from / 3) - Math.floor(n / 3)) * now.stepY + carried.y
+    return `${x}px ${y}px`
   }
 
   // Turning the iPad ends whatever a finger was doing
@@ -103,6 +137,7 @@
       if (!width || tall === deck.tall) return
       deck.tall = tall
       moving = null
+      carried = null
     })
   })
 </script>
@@ -110,6 +145,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class="pages"
+  bind:this={node}
   bind:clientWidth={width}
   bind:clientHeight={height}
   onpointerdown={down}
@@ -119,23 +155,24 @@
 >
   <div class={['strip', { still: drag?.going }]} style:translate="calc({-100 * deck.page}% + {drag?.by ?? 0}px)">
     {#each deck.pages as page, n (page.id)}
-      <section class="page" aria-label={page.name} inert={n !== deck.page || undefined}>
-        <div class="floor" {@attach touch(() => ({ hold: () => deck.editing || deck.startEditing(), tap: () => (deck.chosen = null) }))}></div>
+      {const places = $derived(measure(deck.gridOf(page)))}
+      <section class="page" data-tiles={page.size ?? 'normal'} aria-label={page.name} inert={n !== deck.page || undefined}>
+        <div class="floor" {@attach touch(() => ({ hold: () => deck.editing || deck.startEditing(), tap: () => deck.choose(null) }))}></div>
         {#if width}
           {#if deck.editing}
-            {#each { length: deck.grid.cols * deck.grid.rows }, i}
+            {#each { length: places.cols * places.rows }, i}
               <div
                 class="hole"
-                style:translate="{pad + (i % deck.grid.cols) * stepX}px {pad + Math.floor(i / deck.grid.cols) * stepY}px"
-                style:width="{cell.w}px"
-                style:height="{cell.h}px"
+                style:translate="{pad + (i % places.cols) * places.stepX}px {pad + Math.floor(i / places.cols) * places.stepY}px"
+                style:width="{places.w}px"
+                style:height="{places.h}px"
               ></div>
             {/each}
           {/if}
           {#each page.tiles as tile (tile.id)}
             {const spot = $derived(deck.layout(page)[tile.id])}
             {#if spot}
-              {const at = $derived(box(tile, spot))}
+              {const at = $derived(box(tile, spot, places))}
               <div
                 class={['spot', { lifted: moving?.id === tile.id, chosen: deck.editing && deck.chosen === tile.id }]}
                 data-tile={tile.id}
@@ -153,7 +190,7 @@
                     aria-label="Change {tile.label}"
                     data-keeps-finger
                     {@attach touch(() => ({
-                      tap: () => (deck.chosen = tile.id),
+                      tap: () => deck.choose(tile.id),
                       slide: (dx, dy) => pull(page, tile, false, dx, dy),
                       end: () => drop(page),
                       allWays: true,
@@ -176,14 +213,26 @@
 
   {#if deck.folder}
     {const folder = $derived(deck.folder)}
-    <div class="folder" data-keeps-finger>
-      <button class="away" type="button" aria-label="Close folder" onclick={() => (deck.folder = null)}></button>
-      <div class="inside" role="dialog" aria-label={folder.label} style:--cell-w="{cell.w}px" style:--cell-h="{cell.h}px" style:--gap="{gap}px">
+    <div class={['folder', { aside: deck.editing }]} data-keeps-finger data-tiles={deck.current?.size ?? 'normal'}>
+      <button class="away" type="button" aria-label="Close folder" onclick={() => (deck.openFolder = null)}></button>
+      <div class="inside" role="dialog" aria-label={folder.label} style:--cell-w="{now.w}px" style:--cell-h="{now.h}px" style:--gap="{gap}px">
         <h2>{folder.label}</h2>
-        <button class="close" type="button" aria-label="Close" onclick={() => (deck.folder = null)}><Icon name="x" /></button>
-        {#each folder.inside ?? [] as tile (tile.id)}
+        <button class="close" type="button" aria-label="Close" onclick={() => (deck.openFolder = null)}><Icon name="x" /></button>
+        {#each folder.inside ?? [] as tile, n (tile.id)}
           {const spot = $derived({ x: 0, y: 0, w: 1, h: 1 })}
-          <Tile {deck} {tile} {spot}>{@render face(tile)}</Tile>
+          <div class={['small', { lifted: carried?.id === tile.id, chosen: deck.editing && deck.chosen === tile.id }]} data-tile={tile.id} style:translate={offset(tile, n)}>
+            <div class="hold" inert={deck.editing || undefined}><Tile {deck} {tile} {spot}>{@render face(tile)}</Tile></div>
+            {#if deck.editing}
+              <button
+                class="grip"
+                type="button"
+                aria-label="Change {tile.label}"
+                {@attach touch(() => ({ tap: () => deck.choose(tile.id), slide: (dx, dy) => carry(tile, dx, dy), end: putDown, allWays: true }))}
+              ></button>
+            {/if}
+          </div>
+        {:else}
+          <p>{deck.editing ? 'Nothing in it yet. Press “Add tile” below.' : 'This folder is empty.'}</p>
         {/each}
       </div>
     </div>
@@ -206,6 +255,10 @@
   .grip { position: absolute; inset: 0; width: 100%; height: 100%; background: none; }
   .corner { position: absolute; right: -10px; bottom: -10px; width: 48px; height: 48px; }
   .folder { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; }
+  /* Beside the panel about the chosen tile */
+  .folder.aside { justify-items: start; padding-left: var(--pad); }
+  .small { position: relative; min-width: 0; min-height: 0; }
+  .inside p { grid-column: 1 / -1; align-self: center; padding: 0 8px; }
   .away { position: absolute; inset: 0; width: 100%; height: 100%; background: none; }
   .inside { position: relative; display: grid; grid-template-columns: repeat(3, var(--cell-w)); grid-template-rows: auto; grid-auto-rows: var(--cell-h); gap: var(--gap); }
   .inside h2 { grid-column: 1 / 3; align-self: center; }

@@ -1,6 +1,7 @@
 // The example pages. An action's ID is simply what it would do, in words. “flip mic” switches that tile on or off.
-import { type Action, type Page, type Tile, type Tone, tall } from '../deck/deck.svelte.ts'
-import { type Layout, pack } from '../deck/layout.ts'
+import type { Action } from '../deck/actions.ts'
+import { type Page, type Tile, type Tone, tall } from '../deck/deck.svelte.ts'
+import { draw, pack } from '../deck/layout.ts'
 import type { Gauge } from './pretend.svelte.ts'
 
 export interface Example extends Tile { gauge?: Gauge }
@@ -51,21 +52,6 @@ const catalog: Example[] = [
     ],
   },
 ]
-
-/** One page from a drawing: every letter pair is a tile's code, and a tile covers all the cells with its code. */
-function draw(rows: string[], codes: Record<string, string>): Layout {
-  const layout: Layout = {}
-  for (const [y, row] of rows.entries()) {
-    for (const [x, code] of row.trim().split(/\s+/).entries()) {
-      const id = codes[code]
-      if (!id) continue
-      const spot = (layout[id] ??= { x, y, w: 1, h: 1 })
-      spot.w = Math.max(spot.w, x - spot.x + 1)
-      spot.h = Math.max(spot.h, y - spot.y + 1)
-    }
-  }
-  return layout
-}
 
 const codes = {
   me: 'media', ck: 'clock', vo: 'volume', gp: 'gpu', cp: 'cpu', te: 'temperature', fr: 'frames', li: 'light', mi: 'mic', qu: 'quiet',

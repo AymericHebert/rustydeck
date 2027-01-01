@@ -2,7 +2,7 @@
 @import '../deck/tokens.css';
 
 *, ::before, ::after { box-sizing: border-box; margin: 0; }
-html { background: var(--hill-4); }
+html { background: var(--around); }
 body { min-height: 100dvh; color: var(--ink); font: 500 var(--text)/1.5 var(--font); -webkit-text-size-adjust: 100%; }
 .wallpaper { position: fixed !important; z-index: -1; }
 main {

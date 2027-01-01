@@ -53,15 +53,15 @@ try {
   })
 
   await step('plain http has nothing but the setup page, and the PC page only on the PC', async () => {
-    for (const path of ['/pc', '/api/pc']) assert.equal((await fetch(network + path)).status, 403)
-    for (const path of ['code', 'remove', 'editing']) {
+    for (const path of ['/pc', '/api/pc', '/editor', '/api/pc/live']) assert.equal((await fetch(network + path)).status, 403)
+    for (const path of ['code', 'remove', 'editing', 'wallpaper']) {
       const reply = await fetch(`${network}/api/pc/${path}`, { method: 'POST', headers: { origin: network, 'content-type': 'application/json' }, body: '{}' })
       assert.equal(reply.status, 403, path)
     }
     for (const path of ['/live', '/example', '/index.html', '/pc.html', '/test']) assert.equal((await fetch(network + path)).status, 404, path)
     assert.equal((await fetch(`${network}/api/pair`, { method: 'POST', headers: { origin: network }, body: '{}' })).status, 404)
     const own = { host: `localhost:${port + 1}` }
-    for (const path of ['/pc', '/api/pc', '/pc.html', '/setup.html']) assert.equal(await status(true, path, own), 404, path)
+    for (const path of ['/pc', '/api/pc', '/pc.html', '/setup.html', '/editor', '/editor.html', '/api/pc/live']) assert.equal(await status(true, path, own), 404, path)
   })
 
   await step('the setup page gives the certificate, and notices when the iPad trusts it', async () => {
@@ -87,7 +87,7 @@ try {
     await needsCode()
     await ipad.getByLabel('Code from the PC').fill('123456')
     await ipad.getByText('There is no code to use right now').waitFor()
-    for (const first of [{ type: 'run', n: 1, action: 'copy', confirmed: true }, { type: 'hello', key: '' }, { type: 'hello', key: 'x'.repeat(64) }, { type: 'save', pages: [] }]) {
+    for (const first of [{ type: 'run', n: 1, action: 'copy', confirmed: true }, { type: 'hello', key: '' }, { type: 'hello', key: 'x'.repeat(64) }, { type: 'save', pages: [], wallpaper: { ready: 'hills' }, actions: {} }]) {
       const { answers, closed } = await talk(ipad, [first, { type: 'run', n: 2, action: 'copy', confirmed: true }])
       assert.ok(closed)
       assert.ok(answers.every((a) => a.type === 'unpaired'), JSON.stringify(answers))

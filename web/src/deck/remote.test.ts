@@ -13,6 +13,7 @@ const pages = (label: string): Page[] => [
     tall: { t: { x: 0, y: 0, w: 1, h: 1 } },
   },
 ]
+const wallpaper = { ready: 'hills' }
 const actions = { copy: { name: 'Copy', confirm: false } }
 
 let remote: Remote
@@ -20,11 +21,11 @@ let keys: string[]
 const pc = () => FakeSocket.all.at(-1)!
 const label = () => remote.deck.pages[0]!.tiles[0]!.label
 /** What Main.svelte does after every change. */
-const save = () => remote.save(JSON.stringify(remote.deck.pages))
+const save = () => remote.save(JSON.stringify(remote.deck.saved))
 const saves = () => pc().sent.filter((m) => m.type === 'save').map((m) => m.pages[0].tiles[0].label)
 function letIn(shown: string, seconds = 900) {
   pc().letIn()
-  pc().say({ type: 'deck', pages: pages(shown), actions })
+  pc().say({ type: 'deck', pages: pages(shown), wallpaper, actions })
   pc().say({ type: 'volume', volume: { level: 0.5, muted: false } })
   pc().say({ type: 'editing', seconds })
 }
@@ -112,7 +113,7 @@ test('a refused change is taken back, and the reason is shown', () => {
   remote.deck.edit(true)
   rename('B')
   pc().say({ type: 'saved', ok: false, reason: 'Not allowed' })
-  pc().say({ type: 'deck', pages: pages('A'), actions })
+  pc().say({ type: 'deck', pages: pages('A'), wallpaper, actions })
   save()
   expect(label()).toBe('A')
   expect(remote.deck.editing).toBe(false)
@@ -123,7 +124,7 @@ test('a refused change is taken back, and the reason is shown', () => {
 test("another iPad's pages wait until editing ends, and never bounce back", () => {
   letIn('A')
   remote.deck.edit(true)
-  pc().say({ type: 'deck', pages: pages('from the other'), actions })
+  pc().say({ type: 'deck', pages: pages('from the other'), wallpaper, actions })
   save()
   expect(label()).toBe('A')
   expect(saves()).toEqual([])

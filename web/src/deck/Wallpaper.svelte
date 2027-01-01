@@ -1,22 +1,64 @@
 <script lang="ts">
-  // The picture behind the glass.
+  // The picture behind the glass. A new one fades in over the old one.
+  import type { Wallpaper } from './deck.svelte.ts'
+  import { ready, standard } from './wallpapers.ts'
+
+  interface Props {
+    wallpaper?: Wallpaper
+    /** Where a picture of the owner can be loaded from, once it has arrived */
+    url?: (id: string) => string | undefined
+  }
+  const { wallpaper = standard, url }: Props = $props()
+
+  const drawing = (w: Wallpaper) => ('ready' in w ? (ready[w.ready] ?? ready.hills!) : undefined)
+  const picture = (w: Wallpaper) => ('picture' in w ? url?.(w.picture) : undefined)
+
+  let count = 0
+  // svelte-ignore state_referenced_locally
+  let layers = $state.raw([{ n: 0, wallpaper }])
+  $effect(() => {
+    const wanted = JSON.stringify(wallpaper)
+    if (JSON.stringify(layers.at(-1)!.wallpaper) !== wanted) layers = [layers.at(-1)!, { n: ++count, wallpaper: JSON.parse(wanted) }]
+  })
+  const id = $props.id()
 </script>
 
-<svg class="wallpaper" viewBox="0 0 1366 1024" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-  <rect class="sky" width="1366" height="1024" />
-  <circle class="sun" cx="980" cy="330" r="150" />
-  <path class="r1" d="M0 470C180 380 300 420 470 480S820 560 1000 440s260-60 366-20v604H0z" />
-  <path class="r2" d="M0 610c150-90 330-60 520 10s360 60 520-40 250-70 326-30v474H0z" />
-  <path class="r3" d="M0 730c200-40 300 60 500 70s330-130 520-120 260 60 346 40v304H0z" />
-  <path class="r4" d="M0 900c160-70 360-60 560-10s420 50 806-50v184H0z" />
-</svg>
+<div class="wallpaper" aria-hidden="true">
+  {#each layers as { n, wallpaper } (n)}
+    {const drawn = $derived(drawing(wallpaper))}
+    {#if drawn}
+      <svg class={['layer', { fresh: n > 0 }]} viewBox="0 0 1366 1024" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id="{id}-{n}-sky" x2="0" y2="1">
+            {#each drawn.sky as [light, dark], i (i)}<stop offset={i} style:stop-color="light-dark({light}, {dark})" />{/each}
+          </linearGradient>
+          {#each drawn.glows ?? [] as { colour: [light, dark] }, i (i)}
+            <radialGradient id="{id}-{n}-{i}">
+              <stop offset="0" style:stop-color="light-dark({light}, {dark})" stop-opacity="0.85" />
+              <stop offset="1" style:stop-color="light-dark({light}, {dark})" stop-opacity="0" />
+            </radialGradient>
+          {/each}
+        </defs>
+        <rect class="sky" width="1366" height="1024" fill="url(#{id}-{n}-sky)" style:color="light-dark({drawn.sky[0][0]}, {drawn.sky[0][1]})" />
+        {#each drawn.glows ?? [] as { x, y, r }, i (i)}<circle cx={x} cy={y} {r} fill="url(#{id}-{n}-{i})" />{/each}
+        {#if drawn.sun}
+          {const { x, y, r, colour: [light, dark] } = $derived(drawn.sun)}
+          <circle cx={x} cy={y} {r} style:fill="light-dark({light}, {dark})" />
+        {/if}
+        {#each drawn.shapes ?? [] as { d, colour: [light, dark] } (d)}<path {d} style:fill="light-dark({light}, {dark})" />{/each}
+      </svg>
+    {:else}
+      {const src = $derived(picture(wallpaper))}
+      {#if src}<img class={['layer', { fresh: n > 0 }]} {src} alt="" /><div class="veil"></div>{/if}
+    {/if}
+  {/each}
+</div>
 
 <style>
-  .wallpaper { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .sky { fill: var(--sky); }
-  .sun { fill: var(--sun); }
-  .r1 { fill: var(--hill-1); }
-  .r2 { fill: var(--hill-2); }
-  .r3 { fill: var(--hill-3); }
-  .r4 { fill: var(--hill-4); }
+  .wallpaper { position: absolute; inset: 0; overflow: hidden; background: light-dark(#dfe3ea, #24242b); }
+  .layer, .veil { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .fresh { animation: fade 0.45s both; }
+  /* Any picture may come, and words on the glass must stay easy to read */
+  .veil { background: light-dark(rgb(255 255 255 / 0.22), rgb(0 0 0 / 0.38)); }
+  @keyframes fade { from { opacity: 0; } }
 </style>

@@ -62,3 +62,18 @@ export const tidy = (layout: Layout, grid: Grid) => {
   const spots = Object.values(layout)
   return spots.every((a, i) => inside(a, grid) && spots.every((b, j) => i === j || !overlap(a, b)))
 }
+
+/** One page from a drawing: every letter pair is a tile's code, and a tile covers all the cells with its code. */
+export function draw(rows: string[], codes: Record<string, string>): Layout {
+  const layout: Layout = {}
+  for (const [y, row] of rows.entries()) {
+    for (const [x, code] of row.trim().split(/\s+/).entries()) {
+      const id = codes[code]
+      if (!id) continue
+      const spot = (layout[id] ??= { x, y, w: 1, h: 1 })
+      spot.w = Math.max(spot.w, x - spot.x + 1)
+      spot.h = Math.max(spot.h, y - spot.y + 1)
+    }
+  }
+  return layout
+}
