@@ -54,7 +54,7 @@ Stat, dial, now playing and mixer channel are only on the example page so far, a
 | Clock | Thin digits and the date |
 | Folder | Small pictures of what is inside. Opens as a pane in the middle while the page behind it fades |
 
-**What a tile shows while it works:** the icon turns into a spinner, then a green check, or a red warning with the reason in place of the label.
+**What a tile shows while it works:** the icon turns into a spinner, then a green check, or a red warning with the reason in place of the label. A folder closes half a second after something in it worked, and stays open if it failed.
 A failure also shakes the tile once and stays longer.
 
 **The tile with a slider or a switch** shows by itself that it worked, so it has no check. It still shakes when it fails.

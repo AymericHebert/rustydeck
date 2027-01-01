@@ -134,10 +134,17 @@ export class Deck {
     // A slider or a toggle shows by itself that it worked
     const quiet = tile.kind !== 'button' && tile.kind !== 'folder'
     if (!quiet) this.note(tile.id, { text: action.name, state: 'running' })
+    const folder = this.folder
     const { ok, reason, more } = await this.pc.run(id, confirmed)
     if (ok && quiet) return
     this.note(tile.id, { text: ok ? action.name : (reason ?? 'It failed'), state: ok ? 'done' : 'failed' }, ok ? 1300 : 2600)
     if (more) this.say(more)
+    // A folder has done its job when something in it worked. A failure stays, to be read.
+    if (ok && folder?.inside?.some((t) => t.id === tile.id)) {
+      setTimeout(() => {
+        if (this.folder === folder) this.folder = null
+      }, 500)
+    }
   }
 
   private note(tile: string, notice: Notice, ms?: number) {

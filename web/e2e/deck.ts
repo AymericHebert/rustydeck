@@ -70,7 +70,8 @@ try {
       await expect([], () => question.getByRole('button', { name: 'Cancel' }).click())
       await ipad.press(await ipad.middle(off))
       await expect(['shut down'], () => question.getByRole('button', { name: 'Shut down the PC' }).click())
-      await folder.getByRole('button', { name: 'Close', exact: true }).click()
+      // It worked, so the folder closes by itself
+      await folder.waitFor({ state: 'hidden' })
       // Also when somebody leaves out the question
       await expect([], async () => {
         const { answers } = await talk(page, [{ type: 'hello', key }, { type: 'run', n: 5, action: 'shut-down', confirmed: false }])
@@ -106,6 +107,16 @@ try {
         await tap('vo')
         await ipad.tile('vo').getByText('Off').waitFor()
         await tap('vo')
+        // A folder stays open when something in it fails
+        await tap('pw')
+        const folder = page.getByRole('dialog', { name: 'Power' })
+        await ipad.settled()
+        await ipad.press(await ipad.middle(folder.getByRole('button', { name: 'Restart' })))
+        await page.getByRole('dialog', { name: 'Restart the PC?' }).getByRole('button', { name: 'Restart the PC' }).click()
+        await folder.getByText('The PC is locked').waitFor()
+        await page.waitForTimeout(800)
+        assert.ok(await folder.isVisible())
+        await folder.getByRole('button', { name: 'Close', exact: true }).click()
       })
       await page.screenshot({ path: `${pictures}/deck-locked.png` })
       await expect(['sleep'], () => talk(page, [{ type: 'hello', key }, { type: 'run', n: 1, action: 'sleep', confirmed: false }]))
