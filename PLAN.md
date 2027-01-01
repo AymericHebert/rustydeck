@@ -124,10 +124,11 @@ rustydeck can start programs and press keys, so treat it as sensitive.
 
 Existing decks look like grids of identical icons. This one should feel like a control surface designed for a large touch screen.
 
-- **Look:** related to rustymix's HyperGlass style, with System, Light and Dark themes. Read `src/look.rs` in rustymix for its palette, and start from the icon in `assets/icon/`.
+- **Look:** related to rustymix through its colours, with System, Light and Dark themes. Read `src/look.rs` in rustymix for its palette, and start from the icon in `assets/icon/`. Of the three designs in Phase 1, one stays close to rustymix and two are bolder.
 - **Tiles in different sizes:** 1x1, 2x1, 1x2, 2x2 and wide. Not only buttons.
 - **Tile types:** button, toggle, slider, dial, stat graph, now playing, clock, mixer channel, folder.
-- **Customize each tile:** icon, emoji or own image; label; colour; background; size; what tap, hold and swipe do.
+- **Swiping:** sideways always changes the page, also when the finger starts on a tile. A tile can have its own actions for swiping up and down.
+- **Customize each tile:** icon, emoji or own image; label; colour; background; size; what tap, hold, swipe up and swipe down do.
 - **Customize each page:** grid density, wallpaper, accent colour, linked apps.
 - **Edit on the iPad:** tap an Edit button, or hold an empty space, to enter edit mode. Holding a tile stays free for the tile's own action. Then drag to move, pull a corner to resize, tap to change. Include undo.
 - **Feedback:** every touch reacts at once. Show whether an action succeeded, failed or is running.
@@ -162,7 +163,7 @@ Existing decks look like grids of identical icons. This one should feel like a c
 **Goal:** agree on the look before building features.
 
 - Make **three clearly different directions** with fake data, all openable on the iPad.
-- Each shows a deck page, edit mode, the mixer and the now-playing tile, in light and dark.
+- Each shows a deck page, edit mode, the mixer (Game, Chat, Media, Aux and Mic) and the now-playing tile, in light and dark.
 - The owner picks one, or mixes parts.
 - Turn the choice into reusable colours, spacing, tiles and animations. Record it in `docs/DESIGN.md`.
 
@@ -231,6 +232,7 @@ Existing decks look like grids of identical icons. This one should feel like a c
 Known from rustymix 0.5.0. **Verify** against the current code:
 
 - Four categories, in this order: Game, Chat, Media, Aux. Each has a volume (0 to 1) and mute.
+- The microphone is a fifth slider in rustymix's window, with its own volume, mute and level. It is not a category: no apps go there.
 - Also a master volume and mute, per-app volumes, hidden apps, and a ChatMix balance from the wheel or an on-screen slider.
 - Settings are in `%APPDATA%\rustymix\config.json`. It is read at startup, so **editing that file while rustymix runs won't work**.
 - There is no remote control yet. Live state sits in `Shared` in `src/shared.rs`.
@@ -242,7 +244,7 @@ Known from rustymix 0.5.0. **Verify** against the current code:
 - Don't change existing mixer behaviour. Keep all existing tests passing.
 
 **Part B, in rustydeck**
-- Full mixer page: four large faders with live level meters, mute, master, ChatMix and headset battery.
+- Full mixer page: five large faders (the four categories and Mic) with live level meters, mute, master, ChatMix and headset battery.
 - Drag apps between categories. Single mixer tiles for other pages.
 - If rustymix is closed, offer to start it. If it is too old, say so clearly.
 
