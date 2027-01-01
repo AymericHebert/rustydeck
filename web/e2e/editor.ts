@@ -127,6 +127,8 @@ try {
       await dialog.locator('.list button:has(img)').first().click()
       await inDialog('Add').click()
       await pc.locator('section[aria-label=Mine] [data-tile] img').waitFor()
+      // Its own name could hold words that are looked for later
+      await panel.getByLabel('Name').fill('Program')
     }
   })
 
