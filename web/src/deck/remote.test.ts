@@ -191,3 +191,15 @@ test('the wallpaper, and light or dark, are saved like the tiles', () => {
   save()
   expect(pc().sent.at(-1)).toMatchObject({ type: 'save', wallpaper: { ready: 'dunes' }, theme: 'dark' })
 })
+
+test('opens itself again when the program on the PC was replaced', () => {
+  const reload = vi.fn()
+  vi.stubGlobal('location', { reload })
+  letIn('A')
+  reconnect()
+  pc().letIn()
+  expect(reload).not.toHaveBeenCalled()
+  reconnect()
+  pc().letIn('1.1')
+  expect(reload).toHaveBeenCalledOnce()
+})

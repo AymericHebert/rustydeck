@@ -23,7 +23,6 @@ img { -webkit-user-drag: none; pointer-events: none; }
 .app .soft { color: var(--soft); }
 
 @media (prefers-reduced-motion: reduce) {
-  .holding { display: none; }
   *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
   [data-state='running'] .tile-icon svg { animation-duration: 2s !important; }
 }

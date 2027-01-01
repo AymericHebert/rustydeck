@@ -20,6 +20,8 @@ export class Remote implements Pc {
   private volume = $state<Volume | null>(null)
 
   private readonly live: Live
+  /** Of the program on the PC, when this page was opened */
+  private version: unknown
   private nextRun = 0
   private running = new Map<number, (outcome: Outcome) => void>()
 
@@ -69,6 +71,9 @@ export class Remote implements Pc {
   private receive(m: Message) {
     switch (m.type) {
       case 'welcome':
+        // The program was replaced meanwhile. This page is still the old one, and nobody would notice
+        if (this.version !== undefined && m.version !== this.version) return location.reload()
+        this.version = m.version
         this.paired = true
         // What was still on its way may be lost
         this.sent = this.saved

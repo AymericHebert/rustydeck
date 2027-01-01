@@ -182,6 +182,26 @@ try {
     assert.deepEqual(file(), before.file)
   })
 
+  await step('an open page notices that the program was replaced', async () => {
+    const context = await browser.newContext({ viewport: sideways, hasTouch: true, ignoreHTTPSErrors: true })
+    let version: string | undefined
+    await context.routeWebSocket(/\/live$/, (ws) => {
+      const real = ws.connectToServer()
+      real.onMessage((m) => ws.send(version ? String(m).replace(/("version":")[^"]+/, `$1${version}`) : m))
+    })
+    const old = await context.newPage()
+    await old.goto(page.url())
+    await old.locator('.tile').first().waitFor()
+    await old.evaluate(() => Object.assign(window, { old: true }))
+    version = '99.0.0'
+    await stop()
+    await start()
+    await old.waitForFunction(() => !('old' in window), undefined, { timeout: 15_000 })
+    await old.locator('.tile').first().waitFor()
+    await context.close()
+    await page.locator('.app:not(.away)').waitFor({ timeout: 15_000 })
+  })
+
   await step('light or dark comes from the PC', async () => {
     const background = (on = page) => on.locator('.app > .wallpaper .sky').first().evaluate((sky) => getComputedStyle(sky).color)
     await side(pc).getByRole('button', { name: 'Settings' }).click()

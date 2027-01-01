@@ -23,8 +23,8 @@ export class FakeSocket {
   say(message: object) {
     this.onmessage?.({ data: JSON.stringify(message) })
   }
-  letIn() {
+  letIn(version = '1.0') {
     this.open()
-    this.say({ type: 'welcome' })
+    this.say({ type: 'welcome', version })
   }
 }

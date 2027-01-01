@@ -14,6 +14,11 @@
   .holding rect { x: 2.5px; y: 2.5px; width: calc(100% - 5px); height: calc(100% - 5px); rx: calc(var(--round-tile) - 2.5px); stroke-dasharray: 1; stroke-dashoffset: 1; animation: deck-hold calc(var(--hold) - 0.1s) linear 0.1s forwards; }
   .holding[data-holding='done'] rect { stroke-dashoffset: 0; animation: deck-held 0.45s var(--ease) forwards; }
   [data-background='picture'] .holding { stroke: #fff; }
+  @media (prefers-reduced-motion: reduce) {
+    /* Nothing runs around: a pale line while it is held, and a strong one when it counts */
+    .holding[data-holding] rect { stroke-dashoffset: 0; animation: none; }
+    .holding[data-holding='waiting'] rect { opacity: 0.45; }
+  }
 
   .plain { position: absolute; inset: 16px 16px 15px var(--inset); display: flex; flex-direction: column; justify-content: space-between; }
   .tile-icon { font-size: 42px; color: var(--tone); }

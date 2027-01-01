@@ -126,7 +126,8 @@ async fn talk(app: &Arc<App>, socket: &mut WebSocket, who: &Who) {
     let mut told = Told::default();
     let (ran, mut results) = mpsc::channel::<Ran>(MOST_RUNNING);
     let mut heard = tokio::time::Instant::now();
-    if say(socket, &json!({ "type": "welcome" })).await.is_none() || news(app, socket, who, &mut told).await.is_none() {
+    let welcome = json!({ "type": "welcome", "version": env!("CARGO_PKG_VERSION") });
+    if say(socket, &welcome).await.is_none() || news(app, socket, who, &mut told).await.is_none() {
         return;
     }
     loop {

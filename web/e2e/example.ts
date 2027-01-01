@@ -56,6 +56,19 @@ try {
     await page.locator('[data-state]').first().waitFor({ state: 'detached' })
   })
 
+  await step('with less movement, a hold still shows', async () => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const look = () => ipad.tile('discord').locator('.holding rect').evaluate((line) => [getComputedStyle(line).strokeDashoffset, getComputedStyle(line).opacity])
+    const held = ipad.press(await ipad.middle(ipad.tile('discord')), 900)
+    await page.locator('.holding[data-holding=waiting]').waitFor()
+    assert.deepEqual(await look(), ['0px', '0.45'])
+    await page.locator('.holding[data-holding=done]').waitFor()
+    assert.deepEqual(await look(), ['0px', '1'])
+    await held
+    await page.locator('[data-state]').first().waitFor({ state: 'detached' })
+    await page.emulateMedia({ reducedMotion: null })
+  })
+
   await step('sideways changes the page, also from a tile or a fader, and does nothing else', async () => {
     const volume = ipad.tile('volume').getByRole('slider')
     const before = await ipad.value(volume)

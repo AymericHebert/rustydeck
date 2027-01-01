@@ -91,7 +91,7 @@ Pairing and the page about the certificate have the same picture, with their tex
 | Tiles moving, panels | `--time-move` with `--ease` |
 | Pages | Follow the finger, then `--time-page` with `--ease` |
 
-If the iPad is set to reduce motion, all of this is instant.
+If the iPad is set to reduce motion, all of this is instant. A hold then shows a pale line, which turns strong when it counts: what tells something is never simply left out.
 
 ## Touch
 
