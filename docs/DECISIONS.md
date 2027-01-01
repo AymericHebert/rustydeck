@@ -40,10 +40,10 @@ Nothing of this phase was tried on the owner's PC or iPad yet.
 | Every kind of action arrives in the right order, and the question before shutting down | Linux, with a pretend PC |
 | Editing with permission, saving, a second iPad, lost connections | Linux |
 | Real keys, real text with accents and emoji, bringing windows to the front, opening Notepad | Wine, which imitates Windows |
-| Reading and setting the volume | Wine |
+| The whole Windows program: pairing, and the “New note” button | Wine, with Chromium |
 
-**Not tried anywhere:** sleep, lock, restart and shut down for real; noticing a locked PC or a program that runs as administrator; Discord, Steam and
-Spotify; the music keys; the guided setup in Safari.
+**Not tried anywhere:** the volume (its test skips itself without a sound device, and Wine can't change it); sleep, lock, restart and shut down
+for real; noticing a locked PC or a program that runs as administrator; Discord, Steam and Spotify; the music keys; the guided setup in Safari.
 
 ## Phase 1
 
