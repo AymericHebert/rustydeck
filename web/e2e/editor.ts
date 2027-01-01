@@ -373,7 +373,7 @@ try {
     await until(() => saved().pages.length === 4, 'the copy')
     await inSide('Mine').nth(1).click({ button: 'right' })
     await inMenu('Move up').click()
-    await inSide('Start').dragTo(inSide('Shortcuts'))
+    await pull(await desk.middle(inSide('Start')), await desk.middle(inSide('Shortcuts')))
     await until(() => saved().pages[3].name === 'Start', 'moved with the mouse')
     await inSide('Mine').first().click()
     await inPanel('Delete').click()

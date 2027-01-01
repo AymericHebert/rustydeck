@@ -57,22 +57,26 @@
     if (deck.pages.length && remote.state !== 'connected' && !remote.allSaved) e.preventDefault()
   }
 
-  /** The place in the list of the page that the mouse carries */
-  let carried = $state<number | null>(null)
-  let over = $state<number | null>(null)
-  function drop(to: number) {
-    if (carried !== null) {
-      desk.goTo(carried)
-      deck.movePage(to)
-    }
-    carried = over = null
+  // Pages are dragged to sort them. Not with the browser's own drag and drop, because Firefox has none for buttons.
+  let carried = $state<{ from: number; y: number; to: number | null } | null>(null)
+  function carry(e: PointerEvent) {
+    if (!carried || (carried.to === null && Math.abs(e.clientY - carried.y) < 6)) return
+    const row = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-page]')
+    carried.to = row ? Number(row.dataset.page) : (carried.to ?? carried.from)
+  }
+  function drop() {
+    const { from, to } = carried ?? { from: 0, to: null }
+    carried = null
+    if (to === null || to === from) return
+    desk.goTo(from)
+    deck.movePage(to)
   }
 
   const titles = { ipads: 'iPads', settings: 'Settings' }
   const full = $derived(deck.pages.length >= mostPages)
 </script>
 
-<svelte:window onkeydown={(e) => desk.key(e)} onbeforeunload={leaving} />
+<svelte:window onkeydown={(e) => desk.key(e)} onbeforeunload={leaving} onpointermove={carry} onpointerup={drop} onpointercancel={() => (carried = null)} />
 
 <div class={['window', { 'with-panel': desk.view === 'deck' }]}>
   <div class="behind"><Wallpaper wallpaper={computer.info?.wallpaper} url={(id) => remote.tools.url(id)} /></div>
@@ -85,22 +89,12 @@
         {#each deck.pages as page, n (page.id)}
           <button
             type="button"
-            class={['line', { over: over === n && carried !== n }]}
+            class={['line', { over: carried?.to === n && carried.from !== n }]}
+            data-page={n}
             aria-current={desk.view === 'deck' && deck.page === n ? 'page' : undefined}
-            draggable="true"
             onclick={() => desk.goTo(n)}
             oncontextmenu={(e) => desk.pageMenu(e, n)}
-            ondragstart={() => (carried = n)}
-            ondragend={() => (carried = over = null)}
-            ondragover={(e) => {
-              if (carried === null) return
-              e.preventDefault()
-              over = n
-            }}
-            ondrop={(e) => {
-              e.preventDefault()
-              drop(n)
-            }}
+            onpointerdown={(e) => e.button === 0 && (carried = { from: n, y: e.clientY, to: null })}
           ><Icon name={page.icon} /><span>{page.name}</span></button>
         {/each}
       </section>
