@@ -1,36 +1,16 @@
-// Uses the real program in a real browser. Needs a built program:
-//   RUSTYDECK_EXE=../target/debug/rustydeck npm run e2e
-// BROWSER_CHANNEL=msedge picks Edge, which can play H.264. Playwright's own Chromium may not.
+// The connection test page and the PC page, with the real program in a real browser. See program.ts for the settings.
 import assert from 'node:assert/strict'
-import { type ChildProcess, spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { get, request } from 'node:http'
-import { hostname, networkInterfaces, tmpdir } from 'node:os'
+import { hostname, networkInterfaces } from 'node:os'
 import { join } from 'node:path'
-import { chromium, type Page } from 'playwright-core'
+import type { Page } from 'playwright-core'
+import { folder, home, openBrowser, pictures, port, start, step, stop } from './program.ts'
 
-const exe = process.env.RUSTYDECK_EXE ?? '../target/debug/rustydeck'
-const port = 47900
-const home = `http://localhost:${port}`
 // Browsers treat localhost as secure even without https. The iPad gets a number, so use one here too.
 const number = Object.values(networkInterfaces()).flat().find((a) => a?.family === 'IPv4' && !a.internal)?.address
 if (!number) throw new Error('this test needs a network address')
 const network = `http://${number}:${port}`
-const pictures = 'test-results'
-mkdirSync(pictures, { recursive: true })
-const folder = mkdtempSync(join(tmpdir(), 'rustydeck-'))
-const env = { ...process.env, RUSTYDECK_PORT: String(port), RUSTYDECK_DIR: folder }
-
-let program: ChildProcess
-async function start() {
-  program = spawn(exe, ['--quiet'], { env, stdio: 'inherit' })
-  for (let i = 0; i < 100; i++) {
-    if (await fetch(home).then((r) => r.ok, () => false)) return
-    await new Promise((r) => setTimeout(r, 100))
-  }
-  throw new Error('rustydeck did not answer')
-}
-const stop = () => new Promise((done) => { program.once('exit', done); program.kill() })
 
 const status = (path: string, headers: Record<string, string>) =>
   new Promise<number>((done, fail) => get({ host: '127.0.0.1', port, path, headers }, (r) => { r.resume(); done(r.statusCode!) }).on('error', fail))
@@ -46,19 +26,11 @@ const offerVideo = (address: string, offer: string) =>
     sent.on('error', fail).end(offer)
   })
 
-async function step(name: string, run: () => Promise<unknown>) {
-  await run()
-  console.log(`ok  ${name}`)
-}
 const connected = (page: Page) => page.getByText('Connected to your PC').waitFor({ timeout: 15_000 })
 const check = (page: Page, name: string) => page.locator('li', { hasText: name }).locator('.mark').textContent()
 
 await start()
-const browser = await chromium.launch({
-  channel: process.env.BROWSER_CHANNEL,
-  executablePath: process.env.BROWSER_PATH,
-  args: ['--no-proxy-server'],
-})
+const browser = await openBrowser()
 try {
   const context = await browser.newContext({ viewport: { width: 1194, height: 834 }, ignoreHTTPSErrors: true })
   const errors: string[] = []
@@ -91,7 +63,7 @@ try {
   })
 
   await step('the iPad page connects and measures the delay', async () => {
-    await ipad.goto(`${network}/#key=abc`)
+    await ipad.goto(`${network}/test#key=abc`)
     await connected(ipad)
     await ipad.getByText('round trip · slowest').waitFor()
     assert.equal(await check(ipad, 'Secure connection'), 'No')
@@ -159,7 +131,7 @@ try {
     if (process.platform === 'win32') {
       await step("the video plays through the PC's name", async () => {
         const named = await context.newPage()
-        await named.goto(`http://${hostname().toLowerCase()}.local:${port}/`)
+        await named.goto(`http://${hostname().toLowerCase()}.local:${port}/test`)
         await connected(named)
         await named.getByRole('button', { name: 'Start video test' }).click()
         await named.locator('[data-video=playing]').waitFor({ timeout: 20_000 })
@@ -178,7 +150,7 @@ try {
 
   await step('https works and is a secure context', async () => {
     const secure = await context.newPage()
-    await secure.goto(`https://localhost:${port + 1}/#key=abc`)
+    await secure.goto(`https://localhost:${port + 1}/test#key=abc`)
     await connected(secure)
     assert.equal(await check(secure, 'Secure connection'), 'Yes')
     await secure.screenshot({ path: `${pictures}/ipad-https.png` })

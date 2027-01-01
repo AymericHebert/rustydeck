@@ -10,7 +10,7 @@ export default defineConfig({
   build: {
     target: 'safari18',
     assetsInlineLimit: 0,
-    rollupOptions: { input: [here('index.html'), here('pc.html')] },
+    rollupOptions: { input: [here('index.html'), here('test.html'), here('pc.html')] },
   },
   test: { include: ['src/**/*.test.ts'] },
 })

@@ -123,6 +123,7 @@ async fn page(method: Method, uri: Uri) -> Response {
     }
     let file = match uri.path() {
         "/" => "index.html",
+        "/test" => "test.html",
         "/pc" => "pc.html",
         other => other.trim_start_matches('/'),
     };
@@ -133,6 +134,7 @@ async fn page(method: Method, uri: Uri) -> Response {
         Some("css") => "text/css",
         Some("svg") => "image/svg+xml",
         Some("png") => "image/png",
+        Some("woff2") => "font/woff2",
         Some("ico") => "image/x-icon",
         _ => "application/octet-stream",
     };

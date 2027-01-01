@@ -1,4 +1,4 @@
-/* A plain look for the test pages. The real design is Phase 1. */
+/* A plain look for the connection test and the PC page. Phase 2 replaces both, with the design in deck/tokens.css. */
 :root {
   color-scheme: light dark;
   --back: light-dark(#f3f2f5, #1d1d21);

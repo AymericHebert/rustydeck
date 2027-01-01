@@ -1,5 +1,41 @@
 # Decisions and test results
 
+## Phase 1
+
+### Decided by the owner before building
+
+- **The mixer has a fifth fader, Mic.** rustymix 0.5.0 shows one. The plan only knew Game, Chat, Media and Aux.
+- **Swiping is split by direction.** Sideways changes the page, also when the finger starts on a tile. Up and down can be a tile's own action.
+- **One design stays close to rustymix, two are bolder** and share only the icon's charcoal, white and coral.
+
+### Decided while building
+
+- **Exception to sideways swiping:** dials, the seek bar and the Game-Chat balance keep the finger, because they need sideways movement themselves.
+  Upright faders don't: sideways on them changes the page.
+- **Values never jump.** A fader moves along with the finger from where it was, and a tap doesn't change it. rustymix does the same with its number boxes.
+- **Upright has its own arrangement.** It is made from the sideways one by itself, and can then be edited apart from it. Phase 2's saved layouts need room for both.
+- **A moved tile pushes others to the nearest free place.** If they don't fit, the move is refused.
+- **The theme is changed in edit mode** (System, Light, Dark), until there is a page for settings.
+
+### The owner's choice
+
+**Glass**, with its own mixer and its side panel for editing. Console (the icon as a real-looking control desk) and Blocks (flat colour with huge
+numbers) were removed. They are still in the history, in commit `0e7e37a`.
+
+### Results
+
+Asked what bothered them on the iPad with version 0.2.0, the owner answered **nothing**. The choices offered were: not smooth, touch went wrong, and hard
+to read or reach, which includes the keyboard. They weren't asked about each point below one by one.
+
+| Checked automatically with real touch events, in Chromium and in Edge on Windows |
+|---|
+| Tap, hold, swipe up and down, sideways to change page |
+| Two faders at once |
+| Move, resize, undo, rename, duplicate, delete |
+| Nothing overlaps or is cut off, light and dark, sideways and upright |
+
+Version 0.3.0 is Glass alone, without the bar on top. It was checked automatically, but the owner hasn't tried it yet.
+
 ## Phase 0
 
 ### Results
