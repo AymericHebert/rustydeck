@@ -97,6 +97,8 @@ export async function looksRight(ipad: Ipad, pages: string[], name: string) {
         assert.equal(await ipad.shown(), where)
         await page.screenshot({ path: `${pictures}/${name}-${where}-${view}-${theme}.png`.toLowerCase() })
         const wrong = await page.locator(`section[aria-label="${where}"]`).evaluate((section) => {
+          // The widest time, whatever time it is
+          for (const time of section.querySelectorAll('.clock strong')) time.firstChild!.nodeValue = '00:00'
           const outer = section.getBoundingClientRect()
           const boxes = [...section.querySelectorAll('[data-tile]')].map((t) => t.getBoundingClientRect())
           const crossing = boxes.some((a, i) =>

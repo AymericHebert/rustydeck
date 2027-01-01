@@ -46,7 +46,8 @@
   .minis i { display: grid; place-items: center; aspect-ratio: 1; max-height: 30cqh; border-radius: 26%; background: light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.13)); color: var(--tone); font-size: min(11cqw, 34px); }
 
   .clock { position: absolute; inset: 0 22px; display: flex; flex-direction: column; justify-content: center; }
-  .clock strong { font-size: min(52cqh, 30cqw); font-weight: 300; line-height: 1; letter-spacing: -0.03em; }
+  /* The widest time, 00:00, is 2.64 times as wide as it is high. The margins take 44 pixels */
+  .clock strong { font-size: min(52cqh, 30cqw, (100cqw - 44px) / 2.7); font-weight: 300; line-height: 1; letter-spacing: -0.03em; }
   .clock span { color: var(--soft); }
 
   .stat { position: absolute; inset: 15px 20px; display: flex; justify-content: space-between; align-items: start; gap: 8px; }
