@@ -344,7 +344,7 @@ Until Phase 6 is done, EternalMonitor can cover the monitor side.
 | Phase | Status | Notes |
 |---|---|---|
 | 0 Setup and risk checks | **Complete** | Tested on the owner's PC and iPad. Results in `docs/DECISIONS.md` |
-| 1 Design prototype | Not started | |
+| 1 Design prototype | **Waiting for the owner's choice** | Three designs built: Glass, Console and Blocks. Not yet tried on the iPad |
 | 2 Pairing and deck | Not started | |
 | 3 Editor | Not started | |
 | 4 Media, stats, auto pages | Not started | |

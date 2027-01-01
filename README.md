@@ -4,7 +4,7 @@
 
 Turns an iPad into a control deck for a Windows PC. One Windows program serves a web app that the iPad opens in Safari.
 
-**Early days.** So far there is only a test page. See [PLAN.md](PLAN.md) for where this is going.
+**Early days.** So far there are three designs to choose from, with a pretend PC behind them. See [PLAN.md](PLAN.md) for where this is going.
 
 ## Build
 
@@ -30,3 +30,6 @@ cargo build && cd web && npm run e2e
 ## Licence
 
 [MIT](LICENSE)
+
+The pages use [Phosphor icons](https://phosphoricons.com) (MIT), and the fonts [Figtree](https://github.com/erikdkennedy/figtree),
+[B612](https://github.com/polarsys/b612) and [Archivo](https://github.com/Omnibus-Type/Archivo) (SIL Open Font License 1.1).

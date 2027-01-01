@@ -1,5 +1,33 @@
 # Decisions and test results
 
+## Phase 1
+
+### Decided by the owner before building
+
+- **The mixer has a fifth fader, Mic.** rustymix 0.5.0 shows one. The plan only knew Game, Chat, Media and Aux.
+- **Swiping is split by direction.** Sideways changes the page, also when the finger starts on a tile. Up and down can be a tile's own action.
+- **One design stays close to rustymix, two are bolder** and share only the icon's charcoal, white and coral.
+
+### Decided while building
+
+- **Exception to sideways swiping:** dials, the seek bar and the Game-Chat balance keep the finger, because they need sideways movement themselves.
+  Upright faders don't: sideways on them changes the page.
+- **Values never jump.** A fader moves along with the finger from where it was, and a tap doesn't change it. rustymix does the same with its number boxes.
+- **Upright has its own arrangement.** It is made from the sideways one by itself, and can then be edited apart from it. Phase 2's saved layouts need room for both.
+- **A moved tile pushes others to the nearest free place.** If they don't fit, the move is refused.
+- **Each design has its own font and icon weight.** Glass: Figtree. Console: B612, made for aircraft screens. Blocks: Archivo, narrow and heavy.
+
+### Results
+
+| Question | Automated (Chromium or Edge, touch) | On the iPad |
+|---|---|---|
+| Tap, hold, swipe up and down, sideways to change page | Yes | Not tested |
+| Two faders at once | Yes | Not tested |
+| Move, resize, undo, rename, duplicate, delete | Yes | Not tested |
+| Nothing overlaps or is cut off, light and dark, sideways and upright | Yes | Not tested |
+| Glass stays smooth with many frosted tiles | Can't be judged there | Not tested |
+| The iPad's keyboard while renaming a tile | Not possible there | Not tested |
+
 ## Phase 0
 
 ### Results
