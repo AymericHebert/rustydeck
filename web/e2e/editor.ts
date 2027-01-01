@@ -519,9 +519,10 @@ try {
       await inDialog('Close').click()
       await dialog.waitFor({ state: 'detached' })
     }
+    // Its page was gone for a while, so the iPad went to another one
+    await ipad.button('Mine').click()
     if (pretend) {
       const count = done().length
-      await ipad.button('Mine').click()
       await ipad.settled()
       await ipad.press(await ipad.middle(named('Wikipedia', page)))
       await until(() => done().length > count, 'the imported tile works')
