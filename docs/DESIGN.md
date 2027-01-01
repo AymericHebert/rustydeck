@@ -1,6 +1,6 @@
 # Design
 
-The owner chose **Glass** on 2027-01-01 from three designs, with its own mixer and its side panel for editing. This file says what it is made of,
+The owner chose **Glass** on 2027-01-01 from three designs, with its own mixer. This file says what it is made of,
 so that new parts look as if they had always been there. The values live in `web/src/deck/tokens.css`. Change them there, not here.
 
 ## The idea
@@ -13,12 +13,12 @@ that is on, a value, a result. Everything else is ink on glass. If a page looks 
 | Variable | Use |
 |---|---|
 | `--ink`, `--soft` | Text and icons; explanations and units |
-| `--ink-inverse` | On top of ink, such as the Done button |
-| `--pane`, `--pane-strong`, `--pane-pressed` | Tiles; the editing panel and a tile in the hand; a tile under a finger |
-| `--chosen`, `--field`, `--track`, `--edge` | The current page; buttons and fields in the panel; the empty part of a slider; the thin line around a pane |
+| `--ink-inverse` | On top of ink, such as the main button of a dialog |
+| `--pane`, `--pane-strong`, `--pane-pressed` | Tiles; dialogs and a tile in the hand; a tile under a finger |
+| `--chosen`, `--field`, `--track`, `--edge` | The current page; buttons and fields; the empty part of a slider; the thin line around a pane |
 | `--coral` Game, `--blue` Chat, `--violet` Media, `--green` Aux, `--pink` Mic | The mixer channels, the same as in rustymix. Tiles can use them too |
 | `--teal`, `--danger` | Volume and master; failures and Delete |
-| `--around` | Around the iPad in the PC's editor. The wallpapers have their own colours, in `web/src/deck/wallpapers.ts` |
+| `--around` | Before a wallpaper is there. The wallpapers have their own colours, in `web/src/deck/wallpapers.ts` |
 
 Every colour has a light and a dark value, through `light-dark()`. Colours are deeper on light and brighter on dark, as in rustymix.
 An element with `data-tone="blue"` gets that colour as `--tone`. `plain` is ink.
@@ -26,12 +26,12 @@ An element with `data-tone="blue"` gets that colour as `--tone`. `plain` is ink.
 ## Glass
 
 A pane is `--pane`, blurred with `--frost`, with a one-point line in `--edge`. Glass needs a picture behind it, so the picture stays still while
-pages slide over it. Don't lay a pane on another pane, except for the editing panel and an open folder.
+pages slide over it. Don't lay a pane on another pane, except for an open folder.
 
 ## Wallpaper
 
 Six are ready-made: Hills, Dunes, Waves, Aurora, Embers and Slate. They are drawn, not photographed, and each has a light and a dark version. An own picture
-gets a thin veil, white or black, so that words on the glass stay easy to read. The deck has one wallpaper, a page can have its own, and the PC page has
+gets a thin veil, white or black, so that words on the glass stay easy to read. The deck has one wallpaper, a page can have its own, and the PC's window has
 another one. A new one fades in over the old one.
 
 ## Space and shape
@@ -39,7 +39,7 @@ another one. A new one fades in over the old one.
 - A page has large, normal or small tiles: 6 by 4, 8 by 5 or 9 by 6 places sideways, and 4 by 6, 6 by 7 or 7 by 8 upright. Icons and labels follow, through
   `data-tiles`. `--gap` between tiles and `--pad` around the page stay the same.
 - Round corners: `--round-tile`, `--round-panel`, `--round-folder`, and `--round-small` for fields.
-- Anything to tap is at least `--finger` high. Some small choices in the editing panel are a little narrower.
+- Anything to tap is at least `--finger` high. That is for fingers: the PC's window has its own, smaller measures.
 
 ## Text and icons
 
@@ -63,7 +63,7 @@ Stat, dial, now playing and mixer channel are only on the example page so far, a
 | Folder | Small pictures of what is inside. Opens as a pane in the middle while the page behind it fades |
 
 **Background:** glass is the normal one. A tile can also be filled with its colour, and then everything on it is in `--ink-inverse`, or with its own picture,
-and then the label is white on a shadow. Both are the owner's choice for a few tiles. Ready-made pages use only glass.
+and then the label is white on a shadow. Both are for a few tiles that matter most, such as the microphone in the Gaming Deck.
 
 **What a tile shows while it works:** the icon turns into a spinner, then a green check, or a red warning with the reason in place of the label. A folder closes half a second after something in it worked, and stays open if it failed.
 A failure also shakes the tile once and stays longer.
@@ -80,7 +80,7 @@ A failure also shakes the tile once and stays longer.
 
 ## Other pages
 
-Pairing, the page about the certificate and the page on the PC have the same picture, with their text on `--pane-strong`. Their look is in `web/src/pages/look.css`.
+Pairing and the page about the certificate have the same picture, with their text on `--pane-strong`. The look of the second is in `web/src/pages/look.css`.
 
 ## Movement
 
@@ -97,25 +97,33 @@ If the iPad is set to reduce motion, all of this is instant.
 - Sideways changes the page, also from a tile or an upright fader. Dials, the seek bar, and the master and Game-Chat sliders keep the finger.
 - Tap, hold, swipe up and swipe down are four separate actions of a tile.
 - Values follow the finger from where they were. They never jump.
-- Hold an empty place, or tap Edit, to edit.
+- Nothing on the iPad starts editing.
 
-## Edit mode
+## The window on the PC
 
-Tiles shrink a little and empty places get outlines. The chosen tile gets a line in ink. Every tile has a corner to pull. The bar at the bottom turns into
-Undo, Add tile, Page, Deck and Done.
+The owner said of 0.5.0 that it “looks like a mobile app”. So this is a **desktop window**, for a mouse and a keyboard, and not the deck made larger. It fills the browser
+window, whatever its size, and nothing floats.
 
-One panel at a time is open, 336 points wide: about the chosen **tile** (on the side away from it), about the **page**, or about the whole **deck**. Light or dark is in
-the last one. A panel holds small things that change at once. What needs a choice from many, such as an icon, a program or what a tile does, opens a dialog.
+| Column | What is in it |
+|---|---|
+| Left, 228 points | **Pages**, then **Add a tile**, with one click for each kind. Below: iPads, Add an iPad, Settings |
+| Middle | A bar with Undo, Redo, the name, Sideways or Upright, and whether everything is saved. Under it the iPad, as large as there is room for. iPads and Settings take this place |
+| Right, 296 points | The chosen **tile**, or the **page** if none is chosen. Small things change at once. What needs a choice from many opens a dialog |
 
-A folder opens on the left while editing, so that the panel has room. Its tiles are changed like others, and dragged to change their order.
-
-In the PC's browser it is the same editor. The deck is drawn as an iPad, smaller if needed, and the panel stands beside it. “Turn upright” shows the other direction.
-
-## Panels and dialogs, in parts
+- **Measures:** words 14 points, buttons and fields 32 high, corners 6 round. They are the same variables as on the iPad, set again in `web/src/pc/pc.css`. The drawn
+  iPad (`.ipad`) takes the normal ones, so that it looks exactly as on the real one.
+- **Colours:** `--side`, `--middle` and `--raised` for the columns and dialogs, `--control` for buttons and fields, `--hover` under the mouse, `--line` for thin lines. The
+  wallpaper shines through a little, blurred, as in Windows 11. The line in coral on the left shows where you are.
+- **Mouse:** everything that can be pressed changes under it. The corner of a tile shows only there, or when the tile is chosen. A right click has a menu on tiles, beside them and on pages.
+  A double click opens a folder, or asks what the tile should do. Pages are dragged to sort them.
+- **Keys:** Ctrl+Z, Ctrl+Y, Ctrl+C, X, V and D, Delete, F2 for the name, arrows to move a tile and Shift with arrows for its size, Page Up and Page Down, and Esc.
+  Menus and tooltips name them.
 
 | Part | Use |
 |---|---|
-| `.field` | Something to type or to choose from a list |
+| `.line` | A row on the left |
+| `.push`, `.tool` | A button with words; one with only an icon, which needs a `title` |
+| `.field`, `.segments` | Something to type or to choose from a list; two or three choices that exclude each other |
 | `.chip` | One of a few choices in a dialog. In ink when chosen |
-| `.segments` | Two or three choices that exclude each other, in a panel |
-| `.wide` | A whole line to press in a panel: an icon, words, and an arrow if it opens something |
+| `.part` | A block in the right column, with a line below it |
+| `.group` | A block in iPads and Settings |

@@ -113,9 +113,7 @@ rustydeck can start programs and press keys, so treat it as sensitive.
 - Each iPad gets its own long random key. The PC stores only a hash and can remove a device.
 - Check the `Host` and `Origin` headers so that a website can't talk to rustydeck.
 - The iPad sends the **ID of a saved action**, never a raw command.
-- Editing must be allowed on the PC, once per session: "Allow editing from this iPad" lasts 15 minutes. This covers every kind of action, because shortcuts and macros can start programs too.
-  While it is allowed, that iPad also sees what the actions do. At other times it gets only their names.
-- The editor on the PC itself needs no permission. It opens only on the PC.
+- Only the PC changes the deck. Its window opens only on the PC itself. An iPad can't edit, and nothing for editing answers there. It hears only the names of actions, never what they do.
 - Accept local-network connections only. The firewall rule covers **Private** networks only.
 - While Windows is locked, the deck can only change the volume or put the PC to sleep.
 - No telemetry. Never log keys, typed text or macro contents.
@@ -133,7 +131,7 @@ Existing decks look like grids of identical icons. This one should feel like a c
 - **Swiping:** sideways always changes the page, also when the finger starts on a tile. A tile can have its own actions for swiping up and down.
 - **Customize each tile:** icon, emoji or own image; label; colour; background; size; what tap, hold, swipe up and swipe down do.
 - **Customize each page:** tile size (large, normal, small), wallpaper, linked apps. No accent colour: Glass uses colour only where it means something.
-- **Edit on the iPad:** tap an Edit button, or hold an empty space, to enter edit mode. Holding a tile stays free for the tile's own action. Then drag to move, pull a corner to resize, tap to change. Include undo.
+- **Edit only on the PC** (the owner's choice after trying 0.5.0): one window that feels like a Windows program, with the pages and new tiles on the left, the iPad in the middle and what is chosen on the right. Drag to move, pull a corner to resize, right-click for a menu, and the usual keys. Undo and redo.
 - **Feedback:** every touch reacts at once. Show whether an action succeeded, failed or is running.
 - Touch targets of at least 44 pt. Works in landscape and portrait. Readable from arm's length.
 
@@ -200,21 +198,22 @@ Existing decks look like grids of identical icons. This one should feel like a c
 
 **Goal:** full customization without touching a file.
 
-- Edit mode as described in section 5: move, resize, duplicate, delete, undo.
+- The window for editing as described in section 5: move, resize, copy, paste, duplicate, delete, undo and redo.
 - App picker that lists installed programs with their real icons.
 - Shortcut recorder on the PC: a small window that takes the next keys, never a hook that sees all keys. Shortcuts with the Windows key are chosen with buttons, because Windows keeps those for itself.
-- Make and change actions on the iPad: what tap, hold, swipe up and swipe down do on each tile, also on tiles in a folder.
+- Make and change actions: what tap, hold, swipe up and swipe down do on each tile, also on tiles in a folder.
 - Icon library, emoji, and image upload (resized, with a size limit).
-- **Wallpaper** (asked for by the owner): choose a ready-made one or an own picture, for the deck on the iPad and for the page on the PC, each with its own.
+- **Wallpaper** (asked for by the owner): choose a ready-made one or an own picture, for the deck on the iPad and for the window on the PC, each with its own.
   A page of the deck can have a different one, which fades over when you swipe there.
 - Page templates, and import and export. Imported layouts must show which programs they run and ask before enabling them.
-- The same editor in the PC's browser.
+- **A Desktop Deck and a Gaming Deck** (asked for by the owner) to start from, with the owner's programs and useful shortcuts.
 
 **You test**
-1. Build a page from nothing on the iPad in under five minutes.
+1. Build a page from nothing in the PC's window in under five minutes.
 2. Use your own picture on a tile.
 3. Export the layout, delete a page, and import it again.
-4. Change the wallpaper on the iPad, and the one on the PC page.
+4. Change the wallpaper of the deck, and the one behind the PC's window.
+5. Add the Desktop Deck and the Gaming Deck, do the steps in Discord once, and use them for an evening.
 
 **Done when** the owner can build a page without help.
 
@@ -357,7 +356,7 @@ Until Phase 6 is done, EternalMonitor can cover the monitor side.
 | 0 Setup and risk checks | **Complete** | Tested on the owner's PC and iPad. Results in `docs/DECISIONS.md` |
 | 1 Design prototype | **Complete** | The owner chose Glass. It is recorded in `docs/DESIGN.md` |
 | 2 Pairing and deck | **Complete** | Tested by the owner with version 0.4.0. Results are in `docs/DECISIONS.md` |
-| 3 Editor | Built, waiting for the owner's test | Version 0.5.0. What was checked is in `docs/DECISIONS.md` |
+| 3 Editor | Built, waiting for the owner's test | The owner tried 0.5.0: it works. Version 0.6.0 has the changes they asked for. What was checked is in `docs/DECISIONS.md` |
 | 4 Media, stats, auto pages | Not started | |
 | 5 rustymix | Not started | |
 | 6 Monitor mode | Not started | |

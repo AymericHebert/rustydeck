@@ -2,9 +2,31 @@
 
 ## Phase 3
 
+### After the owner tried 0.5.0
+
+They said: “Ok it works.” They didn't go through the test list point by point. They asked for three changes, which are in 0.6.0:
+
+- **The PC's part looked like a mobile app.** It is now one window in three columns, which the owner chose from drawings. `docs/DESIGN.md` describes it. The page on the PC
+  and its editor are one page now, `/pc`.
+- **Only the PC edits.** The Edit button, the permission for 15 minutes and everything for editing on `https` are gone. An iPad never hears what an action does. This changed
+  sections 4 and 5 of the plan.
+- **A Desktop Deck and a Gaming Deck.** The owner uses Zen, Spotify, Discord, Steam and Battle.net, has two screens, and has no program for clips yet.
+
+Decided for these:
+
+- **Discord is muted with F13 and deafened with F14**, because no keyboard has them and no game uses them. Discord has to be told once; the window shows how after adding the page.
+  Discord doesn't tell other programs whether the microphone is off, so the tile can't show it.
+- **Clips use the Game Bar of Windows** (Win+Alt+G, Win+Alt+R). “Save last 30 s” works only after turning on “Record what happened” in Windows.
+- **The programs are looked up in the Start menu when the page is added**, with their own icons. Those that aren't there are left out, and a message says so.
+- **“New tab”, “Close tab” and “Reopen tab” go to Zen first**, so that they never hit another window.
+- **“Close game” needs a hold**, because a tap could lose a game.
+- **Left out, because they weren't certain:** shortcuts that only Zen has, and restarting the graphics driver.
+- **Light or dark is now one choice for the iPad and the window**, in Settings on the PC, because the iPad has no place for it any more.
+- **Changes from another window are taken over at once.** Before, an open editor didn't see them.
+
 ### Decided by the owner before building
 
-- **An iPad sees what actions do only while it may edit.** At other times it gets only their names, as before.
+- **An iPad sees what actions do only while it may edit.** Since 0.6.0: never.
 - **The editor in the PC's browser needs no permission**, because it opens only on the PC itself.
 - **One wallpaper for the deck, and a page can have its own.** The page on the PC has another one.
 - **No accent colour for a page.** Glass uses colour only where it means something.
@@ -18,32 +40,33 @@
 - **“If it is open already, go to its window”** is offered for programs where Windows tells the file name.
 - **Pictures are drawn anew in the browser** before they are sent: at most 640 pixels for a tile and 2732 for a wallpaper. That also removes where a photo was
   taken. The PC takes only PNG, JPEG and WebP up to 6 MB, and names each file after its contents. It removes those that nothing uses when it starts.
-- **Importing:** the PC checks the whole file first. Then the iPad shows every step of every tile in its own words, never in words from the file, and nothing is
+- **Importing:** the PC checks the whole file first. Then the window shows every step of every tile in its own words, never in words from the file, and nothing is
   saved until the owner agrees. “Only how they look” adds the pages without any actions. Everything gets new IDs, so an import can't replace something.
 - **An exported file also holds the texts that tiles type.** The window for exporting says so.
 - **The PC's editor can't run actions.** It only changes them.
 - **Old decks are brought along.** `deck.json` has version 2. The file from version 0.4 is kept as `deck-version-1.json`.
-- **All 1,512 icons of Phosphor** are in the program. The iPad loads them only when somebody looks for an icon.
-- **Light or dark** moved into the Deck panel. Each device has its own.
+- **All 1,512 icons of Phosphor** are in the program. They are loaded only when somebody looks for an icon.
 
 ### Results
 
-The owner hasn't tried it yet.
+The owner hasn't tried 0.6.0 yet.
 
 | Checked automatically | Where |
 |---|---|
-| Building a page from nothing: every kind of tile and action, icons, emoji, an own picture, folders, sizes, wallpapers, Undo | Linux in Chromium, and real Windows in Edge (GitHub's PC) |
+| Building a page from nothing with the mouse: every kind of tile and action, icons, emoji, an own picture, folders, sizes, wallpapers, Undo and Redo | Linux in Chromium, and real Windows in Edge (GitHub's PC) |
 | Exporting, deleting and importing a page; what it shows first; damaged files are refused | The same |
-| The editor in the PC's browser, with a mouse. The iPad follows. It can't run anything | The same |
-| Nothing for the editor answers without permission. Nobody hears what actions do. The log holds none of it | The same |
+| Right-click menus, keys, copying to another page, sorting pages; windows from 1100 to 2000 points wide. The iPad follows. The window can't run anything | The same |
+| An iPad can't change the deck, nothing for editing answers it, and it never hears what actions do. The log holds none of it | The same |
+| Dragging a tile, Undo, the right-click menu, sorting pages and adding the Gaming Deck, in Firefox 162 | Linux, by hand with a script that isn't part of the tests |
+| The Desktop Deck and the Gaming Deck fit, with and without the programs, and send the right keys | Linux, with pretend programs. GitHub's PC has none of these programs, so there only the rest of the pages was checked |
 | The list of programs, and their icons | Real Windows, with its 126 programs |
 | Opening a program from that list | Real Windows |
 | The window that records a shortcut, and the windows for choosing a file or folder | Real Windows, with real keys. In the browser test, a pretend PC answers |
 | A deck from version 0.4 comes along | Linux and Windows, with a test file. Not with the owner's own deck |
 
-**Not tried anywhere, so the owner's test is the first time:** all of it in Safari on the iPad, above all choosing a photo, saving the exported file through the
-Share window, and choosing a file to import; the keyboard with emoji in the iPad's own look; going to an open window of a program that the owner chose; a list with
-the owner's programs, such as games from Steam.
+**Not tried anywhere, so the owner's test is the first time:** Zen, Spotify, Discord, Steam and Battle.net themselves; F13 and F14 in Discord, also while a game runs; the keys of the
+Game Bar in a game; sending a window to the second screen; the window in Zen itself. Some games and anti-cheat systems ignore
+simulated keys. rustydeck doesn't try to get around that.
 
 ## Phase 2
 
