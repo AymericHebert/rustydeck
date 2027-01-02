@@ -59,7 +59,7 @@ Dial and mixer channel are only on the example page so far, at `/example`.
 | Slider, mixer channel | rustymix's slider: number, thin rail, white pill, label. Grey and "Off" when muted |
 | Dial | Three quarters of a ring, with the number in the middle |
 | Now playing | The concept **Card**: the cover, with a blurred copy of it tinting the whole tile. See below |
-| PC stat | One of four designs. **Duo**: a large number over its last minute, the others as chips. **Rings**: one for each part of the PC, usage outside and temperature inside. **Bars**: a list. **Lines**: the last minute of each number, one above the other, never two scales in one graph. Only a temperature changes colour: `--orange` when warm, `--red` when hot. The newest is on the right, and a dash stands where there is no number |
+| PC stat | One of four designs. **Duo**: a large number over its last minute, the others as chips. **Rings**: one for each part of the PC, usage outside and temperature inside. **Bars**: a list. **Lines**: the last minute of each number, one above the other, never two scales in one graph. Only a temperature changes colour: `--orange` when warm, `--red` when hot, from the degrees in Settings. The newest is on the right, and a dash stands where there is no number |
 | Clock | Thin digits and the date |
 | Folder | Small pictures of what is inside. Opens as a pane in the middle while the page behind it fades |
 

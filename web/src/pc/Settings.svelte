@@ -1,6 +1,7 @@
 <script lang="ts">
   // What belongs to the whole deck, and to this window.
   import { holds, mostPages, type Page, type Theme, themes } from '../deck/deck.svelte.ts'
+  import { coolest, hottest, type Limits, usual } from '../deck/gauges.ts'
   import type { Computer } from './computer.svelte.ts'
   import type { Desk } from './desk.svelte.ts'
   import WallpaperPicker from './WallpaperPicker.svelte'
@@ -8,6 +9,7 @@
   const { desk, computer }: { desk: Desk; computer: Computer } = $props()
   const deck = $derived(desk.deck)
   const tools = $derived(deck.pc.tools)
+  const parts: [keyof Limits, string][] = [['cpu', 'CPU'], ['gpu', 'GPU']]
   const full = $derived(deck.pages.length >= mostPages)
 </script>
 
@@ -24,6 +26,32 @@
   <div class="segments">
     {#each holds as seconds (seconds)}
       <button type="button" aria-pressed={deck.hold === seconds} onclick={() => deck.setHold(seconds)}>{seconds} s</button>
+    {/each}
+  </div>
+</section>
+<section class="group" aria-label="When a temperature is hot">
+  <div><h2>When a temperature is hot</h2><p class="soft">From here on, it turns orange or red on the PC stats. rustydeck starts with {usual.cpu.join(' and ')} °C for the CPU, and {usual.gpu.join(' and ')} °C for the GPU.</p></div>
+  <div class="limits">
+    {#each parts as [part, name] (part)}
+      <span>{name}</span>
+      {#each [['warm', 'Orange'], ['hot', 'Red']] as const as [which, colour], i (which)}
+        <label data-tone={which === 'warm' ? 'orange' : 'red'}>
+          <i></i>{colour} from
+          <input
+            class="field"
+            type="number"
+            aria-label={`${name}: ${colour.toLowerCase()} from`}
+            min={coolest + i}
+            max={hottest - 1 + i}
+            value={deck.limits[part][i]}
+            onchange={(e) => {
+              if (e.currentTarget.value) deck.setLimit(part, which, e.currentTarget.valueAsNumber)
+              // What doesn't fit becomes the nearest that does
+              e.currentTarget.value = String(deck.limits[part][i])
+            }}
+          /> °C
+        </label>
+      {/each}
     {/each}
   </div>
 </section>
@@ -60,4 +88,8 @@
   .group { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); gap: 32px; align-items: start; }
   .segments { justify-self: start; min-width: 260px; }
   .row { display: flex; gap: 8px; }
+  .limits { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; align-items: center; gap: 10px 28px; }
+  .limits label { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .limits input { width: 72px; }
+  .limits i { width: 12px; height: 12px; border-radius: 50%; background: var(--tone); }
 </style>

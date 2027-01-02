@@ -1,6 +1,24 @@
 // What a tile with a PC stat can show. Matches `Gauge` in `src/stats.rs`.
 import type { Tone } from './deck.svelte.ts'
 
+/** From how many °C a temperature is orange, and from how many it is red. Matches `Limits` in `src/deck.rs`. */
+export interface Limits { cpu: [number, number]; gpu: [number, number] }
+export const usual: Limits = { cpu: [75, 90], gpu: [75, 85] }
+/** Both limits lie between these. */
+export const coolest = 30
+export const hottest = 110
+
+/** The other limit gives way, so that orange always comes before red. */
+export function limit([warm, hot]: [number, number], which: 'warm' | 'hot', to: number): [number, number] {
+  const fits = (v: number, low: number, high: number) => Math.min(high, Math.max(low, Math.round(v)))
+  if (which === 'warm') {
+    const now = fits(to, coolest, hottest - 1)
+    return [now, Math.max(hot, now + 1)]
+  }
+  const now = fits(to, coolest + 1, hottest)
+  return [Math.min(warm, now - 1), now]
+}
+
 interface About {
   /** Short enough for every tile */
   name: string
@@ -12,15 +30,15 @@ interface About {
   tone: Tone
   /** Missing where each PC has its own, and where there is none */
   max?: number
-  /** From where it is warm, and hot */
-  hot?: [number, number]
+  /** Whose limits say from where it is warm, and hot */
+  limits?: keyof Limits
 }
 
 export const gauges = {
   cpu: { name: 'CPU', part: 'CPU', what: 'Usage', unit: '%', icon: 'cpu', tone: 'blue', max: 100 },
-  'cpu-temperature': { name: 'CPU temp', part: 'CPU', what: 'Temperature', unit: '°C', icon: 'thermometer', tone: 'coral', max: 100, hot: [75, 90] },
+  'cpu-temperature': { name: 'CPU temp', part: 'CPU', what: 'Temperature', unit: '°C', icon: 'thermometer', tone: 'coral', max: 100, limits: 'cpu' },
   gpu: { name: 'GPU', part: 'GPU', what: 'Usage', unit: '%', icon: 'graphics-card', tone: 'green', max: 100 },
-  'gpu-temperature': { name: 'GPU temp', part: 'GPU', what: 'Temperature', unit: '°C', icon: 'thermometer', tone: 'coral', max: 100, hot: [75, 85] },
+  'gpu-temperature': { name: 'GPU temp', part: 'GPU', what: 'Temperature', unit: '°C', icon: 'thermometer', tone: 'coral', max: 100, limits: 'gpu' },
   'gpu-memory': { name: 'GPU memory', part: 'GPU', what: 'Memory', unit: 'GB', icon: 'memory', tone: 'green' },
   memory: { name: 'Memory', part: 'Memory', what: 'Memory', unit: 'GB', icon: 'memory', tone: 'violet' },
   download: { name: 'Download', part: 'Network', what: 'Download', unit: 'Mbps', icon: 'arrow-line-down', tone: 'teal' },
@@ -79,10 +97,12 @@ export function top(past: number[]) {
 }
 
 /** Everything that a tile needs to know about one number. */
-export function describe(id: string, { name, part, what, icon, unit, max, hot }: About, past: number[], last?: Reading | null): Measured {
+export function describe(id: string, { name, part, what, icon, unit, max, limits }: About, past: number[], last?: Reading | null, all = usual): Measured {
   const high = max || last?.max || top(past)
   const say = (v: number) => text(v, unit)
-  const heat = hot && last ? (last.value >= hot[1] ? 'hot' : last.value >= hot[0] ? 'warm' : 'fine') : undefined
+  // As it is shown: what reads 90 is 90
+  const degrees = Math.round(last?.value ?? 0)
+  const heat = limits && last ? (degrees >= all[limits][1] ? 'hot' : degrees >= all[limits][0] ? 'warm' : 'fine') : undefined
   return {
     id, name, part, what, icon, past, heat,
     value: last ? say(last.value) : '–',

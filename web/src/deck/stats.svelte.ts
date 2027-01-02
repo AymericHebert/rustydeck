@@ -1,6 +1,6 @@
 // The PC stats that have arrived, and their last minute.
 import type { Tile } from './deck.svelte.ts'
-import { describe, type Gauge, gauges, type Measured, MINUTE, type Reading } from './gauges.ts'
+import { describe, type Gauge, gauges, type Limits, type Measured, MINUTE, type Reading } from './gauges.ts'
 
 /** After a longer silence than this, the old values say nothing about the line to the new ones. */
 const GAP = 4000
@@ -26,7 +26,7 @@ export class Stats {
     return this.all[gauge]?.last
   }
 
-  of({ gauges: shown = [] }: Tile): Measured[] {
-    return shown.map((gauge) => describe(gauge, gauges[gauge], this.all[gauge]?.values ?? [], this.all[gauge]?.last))
+  of({ gauges: shown = [] }: Tile, limits?: Limits): Measured[] {
+    return shown.map((gauge) => describe(gauge, gauges[gauge], this.all[gauge]?.values ?? [], this.all[gauge]?.last, limits))
   }
 }

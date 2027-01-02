@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Tile } from './deck.svelte.ts'
-import { closeUp, type Gauge, graph, text, title, top } from './gauges.ts'
+import { closeUp, type Gauge, graph, limit, text, title, top } from './gauges.ts'
 import { Stats } from './stats.svelte.ts'
 
 beforeEach(() => void vi.useFakeTimers())
@@ -61,4 +61,19 @@ test('a close look at a temperature is no flat line, and stays in its box', () =
   const heights = closeUp([62, 64, 66], 100).slice(1).split('L').map((p) => Number(p.split(' ')[1]))
   expect(heights).toEqual([60, 50, 40])
   expect([closeUp([], 100), closeUp([0, 0], 100)]).toEqual(['', 'M98.3 100.0L100.0 100.0'])
+})
+
+test('the owner decides what is hot, and what reads 90 is 90', () => {
+  const stats = new Stats()
+  const heat = (cpu: number, gpu: number, ...limits: Parameters<Stats['of']>[1][]) => {
+    stats.receive({ 'cpu-temperature': { value: cpu }, 'gpu-temperature': { value: gpu } })
+    return stats.of(tile('cpu-temperature', 'gpu-temperature'), ...limits).map((s) => s.heat)
+  }
+  expect(heat(89.6, 74.4)).toEqual(['hot', 'fine'])
+  expect(heat(89.6, 74.4, { cpu: [91, 99], gpu: [60, 74] })).toEqual(['fine', 'hot'])
+})
+
+test('orange always comes before red', () => {
+  expect([limit([75, 90], 'warm', 80), limit([75, 90], 'warm', 95), limit([75, 90], 'hot', 70), limit([75, 90], 'hot', 300), limit([75, 90], 'warm', 500), limit([75, 90], 'hot', 0)])
+    .toEqual([[80, 90], [95, 96], [69, 70], [75, 110], [109, 110], [30, 31]])
 })

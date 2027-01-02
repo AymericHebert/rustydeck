@@ -1,5 +1,5 @@
 import { type Action, clip, type Content, needsYes } from './actions.ts'
-import type { Gauge, Look, Measured } from './gauges.ts'
+import { type Gauge, limit, type Limits, type Look, type Measured, usual } from './gauges.ts'
 import { arrange, freeSpot, type Grid, type Layout, pack, type Spot, tidy } from './layout.ts'
 import type { Player } from './player.svelte.ts'
 import { tones } from './tones.ts'
@@ -105,7 +105,7 @@ const copyWithNewIds = (tile: Tile, id: string): Tile => ({
 })
 
 /** What is saved, and what Undo brings back. An action never changes, so the tiles alone say what they do. */
-export interface Saved { pages: Page[]; wallpaper: Wallpaper; theme: Theme; hold: number }
+export interface Saved { pages: Page[]; wallpaper: Wallpaper; theme: Theme; hold: number; limits: Limits }
 /** Also where the change was made, to go back there. */
 type Before = Saved & { page: number }
 
@@ -114,6 +114,7 @@ export class Deck {
   wallpaper = $state<Wallpaper>(standard)
   theme = $state<Theme>('system')
   hold = $state(3)
+  limits = $state.raw<Limits>(usual)
   page = $state(0)
   tall = $state(false)
   chosen = $state<string | null>(null)
@@ -174,7 +175,7 @@ export class Deck {
     return (this.folder?.inside ?? this.current?.tiles)?.find((t) => t.id === this.chosen)
   }
   get saved(): Saved {
-    return { pages: this.pages, wallpaper: this.wallpaper, theme: this.theme, hold: this.hold }
+    return { pages: this.pages, wallpaper: this.wallpaper, theme: this.theme, hold: this.hold, limits: this.limits }
   }
   get canUndo() {
     return this.past.length > 0
@@ -213,13 +214,14 @@ export class Deck {
   }
 
   /** Shows something else, such as what the PC just sent. */
-  load({ pages, wallpaper, theme, hold }: Saved) {
+  load({ pages, wallpaper, theme, hold, limits }: Saved) {
     // Stays on the same page, also if there are more before it now
     const now = pages.findIndex((p) => p.id === this.current?.id)
     this.pages = pages
     this.wallpaper = wallpaper
     this.theme = theme
     this.hold = hold
+    this.limits = limits
     this.past = []
     this.future = []
     this.go(now < 0 ? this.page : now)
@@ -312,11 +314,12 @@ export class Deck {
     this.show(next)
   }
 
-  private show({ pages, wallpaper, theme, hold, page }: Before) {
+  private show({ pages, wallpaper, theme, hold, limits, page }: Before) {
     this.pages = pages
     this.wallpaper = wallpaper
     this.theme = theme
     this.hold = hold
+    this.limits = limits
     // Where the change was made, to see it
     this.page = Math.min(page, pages.length - 1)
     if (!this.folder) this.openFolder = null
@@ -331,6 +334,14 @@ export class Deck {
   setHold(seconds: number) {
     this.remember()
     this.hold = seconds
+  }
+
+  /** From how many degrees a part of the PC is orange or red. */
+  setLimit(part: keyof Limits, which: 'warm' | 'hot', to: number) {
+    const now = limit(this.limits[part], which, to)
+    if (String(now) === String(this.limits[part])) return
+    this.remember()
+    this.limits = { ...this.limits, [part]: now }
   }
 
   setWallpaper(wallpaper: Wallpaper) {

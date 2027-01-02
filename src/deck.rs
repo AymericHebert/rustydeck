@@ -30,6 +30,31 @@ fn usual_hold() -> u8 {
     3
 }
 
+/// From how many °C a temperature is orange, and from how many it is red.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Limits {
+    pub cpu: [u8; 2],
+    pub gpu: [u8; 2],
+}
+
+impl Default for Limits {
+    /// The same as in `web/src/deck/gauges.ts`
+    fn default() -> Limits {
+        Limits { cpu: [75, 90], gpu: [75, 85] }
+    }
+}
+
+impl Limits {
+    fn check(&self) -> Result<(), String> {
+        let right = |[warm, hot]: [u8; 2]| 30 <= warm && warm < hot && hot <= 110;
+        if right(self.cpu) && right(self.gpu) {
+            Ok(())
+        } else {
+            Err("a temperature has to be orange before it is red, between 30 and 110 °C".into())
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct Grid {
     pub cols: u8,
@@ -48,6 +73,8 @@ pub struct Deck {
     /// In seconds, one of `HOLDS`
     #[serde(default = "usual_hold")]
     pub hold: u8,
+    #[serde(default)]
+    pub limits: Limits,
     /// Behind the window on the PC
     #[serde(default)]
     pub pc_wallpaper: Wallpaper,
@@ -279,6 +306,7 @@ impl Deck {
             wallpaper: Wallpaper::default(),
             theme: Theme::default(),
             hold: usual_hold(),
+            limits: Limits::default(),
             pc_wallpaper: Wallpaper::default(),
             actions,
         }
@@ -321,6 +349,7 @@ impl Deck {
         if !HOLDS.contains(&self.hold) {
             return Err(format!("a hold can't take {} seconds", self.hold));
         }
+        self.limits.check()?;
         for (id, saved) in &self.actions {
             named(id)?;
             named(&saved.name)?;
@@ -418,6 +447,7 @@ impl Deck {
             "wallpaper": self.wallpaper,
             "theme": self.theme,
             "hold": self.hold,
+            "limits": self.limits,
             "actions": actions,
         })
     }
@@ -430,6 +460,7 @@ pub struct Changes {
     pub wallpaper: Wallpaper,
     pub theme: Theme,
     pub hold: u8,
+    pub limits: Limits,
     /// Those that are new. The PC has the others already.
     pub actions: BTreeMap<String, Saved>,
 }
@@ -527,6 +558,7 @@ impl DeckStore {
             deck.wallpaper = new.wallpaper;
             deck.theme = new.theme;
             deck.hold = new.hold;
+            deck.limits = new.limits;
             deck.actions.extend(new.actions);
             deck.forget_unused_actions();
         })
@@ -556,7 +588,14 @@ mod tests {
     use crate::store::test_folder;
 
     fn save(store: &DeckStore, pages: Vec<Page>) -> Result<u64, String> {
-        store.save(Changes { pages, wallpaper: Wallpaper::default(), theme: Theme::Dark, hold: 1, actions: BTreeMap::new() })
+        store.save(Changes {
+            pages,
+            wallpaper: Wallpaper::default(),
+            theme: Theme::Dark,
+            hold: 1,
+            limits: Limits::default(),
+            actions: BTreeMap::new(),
+        })
     }
 
     fn pages(store: &DeckStore) -> Vec<Page> {
@@ -672,6 +711,7 @@ mod tests {
                 wallpaper: Wallpaper::Ready("waves".into()),
                 theme: Theme::Light,
                 hold: 10,
+                limits: Limits { cpu: [80, 95], gpu: [70, 80] },
                 actions: BTreeMap::from([("new".into(), action)]),
             }
         };
@@ -702,6 +742,7 @@ mod tests {
         assert!(store.action("copy").is_some());
         assert_eq!(store.now.lock().unwrap().1.theme, Theme::System);
         assert_eq!(store.now.lock().unwrap().1.hold, 3, "as the owner wants it, also for a deck from before");
+        assert_eq!(store.now.lock().unwrap().1.limits, Limits { cpu: [75, 90], gpu: [75, 85] });
         assert_eq!(std::fs::read_to_string(folder.join("deck-version-1.json")).unwrap(), old);
         save(&store, pages(&store)).unwrap();
         assert!(std::fs::read_to_string(folder.join("deck.json")).unwrap().contains("\"version\": 4"));
@@ -747,6 +788,11 @@ mod tests {
         }
         deck.hold = 0;
         assert!(deck.check().unwrap_err().contains("hold"));
+        deck.hold = usual_hold();
+        for wrong in [[90, 75], [80, 80], [20, 80], [80, 120]] {
+            deck.limits = Limits { cpu: wrong, ..Limits::default() };
+            assert!(deck.check().unwrap_err().contains("temperature"), "{wrong:?}");
+        }
     }
 
     #[test]

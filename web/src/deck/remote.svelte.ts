@@ -5,7 +5,7 @@ import type { Action } from './actions.ts'
 import { Deck, type Outcome, type Page, type Pc, type Saved, type Theme, type Tile, type Wallpaper } from './deck.svelte.ts'
 import { unframed } from './cover.ts'
 import { Follow } from './follow.ts'
-import type { Gauge, Reading } from './gauges.ts'
+import type { Gauge, Limits, Reading } from './gauges.ts'
 import type { Keys } from './keys.ts'
 import { type Command, RemotePlayer } from './player.svelte.ts'
 import { Stats } from './stats.svelte.ts'
@@ -130,7 +130,7 @@ export class Remote implements Pc {
         // Also those of changes that aren't saved yet
         this.deck.automatic = Boolean(m.automatic)
         this.deck.actions = { ...this.deck.actions, ...(m.actions as Record<string, Action>) }
-        return this.receiveDeck({ pages: m.pages as Page[], wallpaper: m.wallpaper as Wallpaper, theme: m.theme as Theme, hold: m.hold as number })
+        return this.receiveDeck({ pages: m.pages as Page[], wallpaper: m.wallpaper as Wallpaper, theme: m.theme as Theme, hold: m.hold as number, limits: m.limits as Limits })
       case 'volume':
         this.toldVolume = m.volume as Volume | null
         return this.showVolume()
@@ -187,7 +187,7 @@ export class Remote implements Pc {
   }
 
   measured(tile: Tile) {
-    return this.stats.of(tile)
+    return this.stats.of(tile, this.deck.limits)
   }
 
   // ---- what is saved

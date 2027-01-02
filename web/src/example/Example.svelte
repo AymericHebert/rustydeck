@@ -4,6 +4,7 @@
   import App from '../deck/App.svelte'
   import Control from '../deck/Control.svelte'
   import { Deck, type Tile } from '../deck/deck.svelte.ts'
+  import { usual } from '../deck/gauges.ts'
   import { standard } from '../deck/wallpapers.ts'
   import { percent } from '../deck/format.ts'
   import Icon from '../deck/Icon.svelte'
@@ -12,7 +13,7 @@
 
   const deck = new Deck(pc, { mixer: true })
   deck.actions = actions
-  deck.load({ pages, wallpaper: standard, theme: 'system', hold: 1 })
+  deck.load({ pages, wallpaper: standard, theme: 'system', hold: 1, limits: usual })
   onMount(() => pc.start())
 
   /** Three quarters of a circle with radius 42. */

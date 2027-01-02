@@ -8,6 +8,7 @@ import type { Tools } from '../deck/tools.svelte.ts'
 import { onlyShows } from './desk.svelte.ts'
 import { build, type Found, look, templates } from './templates.ts'
 import { harmless, inspect } from './transfer.ts'
+import { usual } from '../deck/gauges.ts'
 import { standard } from '../deck/wallpapers.ts'
 
 let deck: Deck
@@ -23,7 +24,7 @@ const fits = () =>
 
 beforeEach(() => {
   deck = new Deck(pc)
-  deck.load({ pages: [build(template('Empty')).page], wallpaper: standard, theme: 'system', hold: 3 })
+  deck.load({ pages: [build(template('Empty')).page], wallpaper: standard, theme: 'system', hold: 3, limits: usual })
 })
 
 describe('templates', () => {

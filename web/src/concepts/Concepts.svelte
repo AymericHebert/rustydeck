@@ -22,7 +22,7 @@
   })
   const deck = new Deck(without)
   deck.actions = actions
-  deck.load({ pages, wallpaper: standard, theme: (document.documentElement.dataset.theme as 'light' | 'dark') ?? 'system', hold: 3 })
+  deck.load({ pages, wallpaper: standard, theme: (document.documentElement.dataset.theme as 'light' | 'dark') ?? 'system', hold: 3, limits: deck.limits })
   onMount(() => pc.start())
   onMount(() => voice.start())
 

@@ -1,6 +1,6 @@
 # Handoff
 
-**State:** Phase 4 works for the owner. Version 0.7.2 corrects the cover, has more colours and four designs for PC stats, and they haven't tried it yet. Phase 4b has not started.
+**State:** Phase 4 is complete. The owner tried 0.7.2: “Ok it works.” Version 0.7.3 adds only the limits for orange and red in Settings, as they asked, and they haven't tried that yet. Phase 4b has not started.
 
 ## What works
 
@@ -8,7 +8,7 @@ New in Phase 4:
 
 - **Music**, the concept Card, in every size of tile. Play, pause, next, previous and seek, through Windows, also while the PC is locked.
 - **PC stats** in four designs, with one to eight numbers on a tile: CPU, GPU, both temperatures, memory, GPU memory, download and upload. The CPU temperature comes from Argus or LibreHardwareMonitor.
-  A warm temperature turns orange and a hot one red. Fifteen colours for every tile.
+  A warm temperature turns orange and a hot one red, from the degrees in Settings. Fifteen colours for every tile.
 - **Pages that come up by themselves** with a program, and go away again. A lock in the dock.
 
 Since before: an iPad is set up, paired and removed. It uses the deck. Pages are built only on the PC, in one window at `/pc`:
@@ -93,8 +93,8 @@ Since before: an iPad is set up, paired and removed. It uses the deck. Pages are
 
 ## Exact next step
 
-1. The owner tries 0.7.2: a YouTube video on a music tile of 2 by 2, the colours, and the four designs. Fix what they find, and write the results in `docs/DECISIONS.md`.
-   Still not confirmed by them: the GPU numbers beside Task Manager, and a game in full screen. The iPad's Home Screen app leaves about 33 points black at the bottom. That was offered to them, not asked for.
+1. Ask whether the limits for orange and red in Settings work in 0.7.3, and write the answer in `docs/DECISIONS.md`.
+   Still not confirmed by the owner: the GPU numbers beside Task Manager, and a game in full screen. The iPad's Home Screen app leaves about 33 points black at the bottom. That was offered to them, not asked for.
 2. Start **Phase 4b, Discord**, only when the owner asks. It starts with a small test on their PC, before building anything. Flag plan changes first.
    - The concept **List** is in `web/src/concepts/`. The concepts are not part of the program. `npx vite build -c vite.concepts.ts --outDir <folder>` in `web` makes one file to look at.
      Take the folder, `concepts.html` and `vite.concepts.ts` away once the Discord widget is built.

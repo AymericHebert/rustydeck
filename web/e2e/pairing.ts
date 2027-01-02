@@ -90,7 +90,7 @@ try {
     await needsCode()
     await ipad.getByLabel('Code from the PC').fill('123456')
     await ipad.getByText('There is no code to use right now').waitFor()
-    for (const first of [{ type: 'run', n: 1, action: 'copy', confirmed: true }, { type: 'hello', key: '' }, { type: 'hello', key: 'x'.repeat(64) }, { type: 'save', pages: [], wallpaper: { ready: 'hills' }, theme: 'system', hold: 3, actions: {} }]) {
+    for (const first of [{ type: 'run', n: 1, action: 'copy', confirmed: true }, { type: 'hello', key: '' }, { type: 'hello', key: 'x'.repeat(64) }, { type: 'save', pages: [], wallpaper: { ready: 'hills' }, theme: 'system', hold: 3, limits: { cpu: [75, 90], gpu: [75, 85] }, actions: {} }]) {
       const { answers, closed } = await talk(ipad, [first, { type: 'run', n: 2, action: 'copy', confirmed: true }])
       assert.ok(closed)
       assert.ok(answers.every((a) => a.type === 'unpaired'), JSON.stringify(answers))

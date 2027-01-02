@@ -135,7 +135,10 @@
         <p class="soft">For the CPU temperature, rustydeck asks Argus or LibreHardwareMonitor. None of them tells it now.</p>
       {/if}
     </div>
-    {const hot = $derived(shown.flatMap((g) => { const about = gauges[g]; return 'hot' in about ? [`${about.part}: orange from ${about.hot[0]} °C, red from ${about.hot[1]} °C.`] : [] }))}
+    {const hot = $derived(shown.flatMap((g) => {
+      const about = gauges[g]
+      return 'limits' in about ? [`${about.part}: orange from ${deck.limits[about.limits][0]} °C, red from ${deck.limits[about.limits][1]} °C.`] : []
+    }))}
     {#if hot.length}
       <div class="part">
         <h3>Temperature</h3>
@@ -143,7 +146,10 @@
           <button type="button" aria-pressed={tile.heat !== false} onclick={() => turn('heat', true)}>Warns when hot</button>
           <button type="button" aria-pressed={tile.heat === false} onclick={() => turn('heat', false)}>Same colour</button>
         </div>
-        {#if tile.heat !== false}{#each hot as line (line)}<p class="soft">{line}</p>{/each}{/if}
+        {#if tile.heat !== false}
+          {#each hot as line (line)}<p class="soft">{line}</p>{/each}
+          <button type="button" class="push" onclick={() => (desk.view = 'settings')}>Change this in Settings</button>
+        {/if}
       </div>
     {/if}
   {/if}

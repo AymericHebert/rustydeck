@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { allGauges, type Gauge, type Look, looks, title } from '../src/deck/gauges.ts'
 import { pack } from '../src/deck/layout.ts'
 import { tones } from '../src/deck/tones.ts'
-import { Ipad, looksRight, pair, sideways } from './ipad.ts'
-import { folder, openBrowser, pretend, pretendArgus, start, step, stop } from './program.ts'
+import { Ipad, looksRight, pair, side, sideways } from './ipad.ts'
+import { folder, openBrowser, pictures, pretend, pretendArgus, start, step, stop } from './program.ts'
 
 await start()
 await stop()
@@ -61,6 +61,36 @@ try {
       assert.equal(await colour('warm', '.full'), await named('red'))
       assert.equal(await colour('square', '.stat-ring:nth-child(2) .inner.full'), await named('soft'))
     })
+  await step('the limits are changed in Settings, and the iPad follows', async () => {
+    const limits = () => JSON.parse(readFileSync(file, 'utf8')).limits
+    const saved = async (wanted: string) => {
+      for (let i = 0; JSON.stringify(limits()) !== wanted; i++) assert.ok(i < 80, `${JSON.stringify(limits())} is not ${wanted}`), await pc.waitForTimeout(50)
+    }
+    await side(pc).getByRole('button', { name: 'Settings', exact: true }).click()
+    const field = (name: string) => pc.getByLabel(name, { exact: true })
+    const type = async (name: string, value: string) => {
+      await field(name).fill(value)
+      await field(name).press('Enter')
+    }
+    const heat = (wanted: string) => ipad.tile('warm', 'Rings').locator(`.full[data-heat=${wanted}]`).waitFor()
+    await ipad.button('Rings').click()
+    await type('CPU: red from', '99')
+    await saved('{"cpu":[75,99],"gpu":[75,85]}')
+    if (pretend) await heat('warm')
+    await type('CPU: orange from', '95')
+    await saved('{"cpu":[95,99],"gpu":[75,85]}')
+    if (pretend) await heat('fine')
+    await type('GPU: red from', '60')
+    await saved('{"cpu":[95,99],"gpu":[59,60]}')
+    assert.equal(await field('GPU: orange from').inputValue(), '59')
+    await type('GPU: orange from', '')
+    assert.equal(await field('GPU: orange from').inputValue(), '59', 'nothing is no limit')
+    await pc.locator('section[aria-label="When a temperature is hot"]').scrollIntoViewIfNeeded()
+    await pc.screenshot({ path: `${pictures}/stats-settings.png` })
+    await side(pc).getByRole('button', { name: 'Rings', exact: true }).click()
+    await pc.locator('main header').getByRole('button', { name: 'Undo', exact: true }).click()
+    await saved('{"cpu":[95,99],"gpu":[75,85]}')
+  })
   assert.deepEqual(errors, [])
   console.log('all good')
 } finally {

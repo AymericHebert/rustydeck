@@ -4,7 +4,7 @@
 
 The owner tried version 0.7.0: “So the music works, the pc stat works and automatic pages also.” Later they confirmed that the CPU temperature shows up too.
 
-Three things came back. Version 0.7.2 has all of them, and the owner hasn't tried it yet. They never got 0.7.1, which had only the first two.
+Three things came back. Version 0.7.2 has all of them, and the owner tried it: “Ok it works.” They never got 0.7.1, which had only the first two.
 
 - **The picture of a YouTube video was cropped and lay over its title**, on a tile of 2 by 2. Safari let the picture grow out of its row, and Chromium didn't, so no check here saw it.
   Now every picture is shown whole, in its own shape. The fault was first made to happen in WebKit, the engine of Safari, on Linux, and is gone there in seven sizes of tile with three shapes of picture.
@@ -16,7 +16,8 @@ Three things came back. Version 0.7.2 has all of them, and the owner hasn't trie
 For the stats, decided while building:
 
 - **A tile shows one to eight numbers, in the order of the owner.** `gauges` in `deck.json` took the place of `gauge`. Tiles from before become Duo with one number. `deck.json` has version 4.
-- **Warm and hot** are 75 and 90 °C for the CPU, and 75 and 85 °C for the GPU. These are a guess at what is usual. On a tile filled with its colour, only Duo marks the heat, with a light pane.
+- **Warm and hot** are 75 and 90 °C for the CPU, and 75 and 85 °C for the GPU, until the owner changes them in Settings. They asked for that after 0.7.2, and it is in **version 0.7.3, which they haven't tried yet**.
+  It is one choice for all tiles, saved as `limits` in `deck.json`. Orange always comes before red: the other number gives way. A temperature counts as it is shown, so what reads 90 is 90. On a tile filled with its colour, only Duo marks the heat, with a light pane.
 - **A small tile shows only the first numbers** that fit. Rings has one ring for each part of the PC, with at most two numbers.
 - **In Lines, each line uses its whole height**, or a temperature would be flat. The lowest and highest number stand beside it if there is room.
 - **The ready-made page PC stats shows all four designs now.** The owner's own page stays as it was.
