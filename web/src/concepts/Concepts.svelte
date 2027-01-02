@@ -12,9 +12,17 @@
   import Spotify from './Spotify.svelte'
   import { voice } from './voice.svelte.ts'
 
-  const deck = new Deck(pc)
+  // Without the real tile for music, so that the concepts take its place
+  const without = new Proxy(pc, {
+    get(real, key) {
+      if (key === 'player') return undefined
+      const value: unknown = Reflect.get(real, key, real)
+      return typeof value === 'function' ? value.bind(real) : value
+    },
+  })
+  const deck = new Deck(without)
   deck.actions = actions
-  deck.load({ pages, wallpaper: standard, theme: (document.documentElement.dataset.theme as 'light' | 'dark') ?? 'system', hold: 3 })
+  deck.load({ pages, wallpaper: standard, theme: (document.documentElement.dataset.theme as 'light' | 'dark') ?? 'system', hold: 3, limits: deck.limits })
   onMount(() => pc.start())
   onMount(() => voice.start())
 
@@ -25,17 +33,17 @@
 </script>
 
 {#snippet extra(tile: Tile)}
-  {const { look, says, lines } = $derived(tile as Concept)}
-  {#if look === 'note'}
+  {const { design, says, lines } = $derived(tile as Concept)}
+  {#if design === 'note'}
     <div class="note">
       <strong>{tile.label}</strong>
       <p>{says}</p>
       {#each lines ?? [] as { sure, text } (text)}<span class={{ sure }}><Pic name={sure ? 'check-circle' : 'question'} />{text}</span>{/each}
     </div>
-  {:else if look === 'card' || look === 'poster' || look === 'library'}
-    <Spotify {look} />
-  {:else if look}
-    <Discord {look} />
+  {:else if design === 'card' || design === 'poster' || design === 'library'}
+    <Spotify look={design} />
+  {:else if design}
+    <Discord look={design} />
   {/if}
 {/snippet}
 

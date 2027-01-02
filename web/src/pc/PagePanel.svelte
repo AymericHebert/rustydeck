@@ -36,6 +36,14 @@
     </div>
   </div>
   <div class="part">
+    <h3>Comes up by itself</h3>
+    <p class="soft">{page.programs ? 'The iPad shows this page while one of these is in front on the PC.' : 'Link a game or a program. The iPad shows this page while it is in front on the PC.'}</p>
+    {#each page.programs ?? [] as file (file)}
+      <div class="linked"><Icon name="app-window" /><span>{file}</span><button type="button" class="tool" aria-label="Remove {file}" title="Remove" onclick={() => deck.unlinkProgram(file)}><Icon name="x" /></button></div>
+    {/each}
+    <button type="button" class="push" onclick={() => (desk.asking = { what: 'link' })}>Add a program…</button>
+  </div>
+  <div class="part">
     <h3>Size of the tiles</h3>
     <div class="segments">
       {#each sizes as [id, name] (id)}<button type="button" aria-pressed={(page.size ?? 'normal') === id} onclick={() => size(id)}>{name}</button>{/each}
@@ -69,5 +77,7 @@
 {/if}
 
 <style>
+  .linked { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; }
+  .linked span { min-width: 0; overflow-wrap: anywhere; }
   .hint { padding: 14px 16px; line-height: 1.45; }
 </style>

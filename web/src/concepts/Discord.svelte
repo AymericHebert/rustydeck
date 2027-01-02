@@ -67,7 +67,7 @@
           {#if open === p.id && person}
             <div class="v-volume">
               <Pic name="speaker-low" />
-              <Control class="across" label="How loud {p.name} is" value={person.volume} axis="sideways" set={(v) => (person.volume = v)}><i class="line" data-track></i></Control>
+              <Control class="across" label="How loud {p.name} is" value={person.volume} axis="sideways" set={(v) => (person.volume = v)}><i class="groove" data-track></i></Control>
               <span class="number">{percent(person.volume)}</span>
             </div>
           {/if}

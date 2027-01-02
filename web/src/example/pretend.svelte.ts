@@ -1,12 +1,13 @@
 // A pretend PC. Nothing here is real: it only moves, so that the deck can be tried.
 import type { Outcome, Pc, Tile, Tone } from '../deck/deck.svelte.ts'
+import { describe, MINUTE } from '../deck/gauges.ts'
+import type { Command, Player } from '../deck/player.svelte.ts'
 import copper from './covers/copper.svg'
 import signal from './covers/signal.svg'
 import tide from './covers/tide.svg'
 import { failing } from './plan.ts'
 
 export const MIC = 4
-const HISTORY = 40
 
 export const tracks = [
   { title: 'Low Tide', artist: 'Marble Arcade', cover: tide, length: 214 },
@@ -31,7 +32,7 @@ const wander = (from: number, { usual, swing, max }: (typeof gauges)[Gauge]) =>
 
 function history(gauge: (typeof gauges)[Gauge]) {
   const values = [gauge.usual]
-  while (values.length < HISTORY) values.push(wander(values.at(-1)!, gauge))
+  while (values.length < MINUTE) values.push(wander(values.at(-1)!, gauge))
   return values
 }
 
@@ -104,9 +105,14 @@ class Pretend implements Pc {
     else this.channelOf(id).volume = value
   }
 
-  readGauge(gauge: Gauge) {
-    return { ...gauges[gauge], values: this.stats[gauge], value: Math.round(this.stats[gauge].at(-1)!) }
+  /** These tiles have the names of what they measure. */
+  measured({ id }: Tile) {
+    const past = this.stats[id as Gauge]
+    const about = gauges[id as Gauge]
+    return [describe(id, { ...about, part: about.name, what: 'Usage', icon: 'pulse', tone: 'plain' }, past, { value: Math.round(past.at(-1)!) })]
   }
+
+  readonly player: Player = pretendPlayer(this)
 
   start() {
     const levels = setInterval(() => {
@@ -130,10 +136,23 @@ class Pretend implements Pc {
   }
 }
 
-export const pc = new Pretend()
-
-/** A line through the values, in a 100 by 100 box. With `filled`, closed along the bottom. */
-export function graph(values: number[], max: number, filled = false) {
-  const points = values.map((v, i) => `${((i / (values.length - 1)) * 100).toFixed(1)} ${(100 - (v / max) * 100).toFixed(1)}`)
-  return `M${points.join('L')}${filled ? 'V100H0Z' : ''}`
+function pretendPlayer(pc: Pretend): Player {
+  const can = { toggle: true, next: true, previous: true, seek: true }
+  return {
+    get song() {
+      return { ...pc.song, playing: pc.playing, can }
+    },
+    get cover() {
+      return pc.song.cover
+    },
+    position: () => pc.position,
+    async do(command: Command) {
+      if (command.what === 'seek') pc.position = command.to
+      else if (command.what === 'next' || command.what === 'previous') pc.skip(command.what === 'next' ? 1 : -1)
+      else pc.playing = command.what === 'play'
+      return { ok: true }
+    },
+  }
 }
+
+export const pc = new Pretend()

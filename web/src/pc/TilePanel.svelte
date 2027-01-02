@@ -2,14 +2,15 @@
   // What can be changed about the chosen tile.
   import { type Background, type Gesture, least, tones } from '../deck/deck.svelte.ts'
   import Icon from '../deck/Icon.svelte'
-  import type { Desk } from './desk.svelte.ts'
+  import { allGauges, type Gauge, gauges, type Look, looks, title } from '../deck/gauges.ts'
+  import { type Desk, onlyShows } from './desk.svelte.ts'
   import { gestures as names } from './transfer.ts'
   import Typed from './Typed.svelte'
 
   const { desk }: { desk: Desk } = $props()
   const deck = $derived(desk.deck)
 
-  const kinds = { button: 'Tile', toggle: 'Mute switch', slider: 'Volume slider', clock: 'Clock', voice: 'Discord call', folder: 'Folder' } as Record<string, string>
+  const kinds = { button: 'Tile', toggle: 'Mute switch', slider: 'Volume slider', clock: 'Clock', folder: 'Folder', stat: 'PC stat', media: 'Now playing', voice: 'Discord call' } as Record<string, string>
   const backgrounds: [Background, string][] = [['glass', 'Glass'], ['colour', 'Colour'], ['picture', 'Picture']]
   const tile = $derived(deck.tile)
   const spot = $derived(deck.current && tile && !deck.folder ? deck.layout(deck.current)[tile.id] : undefined)
@@ -17,7 +18,7 @@
 
   /** A tap on a folder opens it, and dragging moves a slider. */
   const gestures = $derived.by((): Gesture[] => {
-    if (tile?.kind === 'clock' || tile?.kind === 'voice') return []
+    if (!tile || onlyShows(tile)) return []
     if (tile?.kind === 'slider') return ['tap', 'hold']
     return tile?.kind === 'folder' || tile?.kind === 'toggle' ? ['hold', 'up', 'down'] : ['tap', 'hold', 'up', 'down']
   })
@@ -26,6 +27,37 @@
     deck.remember()
     what()
   }
+
+  // Only for finding out what this PC tells
+  const isStat = $derived(tile?.kind === 'stat')
+  $effect(() => (isStat ? desk.measure(allGauges) : undefined))
+
+  const cards: [string, number, number][] = [['Wide', 4, 2], ['Square', 2, 2], ['Strip', 2, 1]]
+
+  /** A name, icon and colour that the owner hasn't changed come along. */
+  function show(shown: Gauge[], look: Look) {
+    if (!tile?.gauges || !shown.length) return
+    const [old, now] = [gauges[tile.gauges[0]!], gauges[shown[0]!]]
+    const named = tile.label !== title(tile.gauges, tile.look)
+    change(() => {
+      if (!named) tile.label = title(shown, look)
+      if (tile.tone === old.tone) tile.tone = now.tone
+      tile.icon = now.icon
+      tile.gauges = shown
+      if (look === 'duo') delete tile.look
+      else tile.look = look
+    })
+  }
+  const pick = (gauge: Gauge) => show(tile!.gauges!.includes(gauge) ? tile!.gauges!.filter((g) => g !== gauge) : [...tile!.gauges!, gauge], tile!.look ?? 'duo')
+  const called = (gauge: Gauge) => (gauges[gauge].what === 'Usage' ? `${gauges[gauge].name} usage` : gauges[gauge].name)
+  /** Both are on, unless the tile says no */
+  function turn(what: 'graph' | 'heat', on: boolean) {
+    change(() => {
+      if (on) delete tile![what]
+      else tile![what] = false
+    })
+  }
+
   function resize(input: HTMLInputElement, side: 'w' | 'h') {
     if (!tile || !spot) return
     const wanted = Math.round(input.valueAsNumber)
@@ -48,6 +80,13 @@
         </button>
       </div>
     {/if}
+    {#if tile.kind === 'media' && spot}
+      <div class="segments" role="group" aria-label="Shape">
+        {#each cards as [name, w, h] (name)}
+          <button type="button" aria-pressed={spot.w === w && spot.h === h} onclick={() => desk.room(deck.resize(tile.id, w, h))}>{name}</button>
+        {/each}
+      </div>
+    {/if}
     {#if spot}
       {const small = $derived(least(tile.kind))}
       <div class="pair">
@@ -61,6 +100,59 @@
     {/if}
   </div>
 
+  {#if tile.gauges}
+    {const shown = $derived(tile.gauges)}
+    {const look = $derived(tile.look ?? 'duo')}
+    <div class="part">
+      <h3>Design</h3>
+      <div class="segments" role="group" aria-label="Design">
+        {#each Object.entries(looks) as [id, name] (id)}<button type="button" aria-pressed={look === id} onclick={() => show(shown, id as Look)}>{name}</button>{/each}
+      </div>
+      {#if look === 'duo'}
+        <div class="segments" role="group" aria-label="Graph">
+          <button type="button" aria-pressed={tile.graph !== false} onclick={() => turn('graph', true)}>With a graph</button>
+          <button type="button" aria-pressed={tile.graph === false} onclick={() => turn('graph', false)}>Only numbers</button>
+        </div>
+      {/if}
+    </div>
+    <div class="part">
+      <h3>What it shows, in the order you click</h3>
+      <div class="picks" role="group" aria-label="What it shows">
+        {#each allGauges as gauge (gauge)}
+          {const place = $derived(shown.indexOf(gauge) + 1)}
+          <button
+            type="button"
+            aria-label={called(gauge)}
+            aria-pressed={place > 0}
+            disabled={!place && desk.tells(gauge) === false}
+            title={desk.tells(gauge) === false ? "This PC doesn't tell it" : place && shown.length === 1 ? 'A tile shows at least one' : undefined}
+            onclick={() => pick(gauge)}
+          ><i>{place || ''}</i>{called(gauge)}</button>
+        {/each}
+      </div>
+      <p class="soft">{look === 'duo' ? 'Number 1 is the large one.' : look === 'rings' ? 'Each part of the PC gets a ring, and a second one inside.' : ''} A small tile shows only the first ones.</p>
+      {#if desk.tells('cpu-temperature') === false}
+        <p class="soft">For the CPU temperature, rustydeck asks Argus or LibreHardwareMonitor. None of them tells it now.</p>
+      {/if}
+    </div>
+    {const hot = $derived(shown.flatMap((g) => {
+      const about = gauges[g]
+      return 'limits' in about ? [`${about.part}: orange from ${deck.limits[about.limits][0]} °C, red from ${deck.limits[about.limits][1]} °C.`] : []
+    }))}
+    {#if hot.length}
+      <div class="part">
+        <h3>Temperature</h3>
+        <div class="segments" role="group" aria-label="Temperature">
+          <button type="button" aria-pressed={tile.heat !== false} onclick={() => turn('heat', true)}>Warns when hot</button>
+          <button type="button" aria-pressed={tile.heat === false} onclick={() => turn('heat', false)}>Same colour</button>
+        </div>
+        {#if tile.heat !== false}
+          {#each hot as line (line)}<p class="soft">{line}</p>{/each}
+          <button type="button" class="push" onclick={() => (desk.view = 'settings')}>Change this in Settings</button>
+        {/if}
+      </div>
+    {/if}
+  {/if}
   {#if gestures.length}
     <div class="part">
       <h3>What it does</h3>
@@ -87,7 +179,7 @@
       <span>Colour</span>
       <div class="swatches">
         {#each tones as tone (tone)}
-          <button type="button" class="swatch" data-tone={tone} aria-label={tone} title={tone} aria-pressed={tile.tone === tone} onclick={() => change(() => (tile.tone = tone))}></button>
+          <button type="button" class="swatch" data-tone={tone} aria-label={tone} title={tone === 'plain' ? 'black or white' : tone} aria-pressed={tile.tone === tone} onclick={() => change(() => (tile.tone = tone))}></button>
         {/each}
       </div>
     </div>
@@ -119,8 +211,15 @@
 
 <style>
   .size { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
-  .swatches { display: flex; justify-content: space-between; }
-  .swatch { width: 22px; height: 22px; border-radius: 50%; background: var(--tone); }
+  .picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .picks button { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--control); text-align: left; white-space: nowrap; }
+  .picks button:hover:enabled { background: var(--hover); }
+  .picks button:disabled { opacity: 0.45; }
+  .picks i { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line); font-style: normal; font-size: 11px; font-weight: 600; }
+  .picks [aria-pressed='true'] { border-color: var(--ink); }
+  .picks [aria-pressed='true'] i { background: var(--ink); color: var(--ink-inverse); }
+  .swatches { display: grid; grid-template-columns: repeat(5, 24px); justify-content: space-between; gap: 10px 0; }
+  .swatch { width: 24px; height: 24px; border-radius: 50%; background: var(--tone); }
   .swatch[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--ink); }
   .deeds { border: 1px solid var(--line); border-radius: 6px; background: var(--control); overflow: hidden; }
   .deeds button { display: grid; grid-template-columns: 84px 1fr; gap: 8px; align-items: center; width: 100%; min-height: 34px; padding: 6px 10px; text-align: left; }

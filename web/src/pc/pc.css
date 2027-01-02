@@ -8,6 +8,8 @@
   --hover: light-dark(rgb(0 0 0 / 0.055), rgb(255 255 255 / 0.09));
   --line: light-dark(rgb(0 0 0 / 0.11), rgb(255 255 255 / 0.1));
 }
+/* A window smaller than this can be scrolled sideways */
+body { overflow-x: auto; }
 .window {
   --text-small: 12px;
   --text: 14px;
@@ -28,14 +30,14 @@
   display: grid;
   grid-template: minmax(0, 1fr) / 228px minmax(0, 1fr);
   height: 100%;
-  min-width: 860px;
+  min-width: 600px;
   overflow: clip;
   color: var(--ink);
   background: var(--around);
   font: 450 var(--text)/1.35 var(--font);
   cursor: default;
 }
-.window.with-panel { grid-template-columns: 228px minmax(0, 1fr) 296px; }
+.window.with-panel { min-width: 860px; grid-template-columns: 228px minmax(0, 1fr) 296px; }
 .window > .behind { position: absolute; inset: -80px; filter: blur(50px); }
 .window > :is(.side, main, .panel) { position: relative; min-width: 0; min-height: 0; }
 .window :focus-visible { outline: 2px solid var(--coral); outline-offset: 1px; }

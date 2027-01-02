@@ -17,10 +17,14 @@ use crate::keys;
 
 /// A window that is nothing but a text field. Its title is its text.
 fn text_field() -> HWND {
+    window(WS_OVERLAPPEDWINDOW | WS_VISIBLE)
+}
+
+fn window(style: WINDOW_STYLE) -> HWND {
     let (give, take) = mpsc::channel();
     std::thread::spawn(move || unsafe {
         let program = GetModuleHandleW(None).unwrap();
-        let style = WS_OVERLAPPEDWINDOW | WS_VISIBLE | WINDOW_STYLE(ES_MULTILINE as u32);
+        let style = style | WINDOW_STYLE(ES_MULTILINE as u32);
         let window =
             CreateWindowExW(WINDOW_EX_STYLE(0), w!("EDIT"), w!("old"), style, 50, 50, 500, 300, None, None, Some(program.into()), None);
         give.send(window.unwrap().0 as isize).unwrap();
@@ -83,9 +87,20 @@ fn keys_text_and_windows() {
     close(window);
     close(field);
 
+    the_program_in_front(&program);
     shortcut_window();
     file_window();
     a_program_from_the_start_menu(&program);
+}
+
+fn the_program_in_front(own: &str) {
+    let field = text_field();
+    assert_eq!(bring_to_front(own), Ok(true));
+    assert_eq!(program_in_front().as_deref(), Some(own));
+    assert!(open_programs().iter().any(|p| p.file == own), "{:?}", open_programs());
+    assert!(running(own).is_some_and(|path| path.is_absolute()));
+    assert_eq!(running("nothing-here.exe"), None);
+    close(field);
 }
 
 fn title_in_front() -> String {
@@ -192,4 +207,141 @@ fn volume_goes_where_it_is_put() {
     set_volume(before.level).unwrap();
     set_muted(before.muted).unwrap();
     assert_eq!((now.level, now.muted), (0.35, !before.muted));
+}
+
+#[test]
+fn how_busy_the_pc_is() {
+    use crate::stats::Gauge::*;
+    let wanted = [Cpu, Memory, Gpu, GpuTemperature, GpuMemory, Download, Upload].into();
+    let mut meter = Meter::new();
+    let start = Instant::now();
+    meter.read(&wanted);
+    println!("the first look takes {:?}", start.elapsed());
+    std::thread::sleep(Duration::from_secs(1));
+    let start = Instant::now();
+    let found = meter.read(&wanted);
+    println!("the second look takes {:?}: {found:?}", start.elapsed());
+    let cpu = found[&Cpu].unwrap();
+    assert!((0.0..=100.0).contains(&cpu.value));
+    let memory = found[&Memory].unwrap();
+    assert!(memory.value > 0.1 && memory.value < memory.max.unwrap());
+    // GitHub's PCs have no graphics card, and Wine has no counters
+    for gauge in [Gpu, GpuTemperature, GpuMemory, Download, Upload] {
+        match found[&gauge] {
+            None => println!("SKIPPED: this PC doesn't tell {gauge:?}"),
+            Some(reading) => assert!(reading.value >= 0.0 && reading.max.is_none_or(|max| reading.value <= max), "{gauge:?}"),
+        }
+    }
+}
+
+/// A music program of its own, as Windows sees it.
+mod music {
+    use std::sync::{Arc, Mutex};
+
+    use windows::Foundation::{TimeSpan, TypedEventHandler};
+    use windows::Media::{
+        MediaPlaybackStatus, MediaPlaybackType, SystemMediaTransportControls, SystemMediaTransportControlsTimelineProperties,
+    };
+    use windows::Storage::Streams::{DataWriter, InMemoryRandomAccessStream, RandomAccessStreamReference};
+    use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+    use windows::Win32::System::WinRT::ISystemMediaTransportControlsInterop;
+    use windows::core::{Result, h};
+
+    use super::*;
+    use crate::media::Command;
+
+    fn seconds(seconds: i64) -> TimeSpan {
+        TimeSpan { duration: seconds * 10_000_000 }
+    }
+
+    fn start(window: HWND, cover: &[u8], heard: &Arc<Mutex<Vec<String>>>) -> Result<SystemMediaTransportControls> {
+        let interop = windows::core::factory::<SystemMediaTransportControls, ISystemMediaTransportControlsInterop>()?;
+        let controls: SystemMediaTransportControls = unsafe { interop.GetForWindow(window) }?;
+        controls.SetIsEnabled(true)?;
+        controls.SetIsPlayEnabled(true)?;
+        controls.SetIsPauseEnabled(true)?;
+        controls.SetIsNextEnabled(true)?;
+        let hear = heard.clone();
+        controls.ButtonPressed(&TypedEventHandler::new(
+            move |_, pressed: windows::core::Ref<'_, windows::Media::SystemMediaTransportControlsButtonPressedEventArgs>| {
+                hear.lock().unwrap().push(format!("{:?}", pressed.ok()?.Button()?));
+                Ok(())
+            },
+        ))?;
+        let hear = heard.clone();
+        controls.PlaybackPositionChangeRequested(&TypedEventHandler::new(
+            move |_, asked: windows::core::Ref<'_, windows::Media::PlaybackPositionChangeRequestedEventArgs>| {
+                hear.lock().unwrap().push(format!("to {}", asked.ok()?.RequestedPlaybackPosition()?.duration / 10_000_000));
+                Ok(())
+            },
+        ))?;
+        let stream = InMemoryRandomAccessStream::new()?;
+        let writer = DataWriter::CreateDataWriter(&stream)?;
+        writer.WriteBytes(cover)?;
+        writer.StoreAsync()?.join()?;
+        let shown = controls.DisplayUpdater()?;
+        shown.SetType(MediaPlaybackType::Music)?;
+        shown.MusicProperties()?.SetTitle(h!("Test song é"))?;
+        shown.MusicProperties()?.SetArtist(h!("Test artist"))?;
+        shown.SetThumbnail(&RandomAccessStreamReference::CreateFromStream(&stream)?)?;
+        shown.Update()?;
+        controls.SetPlaybackStatus(MediaPlaybackStatus::Playing)?;
+        let times = SystemMediaTransportControlsTimelineProperties::new()?;
+        times.SetStartTime(seconds(0))?;
+        times.SetMinSeekTime(seconds(0))?;
+        times.SetPosition(seconds(30))?;
+        times.SetMaxSeekTime(seconds(200))?;
+        times.SetEndTime(seconds(200))?;
+        controls.UpdateTimelineProperties(&times)?;
+        Ok(controls)
+    }
+
+    #[test]
+    fn what_plays_is_read_and_moved() {
+        let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+        // Not visible, because another test types at the same time
+        let window = window(WS_OVERLAPPEDWINDOW);
+        let cover = include_bytes!("../../../assets/icon/web-192.png");
+        let heard = Arc::default();
+        // Wine has none of this
+        let controls = match start(window, cover, &heard) {
+            Ok(controls) => controls,
+            Err(e) => return println!("SKIPPED: no music in this Windows: {e}"),
+        };
+        let mut player = Player::new();
+        let begin = Instant::now();
+        let song = loop {
+            match player.song() {
+                Some(song) if song.title == "Test song é" && song.length.is_some() => break song,
+                other if begin.elapsed() > Duration::from_secs(10) => return println!("SKIPPED: Windows doesn't show the song: {other:?}"),
+                _ => std::thread::sleep(Duration::from_millis(100)),
+            }
+        };
+        println!("{song:?}");
+        assert_eq!((song.artist.as_str(), song.playing, song.length), ("Test artist", true, Some(200.0)));
+        assert!((30.0..45.0).contains(&song.position), "{}", song.position);
+        assert!(song.can.toggle && song.can.next && !song.can.previous && song.can.seek);
+        assert_eq!(imagesize::blob_size(&player.cover().unwrap()).unwrap().width, 192);
+
+        for (command, expected) in [
+            (Command::Pause, "SystemMediaTransportControlsButton(1)"),
+            (Command::Next, "SystemMediaTransportControlsButton(6)"),
+            (Command::Seek { to: 90.0 }, "to 90"),
+        ] {
+            assert_eq!(play(command), Ok(()));
+            let begin = Instant::now();
+            while heard.lock().unwrap().last().map(String::as_str) != Some(expected) {
+                assert!(begin.elapsed() < Duration::from_secs(5), "{command:?} gave {:?}", heard.lock().unwrap());
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+        controls.SetPlaybackStatus(MediaPlaybackStatus::Paused).unwrap();
+        let begin = Instant::now();
+        while player.song().is_none_or(|s| s.playing) {
+            assert!(begin.elapsed() < Duration::from_secs(5), "it still plays");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        controls.SetIsEnabled(false).unwrap();
+        close(window);
+    }
 }

@@ -18,6 +18,7 @@ that is on, a value, a result. Everything else is ink on glass. If a page looks 
 | `--chosen`, `--field`, `--track`, `--edge` | The current page; buttons and fields; the empty part of a slider; the thin line around a pane |
 | `--coral` Game, `--blue` Chat, `--violet` Media, `--green` Aux, `--pink` Mic | The mixer channels, the same as in rustymix. Tiles can use them too |
 | `--teal`, `--danger` | Volume and master; failures and Delete |
+| `--grey`, `--red`, `--orange`, `--yellow`, `--lime`, `--indigo`, `--magenta`, `--brown` | Only for tiles, to choose from. White can be read on each light value, and ink on each dark one (at least 4.5 to 1) |
 | `--around` | Before a wallpaper is there. The wallpapers have their own colours, in `web/src/deck/wallpapers.ts` |
 
 Every colour has a light and a dark value, through `light-dark()`. Colours are deeper on light and brighter on dark, as in rustymix.
@@ -49,7 +50,7 @@ another one. A new one fades in over the old one.
 
 ## Tiles
 
-Stat, dial, now playing and mixer channel are only on the example page so far, at `/example`.
+Dial and mixer channel are only on the example page so far, at `/example`.
 
 | Kind | Look |
 |---|---|
@@ -57,11 +58,21 @@ Stat, dial, now playing and mixer channel are only on the example page so far, a
 | Toggle | A button with a switch. The icon turns grey when off |
 | Slider, mixer channel | rustymix's slider: number, thin rail, white pill, label. Grey and "Off" when muted |
 | Dial | Three quarters of a ring, with the number in the middle |
-| Stat | Name, number with a small unit, and a line with a light fill below it |
-| Now playing | The cover, with a blurred copy of it tinting the whole tile. Cover on the left, or on top when the tile is tall |
+| Now playing | The concept **Card**: the cover, with a blurred copy of it tinting the whole tile. See below |
+| PC stat | One of four designs. **Duo**: a large number over its last minute, the others as chips. **Rings**: one for each part of the PC, usage outside and temperature inside. **Bars**: a list. **Lines**: the last minute of each number, one above the other, never two scales in one graph. Only a temperature changes colour: `--orange` when warm, `--red` when hot, from the degrees in Settings. The newest is on the right, and a dash stands where there is no number |
 | Clock | Thin digits and the date |
 | Discord call | **Strip**: the channel and the server, faces with names, then Mute, Deafen and Leave. Shows what fits: one wide row, a small stack of faces with Mute only, or faces in rows when it is two or more high. People who don't fit are behind “+5” |
 | Folder | Small pictures of what is inside. Opens as a pane in the middle while the page behind it fades |
+
+**Now playing** fits itself to its tile. The owner chose these three:
+
+| Shape | What is on it |
+|---|---|
+| Wide (4 by 2) | Cover on the left; song, seek bar with times, and the buttons on the right |
+| Square (2 by 2) | Cover on top, song and buttons below. A taller one has the seek bar too |
+| Strip (2 by 1) | Small cover, song, play and next. A longer one has “previous” too |
+
+“Nothing is playing” stands there otherwise. Without a length, such as for a live stream, there is no seek bar. What a program doesn't allow is pale.
 
 **Background:** glass is the normal one. A tile can also be filled with its colour, and then everything on it is in `--ink-inverse`, or with its own picture,
 and then the label is white on a shadow. Both are for a few tiles that matter most, such as the microphone in the Gaming Deck.
@@ -82,6 +93,10 @@ say why and what to do. The tile has no colour or background to choose, because 
   size while the contents change, and they scroll between the title and the buttons.
 - **A sentence below the pages**, when a reason doesn't fit on a tile. It leaves by itself.
 - **No connection:** the tiles turn paler, and the bar says “Looking for your PC…”.
+
+## The dock
+
+The pages, and at the end a **lock**, only if a page comes up by itself with a program. Open: pages change by themselves. Closed and pale behind: this page stays. A sentence says so after each tap.
 
 ## Other pages
 
@@ -132,4 +147,6 @@ window, whatever its size, and nothing floats.
 | `.field`, `.segments` | Something to type or to choose from a list; two or three choices that exclude each other |
 | `.chip` | One of a few choices in a dialog. In ink when chosen |
 | `.part` | A block in the right column, with a line below it |
-| `.group` | A block in iPads and Settings |
+| `.group` | A block in iPads |
+| `.card` in `Settings.svelte` | A block in Settings: an icon, a name and one line about it, and what is chosen beside or below it. It follows its own width with `@container`, never that of the window |
+| `Miniature.svelte` | The owner's page, or this window, as a small picture. For choosing how something looks |

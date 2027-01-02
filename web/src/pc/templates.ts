@@ -1,6 +1,7 @@
 // Ready-made pages to start from. The first two use the owner's own programs. The others use only what every Windows 11 PC understands.
 import { type Action, type Content, menu, needsYes, suggest } from '../deck/actions.ts'
 import { type Background, type Gesture, newId, type Page, type Tile, type Tone, tall } from '../deck/deck.svelte.ts'
+import { allGauges, type Gauge, gauges, type Look, title } from '../deck/gauges.ts'
 import { draw, pack } from '../deck/layout.ts'
 import type { Tools } from '../deck/tools.svelte.ts'
 import { forTile, shrink } from './pictures.ts'
@@ -24,6 +25,9 @@ interface Plan {
   tone?: Tone
   background?: Background
   kind?: Tile['kind']
+  /** Without those that this PC doesn't tell, and left out if none are left */
+  gauges?: Gauge[]
+  look?: Look
   does?: Does
   /** Left out if this PC doesn't have it */
   needs?: App
@@ -52,6 +56,8 @@ const go = (app: App): Content => ({ do: 'switch', program: programs[app].window
 const open = (target: string): Content => ({ do: 'open', target })
 const inZen = (shortcut: string): Content => ({ do: 'macro', steps: [go('zen'), keys(shortcut)] })
 const volume: Plan = { kind: 'slider', label: 'Volume', icon: 'speaker-high', tone: 'teal', does: { tap: system('mute') } }
+
+const stat = (look: Look, ...shown: Gauge[]): Plan => ({ kind: 'stat', look, gauges: shown, label: title(shown, look), icon: gauges[shown[0]!].icon, tone: gauges[shown[0]!].tone })
 
 /** Keys that no game and no keyboard uses. Discord has to be told once. */
 const muteKey = 'F13'
@@ -177,18 +183,34 @@ export const templates: Template[] = [
   {
     name: 'Music',
     icon: 'music-notes',
-    about: 'Play, skip and volume',
+    about: 'What plays now, with its cover, and the volume',
     rows: [
-      'pr pl pl ne vo mu .. ..',
-      '.. pl pl .. vo st .. ..',
+      'np np np np vo mu .. ..',
+      'np np np np vo st .. ..',
     ],
     tiles: {
-      pr: key('Previous', 'skip-back', 'PreviousTrack'),
-      pl: key('Play or pause', 'play-pause', 'PlayPause', 'violet'),
-      ne: key('Next', 'skip-forward', 'NextTrack'),
+      np: { kind: 'media', label: 'Now playing', icon: 'music-notes' },
       vo: { kind: 'slider', label: 'Volume', icon: 'speaker-high', tone: 'teal', does: { tap: system('mute') } },
       mu: { kind: 'toggle', label: 'Sound', icon: 'speaker-high', tone: 'teal', does: { tap: system('mute') } },
       st: key('Stop', 'stop', 'StopMedia'),
+    },
+  },
+  {
+    name: 'PC stats',
+    icon: 'pulse',
+    about: 'How busy, how warm and how full your PC is',
+    rows: [
+      'cp cp gp gp ri ri ri ri',
+      'cp cp gp gp ri ri ri ri',
+      'al al al al ne ne ne ne',
+      'al al al al ne ne ne ne',
+    ],
+    tiles: {
+      cp: stat('duo', 'cpu', 'cpu-temperature'),
+      gp: stat('duo', 'gpu', 'gpu-temperature', 'gpu-memory'),
+      ri: stat('rings', 'gpu', 'gpu-temperature', 'cpu', 'cpu-temperature', 'memory'),
+      al: { ...stat('bars', ...allGauges), tone: 'violet' },
+      ne: stat('lines', 'download', 'upload'),
     },
   },
   {
@@ -329,9 +351,11 @@ function fill(content: Content, found: Found): Content | null {
   return content
 }
 
-export function build({ name, icon, rows, tiles }: Template, found: Found = {}): { page: Page; actions: Record<string, Action> } {
+/** `without` are the stats that this PC doesn't tell. */
+export function build({ name, icon, rows, tiles }: Template, found: Found = {}, without: Gauge[] = []): { page: Page; actions: Record<string, Action> } {
   const actions: Record<string, Action> = {}
-  const here = ({ app, needs }: Plan) => [app, needs].every((a) => !a || found[a])
+  const told = (shown: Gauge[]) => shown.filter((g) => !without.includes(g))
+  const here = ({ app, needs, gauges: shown }: Plan) => [app, needs].every((a) => !a || found[a]) && (!shown || told(shown).length > 0)
   const act = (content: Content, label: string): string | undefined => {
     const real = fill(content, found)
     if (!real) return
@@ -342,10 +366,12 @@ export function build({ name, icon, rows, tiles }: Template, found: Found = {}):
     actions[id] = { name, confirm: needsYes(real), ...real }
     return id
   }
-  const make = (id: string, { kind = 'button', label, icon, tone = 'plain', background, does = {}, app, inside }: Plan): Tile => {
+  const make = (id: string, { kind = 'button', label, icon, tone = 'plain', background, does = {}, app, inside, gauges: shown, look }: Plan): Tile => {
     const picture = app && found[app]?.picture
     return {
       id, kind, label, icon, tone,
+      ...(shown && { gauges: told(shown) }),
+      ...(look && look !== 'duo' && { look }),
       ...(background && { background }),
       ...(picture && { picture }),
       does: Object.fromEntries(Object.entries(does).flatMap(([gesture, content]) => {

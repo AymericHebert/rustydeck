@@ -2,7 +2,7 @@
 import { type Action, explain, needsYes } from '../deck/actions.ts'
 import type { Deck, Gesture, Page, Tile } from '../deck/deck.svelte.ts'
 
-const VERSION = 3
+const VERSION = 5
 
 const asText = (blob: Blob) =>
   new Promise<string>((done, fail) => {
@@ -53,5 +53,5 @@ export const withQuestions = (actions: Record<string, Action>): Record<string, A
 /** Pages that look the same, but do nothing. */
 export const harmless = (pages: Page[]) => {
   const empty = (tile: Tile): Tile => ({ ...tile, does: {}, ...(tile.inside && { inside: tile.inside.map(empty) }) })
-  return pages.map((p) => ({ ...p, tiles: p.tiles.map(empty) }))
+  return pages.map(({ programs: _programs, ...p }) => ({ ...p, tiles: p.tiles.map(empty) }))
 }

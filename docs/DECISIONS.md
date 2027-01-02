@@ -2,7 +2,9 @@
 
 ## Phase 4b
 
-Started before Phase 4, because the owner asked for it.
+**What went wrong:** this phase was started from `main`, with version 0.6.3. Phase 4, versions 0.7.0 to 0.7.4, was finished by then, but only on its own branch, `claude/kind-brahmagupta-daxfzt`, without a pull request. Nobody looked
+there, although the owner's request already named what Phase 4 had written. So the first build with the strip had no music, no stats and no pages that come up by themselves, and was called 0.7.0, like an older one. The owner noticed at
+once. That build also didn't know `deck.json` of 0.7.4, put it aside as `unreadable-1-deck.json`, and showed the starter pages. **Version 0.8.0 has both phases**, and rule 7 of the plan now says where to look first.
 
 ### Decided by the owner before building
 
@@ -87,7 +89,7 @@ Nobody asked the owner about these. They can be changed.
 - **The time in the call** shows only if rustydeck saw the owner join. Discord doesn't tell it.
 - **While deafened, both keys are on.** Mute then turns both off, as in Discord.
 - **More than fits:** the last face becomes “+5”, and opens everybody's loudness. In the small size, a tap on the faces does that, because they are too close together.
-- **`deck.json` and exported files have version 3.** Nothing else in them changed. The file from before is kept as `deck-version-2.json`.
+- **`deck.json` and exported files have version 5.** Nothing else in them changed. The file from before is kept beside it, such as `deck-version-4.json`.
 - **A new tile takes the widest place that is free**, from 6 places down to 2.
 
 **To know:** Discord's documentation says that it takes back what a program changed when that program disconnects. So whoever mutes with the strip and then quits rustydeck may be heard again. Settings says so. It also says that only
@@ -103,8 +105,73 @@ one program at a time can change the voice settings, so the strip can fail besid
 | Locking the keys | Real Windows |
 | The strip in five sizes, light and dark, sideways and upright | The same pictures, looked at by eye on Linux |
 
-**Not tried anywhere, so the owner's test is the first time:** rustydeck 0.7.0 with the real Discord; people's real pictures; groups; more than two people in a real call; closing the real Discord;
+**Not tried anywhere, so the owner's test is the first time:** rustydeck 0.8.0 with the real Discord; people's real pictures; groups; more than two people in a real call; closing the real Discord;
 what happens to the mute when rustydeck quits; the strip on a real iPad.
+
+## Phase 4
+
+The owner tried version 0.7.0: “So the music works, the pc stat works and automatic pages also.” Later they confirmed that the CPU temperature shows up too.
+
+Three things came back. Version 0.7.2 has all of them, and the owner tried it: “Ok it works.” They never got 0.7.1, which had only the first two.
+
+- **The picture of a YouTube video was cropped and lay over its title**, on a tile of 2 by 2. Safari let the picture grow out of its row, and Chromium didn't, so no check here saw it.
+  Now every picture is shown whole, in its own shape. The fault was first made to happen in WebKit, the engine of Safari, on Linux, and is gone there in seven sizes of tile with three shapes of picture.
+- **“More color options”**: eight more, so fifteen.
+- **“Could we make the stat widget different? Maybe add more customization, temp and usage on same card and other things, make a few designs for me.”**
+  They tried four designs on a page with made-up numbers (https://claude.ai/artifact/J3RcBRSBtTFq38WMNiA8PE), and chose **all four: Duo, Rings, Bars and Lines**, picked for each tile. A warm temperature turns orange and a hot one red, and each tile can switch that off.
+  Asked about more numbers (GPU power and fan, speeds, drives), they skipped the question. So nothing new is measured.
+
+For the stats, decided while building:
+
+- **A tile shows one to eight numbers, in the order of the owner.** `gauges` in `deck.json` took the place of `gauge`. Tiles from before become Duo with one number. `deck.json` has version 4.
+- **Warm and hot** are 75 and 90 °C for the CPU, and 75 and 85 °C for the GPU, until the owner changes them in Settings. They asked for that after 0.7.2. It came in 0.7.3, and they tried it: “Ok it works.”
+- **Settings was made again in version 0.7.4, which the owner hasn't tried yet.** They said of it in 0.7.3 that it looks bland, and that it looks broken when the window is not full screen.
+  The row of temperatures was wider than its card, because it was only looked at in a wide window. A window below 860 points also cut off its right side without a way to scroll.
+  Now there are three headings, small pictures of the owner's own page to choose by, and a bar for the limits. `web/e2e/stats.ts` opens Settings and iPads in eight widths, from 600 to 2000 points.
+- **The limits are one choice for all tiles**, saved as `limits` in `deck.json`. Orange always comes before red: the other number gives way. A temperature counts as it is shown, so what reads 90 is 90. On a tile filled with its colour, only Duo marks the heat, with a light pane.
+- **A small tile shows only the first numbers** that fit. Rings has one ring for each part of the PC, with at most two numbers.
+- **In Lines, each line uses its whole height**, or a temperature would be flat. The lowest and highest number stand beside it if there is room.
+- **The ready-made page PC stats shows all four designs now.** The owner's own page stays as it was.
+
+### Decided by the owner before building
+
+- **After leaving a linked program for one without a page, the deck goes back** to the page from before.
+- **The lock stops only automatic changes.** Swiping and the dock still work.
+- **The music can be controlled while Windows is locked.** This changed section 4 of the plan.
+- **CPU temperature:** “I have argus which as a MCP, use that, and LibreHardwareMonitor as a second option, if nothing is found for the temp we leave it out.”
+
+They were also told, and didn't object: music buttons are fixed commands and not saved actions; games are linked by choosing from the programs that are open; the GPU's load comes
+from Windows, as in Task Manager, and only its temperature from NVIDIA.
+
+### Decided while building
+
+- **Argus is asked only while it is open.** rustydeck never starts it by itself. It starts a second `Argus.exe --mcp` without a window, which ends again when no page shows the temperature.
+  **Nobody here has seen a real answer of Argus**: its website was blocked by the network, and its repository wasn't allowed to be added. So rustydeck reads the list of tools that Argus gives,
+  uses only one that reads and needs nothing, and looks for a number that is clearly the processor's temperature. If that fails, the log names the tools and the fields, without their values.
+- **The PC measures only what somebody sees.** The page tells the PC which stats and whether the music is in view. Hidden pages and a dark iPad cost nothing.
+- **What is in front is looked at only if an iPad is connected and a page is linked.** An iPad hears which page to show, never the name of the program.
+- **A program brings up one page.** Linking it to another page takes it from the first. An imported page doesn't take a program from a page that is there already.
+- **Nothing moves under a finger or a question.** The page changes as soon as the finger lets go.
+- **Each iPad remembers its own lock**, also after it is closed.
+- **The music moves at once on the iPad**, and waits 1.5 seconds for the PC to agree. A song moves only when the finger lets go of the seek bar.
+- **Spotify gives Windows a cover with empty sides and its logo below.** rustydeck cuts them off, and only if the sides are really empty.
+- **`deck.json` had version 3 then.** Older files are brought along, and the old file is kept beside it. Exported files have the same number.
+- **The ready-made page Music shows the song now**, and there is a new one, PC stats. It leaves out what the PC doesn't tell. The Desktop Deck and the Gaming Deck stay as they were.
+
+### Results
+
+| Checked automatically | Where |
+|---|---|
+| CPU, memory, GPU, download and upload are measured and arrive on the iPad's page | Real Windows (GitHub's PC) |
+| A song is read from Windows, and paused, skipped and moved | Real Windows, with a made-up song of the test itself |
+| The program in front is noticed, and its page comes up by itself, with Notepad | Real Windows, in Edge |
+| Everything on the Card in six shapes, its seek bar, long titles, silence, and music while the PC is locked | Linux in Chromium, with pretend songs |
+| The CPU temperature from Argus and from LibreHardwareMonitor | Linux, with **a made-up Argus** and made-up answers |
+| The page goes back, a swipe wins, the lock holds, also after opening the deck again | Linux in Chromium |
+| A stranger hears nothing of all this, and no program or song is in the log | Linux in Chromium |
+
+**Not tried anywhere, so the owner's test is the first time:** Argus and LibreHardwareMonitor themselves; the temperature and the memory of a real graphics card; Spotify, Zen and their covers; a game in
+full screen, or one that protects itself; the stats beside Task Manager; how much CPU rustydeck uses on the owner's PC; all of it on the iPad itself, in Safari.
 
 ## Phase 3
 

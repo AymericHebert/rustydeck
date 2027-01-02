@@ -23,7 +23,7 @@
   const remote = new Remote(`ws://${location.host}/api/pc/live`, { current: '', works: () => {}, wrong: () => false }, true)
   const deck = remote.deck
   const computer = new Computer()
-  const desk = new Desk(deck)
+  const desk = new Desk(deck, remote)
 
   function add() {
     desk.view = 'ipads'
@@ -120,10 +120,10 @@
           <button type="button" aria-pressed={!desk.upright} onclick={() => (desk.upright = false)}>Sideways</button>
           <button type="button" aria-pressed={desk.upright} onclick={() => (desk.upright = true)}>Upright</button>
         </div>
-        <span class="soft state" role="status">{remote.state !== 'connected' ? 'Not connected' : remote.allSaved ? 'Saved' : 'Saving…'}</span>
       {:else}
         <h1>{titles[desk.view]}</h1>
       {/if}
+      {#if desk.view !== 'ipads'}<span class="soft state" role="status">{remote.state !== 'connected' ? 'Not connected' : remote.allSaved ? 'Saved' : 'Saving…'}</span>{/if}
     </header>
     <Warnings {computer} />
     {#if desk.view === 'deck'}

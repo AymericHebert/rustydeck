@@ -21,7 +21,18 @@
   const { deck, away = false, extra, mixer }: Props = $props()
 
   $effect(() => void (document.documentElement.dataset.theme = deck.theme))
+
+  const fingers = new Set<number>()
+  function finger({ type, pointerId, isPrimary }: PointerEvent) {
+    // The first finger of a new touch. Whatever is still counted was never told to have gone
+    if (type === 'pointerdown' && isPrimary) fingers.clear()
+    if (type === 'pointerdown') fingers.add(pointerId)
+    else fingers.delete(pointerId)
+    deck.touching = fingers.size
+  }
 </script>
+
+<svelte:window onpointerdowncapture={finger} onpointerupcapture={finger} onpointercancelcapture={finger} />
 
 {#snippet face(tile: Tile)}<Face {deck} {tile} {extra} />{/snippet}
 

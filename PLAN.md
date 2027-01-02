@@ -21,7 +21,7 @@ Read this whole file before starting any phase.
    - Write `docs/HANDOFF.md`: what works, what doesn't, decisions made, and the exact next step for a new agent.
    - Say "Phase N is complete", and give the prompt that starts the next phase.
 6. **Never claim that something works on Windows or iPad unless it ran there.** Say what is untested.
-7. Commit in small steps. Use a branch and a pull request for each phase.
+7. Commit in small steps. Use a branch and a pull request for each phase. **Before building, look at all branches on GitHub for a newer version than in `main`** (`Cargo.toml` has it), and start from that one. `main` may be behind, and this file with it.
 
 ---
 
@@ -101,7 +101,7 @@ iPad (Safari web app)                      Windows PC (rustydeck.exe)
 - **A Home Screen web app has its own storage**, separate from Safari's. Pairing done in Safari is lost when the icon is opened. Keep the pairing key in the saved address after `#`, which is never sent to the server. Tested in Phase 0: the key survives Add to Home Screen.
 - **Apps running as administrator ignore simulated keys** from a normal program. Show a clear message. Don't run rustydeck as administrator to avoid it.
 - **Some games and anti-cheat systems block simulated input.** Never try to bypass them.
-- **CPU temperature usually needs a kernel driver.** Don't ship one. Show it only if a tool such as LibreHardwareMonitor is already running and sharing it. GPU temperature comes from NVIDIA's NVML.
+- **CPU temperature usually needs a kernel driver.** Don't ship one. Ask **Argus** first, which the owner has, through its own connection for AI programs (MCP). Ask LibreHardwareMonitor second. If neither tells it, leave it out. GPU temperature comes from NVIDIA's NVML.
 
 ---
 
@@ -112,11 +112,11 @@ rustydeck can start programs and press keys, so treat it as sensitive.
 - Nothing works before pairing. The PC shows a QR code, plus a short code that expires and locks after a few wrong tries.
 - Each iPad gets its own long random key. The PC stores only a hash and can remove a device.
 - Check the `Host` and `Origin` headers so that a website can't talk to rustydeck.
-- The iPad sends the **ID of a saved action**, never a raw command. For the call in Discord it can send five fixed wishes, and nothing else: mute, deafen, leave, join the last channel, and how loud somebody in the call is.
-- Only the PC changes the deck. Its window opens only on the PC itself. An iPad can't edit, and nothing for editing answers there. It hears only the names of actions, never what they do.
+- The iPad sends the **ID of a saved action**, never a raw command. Three things are fixed commands instead: the volume; play, pause, next, previous and seek for the music; and for the call in Discord, mute, deafen, leave, join the last channel, and how loud somebody in it is.
+- Only the PC changes the deck. Its window opens only on the PC itself. An iPad can't edit, and nothing for editing answers there. It hears only the names of actions, never what they do, and never the name of a program on the PC.
 - Accept local-network connections only. The firewall rule covers **Private** networks only.
-- While Windows is locked, the deck can only change the volume or put the PC to sleep.
-- No telemetry. Never log keys, typed text or macro contents.
+- While Windows is locked, the deck can only change the volume, control the music or put the PC to sleep.
+- No telemetry. Never log keys, typed text, macro contents, names of programs that are open, or songs.
 - Show a visible tray indicator while the screen is being streamed.
 
 ---
@@ -223,9 +223,11 @@ Existing decks look like grids of identical icons. This one should feel like a c
 
 - **Media:** title, artist, cover, progress, play, pause, skip and seek, using Windows' media session API. Works with Spotify and browsers.
   The owner chose the concept **Card** for it, in three sizes: wide, square and strip. See `web/src/concepts/`.
-- **Stats:** CPU, GPU, memory, network, GPU temperature and video memory, as numbers or small graphs. Update only while visible.
-- **Automatic pages:** link pages to programs, and switch when that program comes to the front.
-- Swiping by hand pauses automatic switching until the active program changes. Add a lock button to stay on a page.
+- **Stats:** CPU, GPU, memory, network, video memory, and the temperature of the GPU and the CPU, as numbers or small graphs. Update only while visible.
+  The GPU's load comes from the same numbers as in Task Manager. CPU temperature: see the traps in section 3.
+- **Automatic pages:** link pages to programs, and switch when that program comes to the front. Programs are chosen from those that are open, because games are often not in the Start menu.
+- After leaving a linked program for one without a page, the deck goes back to where it was.
+- Changing the page by hand pauses automatic switching until the active program changes. Add a lock button to stay on a page. It stops only the automatic changes.
 
 **You test**
 1. Play music and control it from the iPad.
@@ -380,8 +382,8 @@ Until Phase 6 is done, EternalMonitor can cover the monitor side.
 | 1 Design prototype | **Complete** | The owner chose Glass. It is recorded in `docs/DESIGN.md` |
 | 2 Pairing and deck | **Complete** | Tested by the owner with version 0.4.0. Results are in `docs/DECISIONS.md` |
 | 3 Editor | **Complete** | The owner tried 0.5.0 to 0.6.3: “Ok it works great.” Results are in `docs/DECISIONS.md` |
-| 4 Media, stats, auto pages | Not started | |
-| 4b Discord | **Built, waits for the owner's test** | Version 0.7.0, with the concept Strip. Both tests on the owner's PC went well. Results are in `docs/DECISIONS.md` |
+| 4 Media, stats, auto pages | **Complete** | The owner tried 0.7.0, 0.7.2 and 0.7.3: “Ok it works.” Version 0.7.4 makes Settings look better. Results are in `docs/DECISIONS.md` |
+| 4b Discord | **Built, waits for the owner's test** | Version 0.8.0, with the concept Strip. Both tests on the owner's PC went well. Results are in `docs/DECISIONS.md` |
 | 5 rustymix | Not started | |
 | 6 Monitor mode | Not started | |
 | 7 Release | Not started | |

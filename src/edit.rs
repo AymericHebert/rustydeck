@@ -18,7 +18,7 @@ use serde_json::json;
 
 use crate::actions::{Action, Failure, failed};
 use crate::deck::{Deck, Page, Saved, VERSION};
-use crate::pictures::{LARGEST, PictureId};
+use crate::pictures::{self, LARGEST, PictureId};
 use crate::platform;
 use crate::state::App;
 
@@ -31,13 +31,14 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/edit/import", post(import).layer(DefaultBodyLimit::max(LARGEST_IMPORT)))
         .route("/api/edit/check", post(check).layer(DefaultBodyLimit::max(256 * 1024)))
         .route("/api/edit/programs", get(programs))
+        .route("/api/edit/open-programs", get(open_programs))
         .route("/api/edit/program-picture", get(program_picture))
         .route("/api/edit/record", post(record))
         .route("/api/edit/choose", post(choose))
 }
 
 pub fn picture_routes() -> Router<Arc<App>> {
-    Router::new().route("/api/picture/{id}", get(picture)).route("/api/face/{*face}", get(face))
+    Router::new().route("/api/picture/{id}", get(picture)).route("/api/cover/{id}", get(cover)).route("/api/face/{*face}", get(face))
 }
 
 /// The iPad shows its key with every request.
@@ -91,6 +92,15 @@ async fn face(State(app): State<Arc<App>>, Path(face): Path<String>) -> Response
     }
 }
 
+/// The cover of what plays now. It is never saved on the PC.
+async fn cover(State(app): State<Arc<App>>, Path(id): Path<PictureId>) -> Response {
+    let found = app.media.lock().unwrap().cover(&id);
+    match found.and_then(|bytes| pictures::kind(&bytes).map(|kind| (bytes, kind))) {
+        Some((bytes, kind)) => ([(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, "no-store")], bytes.to_vec()).into_response(),
+        None => (StatusCode::NOT_FOUND, "There is no such cover").into_response(),
+    }
+}
+
 // ---- installed programs
 
 /// A program from the Start menu.
@@ -111,6 +121,21 @@ async fn programs(State(app): State<Arc<App>>) -> Response {
     };
     *app.programs.lock().unwrap() = found.iter().map(|p| p.id.clone()).collect();
     ([(header::CACHE_CONTROL, "no-store")], Json(found)).into_response()
+}
+
+/// A program with a window. Most games have no file name in the Start menu, so this is how they are found.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct OpenProgram {
+    pub file: String,
+    /// The title of its window, for telling two apart
+    pub title: String,
+}
+
+async fn open_programs() -> Response {
+    match beside(platform::open_programs).await {
+        Ok(found) => ([(header::CACHE_CONTROL, "no-store")], Json(found)).into_response(),
+        Err(why) => why,
+    }
 }
 
 #[derive(Deserialize)]

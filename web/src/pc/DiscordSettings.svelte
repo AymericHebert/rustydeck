@@ -1,8 +1,9 @@
 <script lang="ts">
   // Connecting Discord, once. The owner says yes in Discord itself.
+  import type { Snippet } from 'svelte'
   import type { Computer } from './computer.svelte.ts'
 
-  const { computer }: { computer: Computer } = $props()
+  const { computer, title }: { computer: Computer; /** As on the other cards */ title: Snippet<[string, string, string]> } = $props()
   const now = $derived(computer.info?.discord)
   const connected = $derived(now?.state === 'ready' || now?.state === 'closed')
   /** What the owner has typed, if anything */
@@ -10,8 +11,8 @@
   const application = $derived(typed ?? now?.application ?? '')
 </script>
 
-<section class="group" aria-label="Discord">
-  <div><h2>Discord</h2><p class="soft">For the tile “Discord call”. Discord asks you once whether rustydeck may see your voice calls and change them.</p></div>
+<section class="card" aria-label="Discord">
+  {@render title('discord-logo', 'Discord', 'For the tile “Discord call”. Discord asks you once whether rustydeck may see your voice calls and change them.')}
   <div class="discord">
     {#if connected}
       <p><i class={['dot', now?.state]}></i> {now?.state === 'closed' ? 'Connected. Discord is not open just now.' : 'Connected.'}</p>
@@ -40,8 +41,9 @@
 </section>
 
 <style>
-  .group { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); gap: 32px; align-items: start; }
-  .discord { display: grid; gap: 10px; }
+  /* As in Settings.svelte */
+  .card { padding: 18px 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--side); }
+  .discord { display: grid; gap: 10px; max-width: 640px; margin: 16px 0 0 30px; }
   form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
   ol { margin: 8px 0 0; padding-left: 20px; }
   li { margin-bottom: 6px; }

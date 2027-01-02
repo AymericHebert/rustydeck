@@ -16,7 +16,8 @@ const oneFile: Plugin = {
     let code = ''
     for (const file of files) {
       if (file === page) continue
-      if (file.type === 'chunk') code += file.code
+      // Everything is in this file, so there is nothing to load before
+      if (file.type === 'chunk') code += file.code.replace(/__VITE_PRELOAD__\w*/g, 'void 0')
       else if (file.fileName.endsWith('.css')) css += file.source
       delete bundle[file.fileName]
     }

@@ -2,17 +2,14 @@
 import type { Action } from '../deck/actions.ts'
 import { type Page, type Tile, type Tone, tall } from '../deck/deck.svelte.ts'
 import { draw, pack } from '../deck/layout.ts'
-import type { Gauge } from './pretend.svelte.ts'
-
-export interface Example extends Tile { gauge?: Gauge }
 
 /** Always fails, to show what a failure looks like. */
 export const failing = { action: 'Back up', reason: 'No drive found' }
 
-const button = (id: string, label: string, icon: string, tone: Tone, tap: string, more: Partial<Example> = {}): Example =>
+const button = (id: string, label: string, icon: string, tone: Tone, tap: string, more: Partial<Tile> = {}): Tile =>
   ({ id, kind: 'button', label, icon, tone, ...more, does: { tap, ...more.does } })
 
-const catalog: Example[] = [
+const catalog: Tile[] = [
   button('discord', 'Discord', 'discord-logo', 'blue', 'Open Discord', { does: { hold: 'Restart Discord', up: 'Mute in Discord', down: 'Deafen in Discord' } }),
   button('steam', 'Steam', 'steam-logo', 'plain', 'Open Steam'),
   button('spotify', 'Spotify', 'spotify-logo', 'green', 'Open Spotify', { does: { up: 'Next song', down: 'Previous song' } }),
@@ -32,10 +29,10 @@ const catalog: Example[] = [
   { id: 'quiet', kind: 'toggle', label: 'Quiet', icon: 'moon', tone: 'violet', does: { tap: 'flip quiet' } },
   { id: 'light', kind: 'dial', label: 'Desk light', icon: 'lightbulb', tone: 'coral', does: { tap: 'flip light' } },
   { id: 'volume', kind: 'slider', label: 'Volume', icon: 'speaker-high', tone: 'teal', does: { tap: 'flip volume' } },
-  { id: 'cpu', kind: 'stat', label: 'CPU', icon: 'cpu', tone: 'blue', gauge: 'cpu', does: {} },
-  { id: 'gpu', kind: 'stat', label: 'GPU', icon: 'graphics-card', tone: 'green', gauge: 'gpu', does: {} },
-  { id: 'temperature', kind: 'stat', label: 'GPU temp', icon: 'thermometer', tone: 'coral', gauge: 'temperature', does: {} },
-  { id: 'frames', kind: 'stat', label: 'Frames', icon: 'chart-line', tone: 'green', gauge: 'frames', does: {} },
+  { id: 'cpu', kind: 'stat', label: 'CPU', icon: 'cpu', tone: 'blue', does: {} },
+  { id: 'gpu', kind: 'stat', label: 'GPU', icon: 'graphics-card', tone: 'green', does: {} },
+  { id: 'temperature', kind: 'stat', label: 'GPU temp', icon: 'thermometer', tone: 'coral', does: {} },
+  { id: 'frames', kind: 'stat', label: 'Frames', icon: 'chart-line', tone: 'green', does: {} },
   { id: 'media', kind: 'media', label: 'Now playing', icon: 'music-notes', tone: 'plain', does: {} },
   { id: 'clock', kind: 'clock', label: 'Clock', icon: 'clock', tone: 'plain', does: {} },
   { id: 'game', kind: 'channel', label: 'Game', icon: 'game-controller', tone: 'coral', does: { tap: 'flip game' } },

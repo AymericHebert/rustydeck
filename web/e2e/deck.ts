@@ -152,7 +152,7 @@ try {
     const before = file()
     const pages = structuredClone(before.pages)
     pages[0].name = 'Hacked'
-    const { answers } = await talk(page, [{ type: 'hello', key }, { type: 'save', pages, wallpaper: before.wallpaper, theme: 'dark', hold: 3, actions: {} }])
+    const { answers } = await talk(page, [{ type: 'hello', key }, { type: 'save', pages, wallpaper: before.wallpaper, theme: 'dark', hold: 3, limits: { cpu: [75, 90], gpu: [75, 85] }, actions: {} }])
     const saved = answers.find((a) => a.type === 'saved')!
     assert.equal(saved.ok, false)
     assert.match(saved.reason, /only be changed on the PC/)

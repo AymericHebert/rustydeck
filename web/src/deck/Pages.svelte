@@ -65,7 +65,7 @@
     const { by, speed, going } = drag
     drag = null
     if (!going || e.type === 'pointercancel') return
-    if (Math.abs(by) > width / 3 || (Math.abs(speed) > 0.4 && by * speed > 0)) deck.go(deck.page - Math.sign(by))
+    if (Math.abs(by) > width / 3 || (Math.abs(speed) > 0.4 && by * speed > 0)) deck.turn(deck.page - Math.sign(by))
   }
 
   // ---- moving and resizing tiles

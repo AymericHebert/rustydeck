@@ -1,12 +1,14 @@
 // What the window on the PC shows just now, and what its menus and keys do.
 import type { Deed } from '../deck/actions.ts'
+import type { Gauge } from '../deck/gauges.ts'
+import type { Remote } from '../deck/remote.svelte.ts'
 import { type Deck, type Gesture, mostPages, type Page, type Tile } from '../deck/deck.svelte.ts'
 
 /** A dialog that is open */
 export type Asking =
   | { what: 'new'; deed: Deed }
   | { what: 'deed'; gesture: Gesture }
-  | { what: 'icon' | 'page-icon' | 'add-page' }
+  | { what: 'icon' | 'page-icon' | 'add-page' | 'link' }
   | { what: 'export'; pages: Page[] }
   | { what: 'import'; file: File }
   | { what: 'once'; about: string[] }
@@ -15,8 +17,8 @@ export interface Entry { name: string; icon: string; keys?: string; run: () => v
 
 const noRoom = 'There is no room for it here. Make another tile smaller, or choose smaller tiles for this page.'
 
-/** Only shows something. Nothing can be chosen for it to do. */
-const silent = (tile: Tile) => tile.kind === 'clock' || tile.kind === 'voice'
+/** Nothing happens when one of these is tapped or held. */
+export const onlyShows = ({ kind }: Tile) => kind === 'clock' || kind === 'stat' || kind === 'media' || kind === 'voice'
 
 export class Desk {
   view = $state<'deck' | 'ipads' | 'settings'>('deck')
@@ -25,7 +27,18 @@ export class Desk {
   /** Nothing between two entries is a line */
   menu = $state.raw<{ x: number; y: number; entries: (Entry | null)[] } | null>(null)
 
-  constructor(readonly deck: Deck) {}
+  constructor(readonly deck: Deck, private readonly remote: Remote) {}
+
+  /** Measures these on the PC too, until the function that it gives back is called. */
+  measure(gauges: Gauge[]) {
+    this.remote.alsoWatched = gauges
+    return () => (this.remote.alsoWatched = [])
+  }
+  /** Whether this PC tells it. Nothing while that isn't known yet. */
+  tells(gauge: Gauge) {
+    const last = this.remote.stats.last(gauge)
+    return last === undefined ? undefined : last !== null
+  }
 
   /** Says so when something didn't fit. */
   room(fits: boolean) {
@@ -59,7 +72,7 @@ export class Desk {
   /** What a double click does: opens a folder, or asks what the tile should do. */
   open(tile: Tile) {
     if (tile.kind === 'folder') this.openFolder(tile)
-    else if (!silent(tile)) this.asking = { what: 'deed', gesture: tile.kind === 'toggle' ? 'hold' : 'tap' }
+    else if (!onlyShows(tile)) this.asking = { what: 'deed', gesture: tile.kind === 'toggle' ? 'hold' : 'tap' }
   }
   goTo(page: number) {
     this.view = 'deck'
@@ -99,7 +112,7 @@ export class Desk {
     const plain = tile.kind === 'button' || tile.kind === 'folder' || tile.kind === 'toggle'
     this.show(e, [
       ...(tile.kind === 'folder' ? [{ name: 'Open the folder', icon: 'folder-open', run: () => this.openFolder(tile) }] : []),
-      ...(silent(tile) || tile.kind === 'folder' ? [] : [{ name: 'What it does…', icon: 'pencil-simple', run: () => this.open(tile) }]),
+      ...(onlyShows(tile) || tile.kind === 'folder' ? [] : [{ name: 'What it does…', icon: 'pencil-simple', run: () => this.open(tile) }]),
       ...(plain ? [{ name: 'Change the icon…', icon: 'image', run: () => void (this.asking = { what: 'icon' }) }] : []),
       null,
       { name: 'Cut', icon: 'scissors', keys: 'Ctrl+X', run: () => this.cut() },

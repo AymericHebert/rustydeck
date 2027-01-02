@@ -137,6 +137,10 @@ fn tile(id: &str, kind: Kind, label: &str, icon: &str, tone: Tone) -> Tile {
         background: Background::Glass,
         does: BTreeMap::new(),
         inside: Vec::new(),
+        gauges: Vec::new(),
+        look: None,
+        graph: true,
+        heat: true,
     }
 }
 
@@ -152,6 +156,7 @@ fn page(id: &str, name: &str, icon: &str, tiles: Vec<Tile>, wide: &Drawing, tall
         icon: icon.into(),
         size: Size::Normal,
         wallpaper: None,
+        programs: Vec::new(),
         wide: place(wide),
         tall: place(tall),
         tiles,

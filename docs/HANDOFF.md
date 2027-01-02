@@ -1,18 +1,25 @@
 # Handoff
 
-**State:** Phase 4b is built, as version 0.7.0, before Phase 4, because the owner asked for it. **It waits for the owner's test.** Until then, it was only tried with a pretend Discord.
-Phase 4 hasn't begun.
+**State:** Version 0.8.0 has Phase 4 (music, PC stats, pages that come up by themselves) and Phase 4b (Discord) together. Phase 4 is complete: the owner tried 0.7.3, “Ok it works.” **Phase 4b waits for the owner's test.** It was only
+tried with a pretend Discord. The first build of it lacked Phase 4, because that was only on another branch. `docs/DECISIONS.md` tells how that happened.
 
 ## What works
 
-An iPad is set up, paired and removed. It uses the deck. Pages are built only on the PC, in one window at `/pc`:
+New in Phase 4:
+
+- **Music**, the concept Card, in every size of tile. Play, pause, next, previous and seek, through Windows, also while the PC is locked.
+- **PC stats** in four designs, with one to eight numbers on a tile: CPU, GPU, both temperatures, memory, GPU memory, download and upload. The CPU temperature comes from Argus or LibreHardwareMonitor.
+  A warm temperature turns orange and a hot one red, from the degrees in Settings. Fifteen colours for every tile.
+- **Pages that come up by themselves** with a program, and go away again. A lock in the dock.
+
+Since before: an iPad is set up, paired and removed. It uses the deck. Pages are built only on the PC, in one window at `/pc`:
 
 - Add, move, resize, copy, paste and delete tiles; folders and their order; large, normal or small tiles; Undo and Redo; right-click menus and keys.
 - What tap, hold, swipe up and swipe down do: open a program from the Start menu with its own icon, a website, a file or a folder; press a shortcut, chosen or
   recorded; type a text; control the PC; or several of these in a row.
 - 1,500 icons, emoji and own pictures. A tile filled with its colour or its picture.
 - Wallpaper for the deck, for one page, and for the window. Light or dark for both.
-- A Desktop Deck and a Gaming Deck with the owner's programs, and six simpler pages to start from. Export to a file, and import with a list of everything it would do.
+- A Desktop Deck and a Gaming Deck with the owner's programs, and seven simpler pages to start from. Export to a file, and import with a list of everything it would do.
 
 **The call in Discord**, with the tile “Discord call” (the concept Strip): who is in it, who talks, who is muted; Mute, Deafen, Leave; Join for the last channel of a server; a tap on a face changes how loud somebody is; Live
 on the owner while they share the screen. Connected once in Settings, with the Application ID and without a secret.
@@ -21,7 +28,9 @@ on the owner while they share the screen. Connected once in Settings, with the A
 
 ## What doesn't
 
-- Music, stats, dials and the mixer are only on the example page. Phases 4 and 5. So is linking a page to a program.
+- Dials and the mixer are only on the example page. Phase 5.
+- The CPU temperature works on the owner's PC. If it goes missing, ask for `rustydeck.log`: it names the tools and fields that Argus has.
+- A program that runs as administrator may hide its file name from rustydeck. Its page then can't come up.
 - rustydeck doesn't start with Windows. Phase 7. After a restart, the owner has to open it.
 - A running macro can't be stopped. The longest wait in a macro is a minute per step.
 - Two windows at once: the last change wins, for the whole deck.
@@ -41,20 +50,25 @@ on the owner while they share the screen. Connected once in Settings, with the A
 | `src/deck.rs`, `starter.rs`, `store.rs` | The saved deck and its checks; the starter pages; reading and writing files |
 | `src/discord/` | `mod.rs` keeps the connection, signs in and does what the iPad wishes; `call.rs` is who is in the call; `link.rs` is Discord's pipe; `web.rs` is what goes to discord.com |
 | `src/actions.rs`, `keys.rs` | The kinds of action; shortcuts as text |
+| `src/watching.rs`, `stats.rs`, `media.rs`, `front.rs` | What the pages in view want to know; then the three threads that find it out: stats, music, and the program in front |
+| `src/temperature.rs`, `src/temperature/` | The processor's temperature: Argus first, LibreHardwareMonitor second |
 | `src/platform/windows/` | `start_menu.rs` lists programs, `ask.rs` has the windows for a shortcut and a file. Also keys, windows, sound, power and the tray icon |
-| `src/platform/other.rs` | The pretend PC on Linux. Writes each action to `pretend.log`. `pretend-shortcut` and `pretend-file` hold what the owner would answer |
+| `src/platform/other.rs` | The pretend PC on Linux. Writes each action to `pretend.log`. `pretend-shortcut` and `pretend-file` hold what the owner would answer, `pretend-front` the program in front. `pretend-silence` stops the music, and `pretend-programs/Argus.exe` can be a script |
 | `web/src/deck/Main.svelte`, `remote.svelte.ts`, `tools.svelte.ts` | What the iPad opens; the real PC behind the deck, and saving; what the window asks the PC |
 | `web/src/deck/App.svelte`, `Pages.svelte`, `Face.svelte`, `deck.svelte.ts` | The deck on the iPad; its pages and what is on a tile, which the window uses too; what the deck holds and how it changes. It works with anything that is a `Pc` |
 | `web/src/deck/Voice.svelte`, `voice.ts` | The strip in all its sizes, and its words |
+| `web/src/deck/Music.svelte`, `player.svelte.ts`, `cover.ts` | The Card; the song between the PC's news; cutting Spotify's frame off |
+| `web/src/deck/Stat.svelte`, `gauges.ts`, `stats.svelte.ts` | A stat; the table of all stats and how numbers look; the last minute |
+| `web/src/deck/follow.ts` | When the page changes by itself. Small, without anything else, and tested |
 | `web/src/pc/Window.svelte`, `Canvas.svelte`, `pc.css` | The window on the PC; the iPad in the middle; its look |
 | `web/src/pc/desk.svelte.ts`, `computer.svelte.ts` | What menus and keys do, and which dialog is open; paired iPads, codes and problems |
 | `web/src/pc/TilePanel.svelte`, `PagePanel.svelte`, `Settings.svelte`, `DiscordSettings.svelte`, `Ipads.svelte`, `Palette.svelte` | The right column; the two other views; “Add a tile” |
-| `web/src/pc/Dialogs.svelte`, `DeedDialog.svelte`, `DeedForm.svelte`, and `web/src/deck/actions.ts` | All dialogs; choosing what a tile does, and the words for it |
+| `web/src/pc/Dialogs.svelte`, `DeedDialog.svelte`, `DeedForm.svelte`, `LinkDialog.svelte`, and `web/src/deck/actions.ts` | All dialogs; choosing what a tile does, and the words for it |
 | `web/src/pc/templates.ts`, `transfer.ts` | The ready-made pages, and how they find the owner's programs; export and import |
 | `web/src/pages/` | The page about the certificate |
-| `web/src/example/` | The pretend PC with music, stats and the mixer. Phases 4 and 5 move these parts into the deck |
+| `web/src/example/` | The pretend PC with the mixer and a dial. Phase 5 moves these into the deck. Its music and stats use the real tiles already |
 | `web/e2e/discord.ts` | A pretend Discord, which behaves as the real one did on the owner's PC. On Windows it uses the real pipe, `discord-ipc-0`, so quit Discord before running the tests there |
-| `web/e2e/pairing.ts`, `deck.ts`, `editor.ts`, `voice.ts`, `example.ts` | Use the real program in a real browser. Pictures land in `web/test-results`. Look at them: they show what no check notices |
+| `web/e2e/pairing.ts`, `deck.ts`, `editor.ts`, `live.ts`, `stats.ts`, `voice.ts`, `example.ts` | Use the real program in a real browser. Pictures land in `web/test-results`. Look at them: they show what no check notices |
 
 `.github/workflows/build.yml` runs on pull requests, and by hand for any branch. Its artifact `rustydeck` is the program for the owner to try.
 `release.yml` is started by hand.
@@ -64,13 +78,15 @@ on the owner while they share the screen. Connected once in Settings, with the A
 - A new kind of tile or action has to be added on both sides: `deck.rs` or `actions.rs`, and `deck.svelte.ts` or `actions.ts`. The PC refuses anything it doesn't
   know. `explain` in `actions.ts` must show everything a new action does, because the owner decides about imports with it.
 - **An action never changes.** Something else to do is a new action with a new ID. Undo depends on that.
-- A change to the saved files needs a new version number, and code that brings old files along, as `deck.rs` does for versions 1 and 2. Exported files have the same number.
+- A change to the saved files needs a new version number, and code that brings old files along, as `deck.rs` does for versions 1 to 4. Exported files have the same number.
 - Everything in `edit.rs` answers only the PC itself, on `http`. Nothing of it is on `https`. Keep new routes there.
-- Names of programs, texts and shortcuts never go into the log.
+- Names of programs, texts, shortcuts and songs never go into the log.
 - Names of people, channels and servers never go into the log either, nor Discord's own words, because they could hold some.
 - **Keep the connection with Discord open.** When it ends, Discord takes back what rustydeck changed, such as being muted. So new keys are fetched without connecting again.
 - `RUSTYDECK_PRETEND_DISCORD` is a port on this PC, for the tests. It can't be any other address, so that the keys never go anywhere else.
 - A slider inside something that scrolls needs `touch-action: none`, or the browser takes the finger away from it.
+- Names in the style sheets of the deck and of the window meet, because the window draws the iPad. Don't use the same name for two things.
+- The tests in `web/src` need Svelte for browsers, or its effects never run. `test-environment.ts` and `vite.config.ts` see to that.
 - The iPad's address stays `https://pc-name.local:47801/`, with the key after `#`.
 - From Linux, Windows code can be checked with `cargo clippy --target x86_64-pc-windows-gnu` (needs `gcc-mingw-w64-x86-64`), and its tests run in Wine
   (started with `env -i`, and no Notepad left open). Wine has no Start menu, so the list of programs is then empty.
@@ -83,19 +99,26 @@ on the owner while they share the screen. Connected once in Settings, with the A
 - Raise the version in `Cargo.toml` and `rustydeck.rc` for every build the owner tries. The window shows it, at the top left.
 - The owner replaces `rustydeck.exe` in the same folder each time, so that Windows keeps its firewall permission.
 - The owner has the certificate installed, and a Home Screen icon for `https`.
+- **Look at changes to the deck in Safari's engine too**, above all at pictures in a grid. `apt install webkit2gtk-driver xvfb` brings `WebKitWebDriver`, which can open a page and take a picture of it.
 - Ask questions with a form. Give exact steps. The owner doesn't code.
+
+- **`main` is not always the newest.** Look at every branch for a higher version in `Cargo.toml` before building.
 
 ## Exact next step
 
-1. **The owner tests 0.7.0** with the list they got, which is also below. The program is at
-   https://github.com/AymericHebert/rustydeck/actions/runs/53245588357/artifacts/18443659562 until 2027-04-02. Write the result into `docs/DECISIONS.md` and `PLAN.md`. Fix what doesn't work, with a test for it.
-2. **Then Phase 4**, when the owner asks. The music widget is the concept **Card**, in `web/src/concepts/`. The tiles for music and stats are already designed, on the example page.
-   - `npx vite build -c vite.concepts.ts --outDir <folder>` in `web` makes one file to look at. Take the folder, `concepts.html` and `vite.concepts.ts` away once Card is built.
+1. **The owner tests 0.8.0** with the list they got, which is also below. The program is at
+   ARTIFACT until 2027-04-02. Write the result into `docs/DECISIONS.md` and `PLAN.md`. Fix what doesn't work, with a test for it.
+   Ask also whether Settings looks right since 0.7.4, in full screen and in a small window. Still not confirmed from Phase 4: the GPU numbers beside Task Manager, and a game in full screen. The iPad's Home Screen app leaves about 33 points
+   black at the bottom. That was offered to them, not asked for.
+2. **Then Phase 5, rustymix**, when the owner asks. Bring this branch into `main` first, with their yes, so that the next phase starts from everything.
+   - Both chosen concepts are built, so `web/src/concepts/`, `concepts.html` and `vite.concepts.ts` can go.
 3. Ideas that were only offered: a hold of its own length for each tile; the window without an address bar, through Edge's app mode.
 
 Discord's documentation is on GitHub, in `discord/discord-api-docs`, because `docs.discord.com` is blocked by the network here. The code of the two tests is in commits `10a71f1` and `274c964`.
 
-### The owner's test list for 0.7.0
+### The owner's test list for 0.8.0
+
+First: the owner's own pages are there, with music, stats and the pages that come up by themselves.
 
 1. Connect Discord in Settings. Discord asks once, and Settings then says “Connected”.
 2. Join a call in a server, then a private one. The strip shows the right people, and a green ring around who talks.

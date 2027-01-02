@@ -81,7 +81,7 @@ try {
   const withKey = { authorization: `Bearer ${key}` }
 
   await step('nothing for the editor answers an iPad, not even with its key', async () => {
-    const everything: [string, string][] = [['picture', 'POST'], ['import', 'POST'], ['check', 'POST'], ['programs', 'GET'], ['program-picture?id=x', 'GET'], ['record', 'POST'], ['choose', 'POST']]
+    const everything: [string, string][] = [['picture', 'POST'], ['import', 'POST'], ['check', 'POST'], ['programs', 'GET'], ['program-picture?id=x', 'GET'], ['open-programs', 'GET'], ['record', 'POST'], ['choose', 'POST']]
     for (const [path, method] of everything) {
       const { status } = await ask(page, `/api/edit/${path}`, { method, headers: withKey, ...(method === 'POST' && { body: '{}' }) })
       assert.equal(status, 404, path)
@@ -439,7 +439,7 @@ try {
       const { status, text } = await ask(pc, '/api/edit/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ do: 'keys', keys: `Ctrl+Win+${k}` }) })
       assert.equal(status, 204, `${k}: ${text}`)
     }
-    const names = ['Music', 'Windows', 'Browser', 'Writing', 'Number pad']
+    const names = ['Music', 'PC stats', 'Windows', 'Browser', 'Writing', 'Number pad']
     for (const name of names) {
       await inSide('Add a page').click()
       await dialog.getByRole('button', { name: new RegExp(`^${name}`) }).click()

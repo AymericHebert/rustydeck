@@ -5,8 +5,10 @@ import { Deck, grids, mostInFolder, mostPages, type Size } from '../deck/deck.sv
 import { svg } from '../deck/icons.ts'
 import { tidy } from '../deck/layout.ts'
 import type { Tools } from '../deck/tools.svelte.ts'
+import { onlyShows } from './desk.svelte.ts'
 import { build, type Found, look, templates } from './templates.ts'
 import { harmless, inspect } from './transfer.ts'
+import { usual } from '../deck/gauges.ts'
 import { standard } from '../deck/wallpapers.ts'
 
 let deck: Deck
@@ -22,7 +24,7 @@ const fits = () =>
 
 beforeEach(() => {
   deck = new Deck(pc)
-  deck.load({ pages: [build(template('Empty')).page], wallpaper: standard, theme: 'system', hold: 3 })
+  deck.load({ pages: [build(template('Empty')).page], wallpaper: standard, theme: 'system', hold: 3, limits: usual })
 })
 
 describe('templates', () => {
@@ -33,7 +35,7 @@ describe('templates', () => {
     for (const tile of page.tiles.flatMap((t) => [t, ...(t.inside ?? [])])) {
       expect(svg(tile.icon), tile.icon).toBeDefined()
       for (const id of Object.values(tile.does)) expect(actions[id], tile.label).toBeDefined()
-      expect(tile.kind === 'folder' || tile.kind === 'clock' || Object.keys(tile.does).length, tile.label).toBeTruthy()
+      expect(tile.kind === 'folder' || onlyShows(tile) || Object.keys(tile.does).length, tile.label).toBeTruthy()
     }
     for (const tile of page.tiles) expect(tile.inside?.length ?? 0).toBeLessThanOrEqual(mostInFolder)
     expect(JSON.stringify(actions)).not.toContain('app:')
@@ -175,6 +177,41 @@ describe('pages', () => {
     deck.undo()
     expect(spot()).toEqual({ x: 1, y: 0, w: 1, h: 1 })
   })
+})
+
+describe('programs that bring up a page', () => {
+  it('belong to one page each, also after a copy or an import', () => {
+    deck.linkProgram('Game.exe')
+    deck.linkProgram('game.EXE')
+    expect(deck.current!.programs).toEqual(['Game.exe'])
+    deck.duplicatePage()
+    expect(deck.current!.programs).toBeUndefined()
+    deck.linkProgram('game.exe')
+    expect(deck.pages.map((p) => p.programs)).toEqual([undefined, ['game.exe']])
+    deck.addPages([{ ...build(template('Empty')).page, programs: ['GAME.exe', 'other.exe'] }])
+    expect(deck.current!.programs).toEqual(['other.exe'])
+    deck.unlinkProgram('other.exe')
+    expect(deck.current!.programs).toBeUndefined()
+    deck.undo()
+    expect(deck.current!.programs).toEqual(['other.exe'])
+    expect(harmless([deck.current!])[0]).not.toHaveProperty('programs')
+  })
+})
+
+it('a stat that the PC does not tell is left out', () => {
+  const gauges = (without: Parameters<typeof build>[2]) => build(template('PC stats'), {}, without).page.tiles.map((t) => t.gauges)
+  expect(gauges([])[0]).toEqual(['cpu', 'cpu-temperature'])
+  expect(gauges(['cpu-temperature'])[0]).toEqual(['cpu'])
+  expect(gauges(['download', 'upload'])).toHaveLength(4)
+})
+
+it('a new tile takes the first size with room', () => {
+  const add = () => deck.add({ kind: 'media' }, undefined, [[4, 2], [2, 2], [2, 1]])
+  const size = () => { const { w, h } = deck.current!.wide[deck.tile!.id]!; return `${w}x${h}` }
+  const sizes = new Set<string>()
+  while (add()) sizes.add(size())
+  expect([...sizes]).toEqual(['4x2', '2x2', '2x1'])
+  expect(fits()).toBe(true)
 })
 
 it('an imported page shows what it does, or does nothing at all', () => {
