@@ -4,8 +4,10 @@ mod actions;
 mod cert;
 mod deck;
 mod edit;
+mod front;
 mod keys;
 mod live;
+mod media;
 mod net;
 mod pairing;
 mod pictures;
@@ -13,7 +15,10 @@ mod platform;
 mod server;
 mod starter;
 mod state;
+mod stats;
 mod store;
+mod temperature;
+mod watching;
 
 use std::net::{SocketAddr, TcpListener};
 use std::path::{Path, PathBuf};
@@ -74,6 +79,10 @@ fn main() {
     let app = Arc::new(App::new(port, secure, devices, deck, pictures, problems));
     app.look_at_volume();
     watch_volume(app.clone());
+    stats::watch(&app);
+    temperature::watch(&app);
+    media::watch(&app);
+    front::watch(&app);
 
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().expect("the async runtime starts");
     if let Some((listener, tls)) = secure_server {
@@ -139,7 +148,8 @@ fn settings_folder() -> PathBuf {
     folder
 }
 
-/// Starts a fresh log each time, so that it never grows large. It must never contain keys, typed text or macros.
+/// Starts a fresh log each time, so that it never grows large. It must never contain keys, typed text, macros, or what the owner
+/// listens to and uses.
 fn start_log(folder: &Path) {
     use simplelog::{ConfigBuilder, LevelFilter, WriteLogger};
     let config = ConfigBuilder::new().add_filter_allow_str("rustydeck").build();

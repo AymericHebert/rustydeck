@@ -1,13 +1,18 @@
 //! rustydeck is a Windows program. This stand-in lets the server and the pages be tested on Linux.
-//! It writes each action to `pretend.log` in the settings folder. A file `pretend-locked` there locks the pretend PC.
+//! It writes each action to `pretend.log` in the settings folder. Files there play the owner at the PC:
+//! `pretend-locked` locks it, `pretend-front` holds the name of the program in front, and `pretend-silence` stops the music programs.
 
+use std::collections::BTreeSet;
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::time::Instant;
 
 use crate::actions::{Done, Failure, Volume};
-use crate::edit::Program;
+use crate::edit::{OpenProgram, Program};
 use crate::keys::Key;
+use crate::media::{Can, Command, Song};
+use crate::stats::{Gauge, Reading, Readings};
 
 static VOLUME: Mutex<Volume> = Mutex::new(Volume { level: 0.4, muted: false });
 
@@ -125,4 +130,124 @@ pub fn set_volume(level: f32) -> Done {
 pub fn set_muted(muted: bool) -> Done {
     VOLUME.lock().unwrap().muted = muted;
     Ok(())
+}
+
+// ---- what the PC tells
+
+/// Numbers that stay the same, apart from the processor's, so that its graph has a shape.
+pub struct Meter(Instant);
+
+impl Meter {
+    pub fn new() -> Meter {
+        Meter(Instant::now())
+    }
+
+    pub fn read(&mut self, wanted: &BTreeSet<Gauge>) -> Readings {
+        let wave = 40.0 + 25.0 * (self.0.elapsed().as_secs_f64() / 4.0).sin();
+        let read = |gauge: &Gauge| match gauge {
+            Gauge::Cpu => Some(wave.into()),
+            Gauge::CpuTemperature => None,
+            Gauge::Memory => Some(Reading::memory(15 << 30, 32 << 30)),
+            Gauge::Gpu => Some(61.0.into()),
+            Gauge::GpuTemperature => Some(58.0.into()),
+            Gauge::GpuMemory => Some(Reading::memory(3 << 30, 12 << 30)),
+            Gauge::Download => Some(84.2.into()),
+            Gauge::Upload => Some(3.4.into()),
+        };
+        wanted.iter().map(|g| (*g, read(g))).collect()
+    }
+}
+
+/// Where a program runs from, if it is open.
+pub fn running(program: &str) -> Option<PathBuf> {
+    let path = folder()?.join("pretend-programs").join(program);
+    path.is_file().then_some(path)
+}
+
+pub fn without_a_window(_command: &mut std::process::Command) {}
+
+pub fn program_in_front() -> Option<String> {
+    let name = std::fs::read_to_string(folder()?.join("pretend-front")).ok()?;
+    Some(name.trim().to_owned()).filter(|n| !n.is_empty())
+}
+
+pub fn open_programs() -> Vec<OpenProgram> {
+    let open = |file: &str, title: &str| OpenProgram { file: file.into(), title: title.into() };
+    vec![
+        open("zen.exe", "Zen Browser"),
+        open("Diablo IV.exe", "Diablo IV"),
+        open("Discord.exe", "Friends - Discord"),
+        open("explorer.exe", "Downloads"),
+    ]
+}
+
+struct Playing {
+    song: usize,
+    plays: bool,
+    position: f64,
+    at: Instant,
+}
+
+const SONGS: [(&str, &str, f64, &[u8]); 2] = [
+    ("Midnight Circuit", "Paper Lanterns", 214.0, include_bytes!("../../assets/icon/web-192.png")),
+    (
+        "A much longer title that doesn't fit on any tile",
+        "The Very Long Names of Artists",
+        187.0,
+        include_bytes!("../../assets/icon/web-512.png"),
+    ),
+];
+
+static PLAYING: Mutex<Option<Playing>> = Mutex::new(None);
+
+/// A music program with two songs.
+pub struct Player;
+
+impl Player {
+    pub fn new() -> Player {
+        let start = || Playing { song: 0, plays: true, position: 30.0, at: Instant::now() };
+        PLAYING.lock().unwrap().get_or_insert_with(start);
+        Player
+    }
+
+    pub fn song(&mut self) -> Option<Song> {
+        if folder().is_some_and(|f| f.join("pretend-silence").exists()) {
+            return None;
+        }
+        let playing = PLAYING.lock().unwrap();
+        let now = playing.as_ref()?;
+        let (title, artist, length, _) = SONGS[now.song];
+        let position = now.position + if now.plays { now.at.elapsed().as_secs_f64() } else { 0.0 };
+        let can = Can { toggle: true, next: true, previous: true, seek: true };
+        Some(Song {
+            title: title.into(),
+            artist: artist.into(),
+            playing: now.plays,
+            length: Some(length),
+            position: position % length,
+            rate: 1.0,
+            can,
+            framed: false,
+        })
+    }
+
+    pub fn cover(&mut self) -> Option<Vec<u8>> {
+        PLAYING.lock().unwrap().as_ref().map(|now| SONGS[now.song].3.to_vec())
+    }
+}
+
+pub fn play(command: Command) -> Done {
+    if let Some(now) = PLAYING.lock().unwrap().as_mut() {
+        if now.plays {
+            now.position += now.at.elapsed().as_secs_f64();
+        }
+        now.at = Instant::now();
+        match command {
+            Command::Play => now.plays = true,
+            Command::Pause => now.plays = false,
+            Command::Next | Command::Previous => (now.song, now.position) = (1 - now.song, 0.0),
+            Command::Seek { to } => now.position = to,
+        }
+    }
+    note(format!("music {command:?}"))
 }

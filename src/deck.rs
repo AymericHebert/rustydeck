@@ -11,14 +11,18 @@ use serde_json::json;
 
 use crate::actions::Action;
 use crate::pictures::PictureId;
+use crate::stats::Gauge;
 use crate::{starter, store};
 
-/// Version 1 had no pictures, wallpapers and tile sizes. Its files are right as they are, because all of these may be missing.
-pub const VERSION: u32 = 2;
+/// Version 1 had no pictures, wallpapers and tile sizes. Version 2 had no music, no PC stats and no linked programs.
+/// Older files are right as they are, because all of these may be missing.
+pub const VERSION: u32 = 3;
 
 const MOST_PAGES: usize = 20;
 /// An open folder shows three tiles beside each other, and has to fit on the iPad.
 const MOST_IN_FOLDER: usize = 9;
+/// How many programs can bring up one page. The same as in `deck.svelte.ts`.
+const MOST_PROGRAMS: usize = 20;
 const LONGEST_NAME: usize = 40;
 /// How long a tile can be held until it counts, in seconds. The same as in `web/src/deck/deck.svelte.ts`.
 const HOLDS: [u8; 4] = [1, 3, 5, 10];
@@ -68,6 +72,9 @@ pub struct Page {
     /// Missing if it is the same as the deck's
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wallpaper: Option<Wallpaper>,
+    /// The page comes up by itself when one of these is in front. File names, such as `game.exe`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub programs: Vec<String>,
     pub tiles: Vec<Tile>,
     /// Where the tiles are when the iPad lies sideways, and when it stands upright
     pub wide: Layout,
@@ -165,9 +172,23 @@ pub struct Tile {
     /// The tiles in a folder
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub inside: Vec<Tile>,
+    /// What a tile with a PC stat measures
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gauge: Option<Gauge>,
+    /// Whether that also shows the last minute
+    #[serde(default = "yes", skip_serializing_if = "is_yes")]
+    pub graph: bool,
 }
 
-/// Sliders and toggles show the PC's volume, until there is more to show.
+fn yes() -> bool {
+    true
+}
+
+fn is_yes(what: &bool) -> bool {
+    *what
+}
+
+/// Sliders and toggles show the PC's volume.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
@@ -176,6 +197,9 @@ pub enum Kind {
     Slider,
     Clock,
     Folder,
+    Stat,
+    /// What plays on the PC
+    Media,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -285,6 +309,12 @@ impl Deck {
         if let Some(wallpaper) = &page.wallpaper {
             wallpaper.check()?;
         }
+        if page.programs.len() > MOST_PROGRAMS {
+            return Err(format!("up to {MOST_PROGRAMS} programs can bring up a page"));
+        }
+        if !page.programs.iter().all(|name| is_program_file(name)) {
+            return Err("a linked program is not the name of a file".into());
+        }
         for (layout, grid) in [&page.wide, &page.tall].into_iter().zip(page.size.grids()) {
             if layout.len() != page.tiles.len() || page.tiles.iter().any(|t| !layout.contains_key(&t.id)) {
                 return Err("every tile needs one place".into());
@@ -305,6 +335,9 @@ impl Deck {
             if tile.does.values().any(|action| !self.actions.contains_key(action)) {
                 return Err("a tile has an action that does not exist".into());
             }
+            if tile.gauge.is_some() != (tile.kind == Kind::Stat) {
+                return Err("a PC stat needs something to measure, and nothing else has that".into());
+            }
             let folder = tile.kind == Kind::Folder;
             if tile.inside.len() > if folder { MOST_IN_FOLDER } else { 0 } || tile.inside.iter().any(|t| t.kind != Kind::Button) {
                 return Err("a folder holds up to 9 buttons, and nothing else holds tiles".into());
@@ -313,7 +346,18 @@ impl Deck {
         Ok(())
     }
 
-    /// What a page gets. Only the editor sees what the actions start and type. An iPad gets their names.
+    /// The page that belongs to this program, such as `game.exe`. Windows doesn't care about capitals.
+    fn page_for(&self, program: &str) -> Option<&Page> {
+        let is_it = |name: &String| name.to_lowercase() == program.to_lowercase();
+        self.pages.iter().find(|p| p.programs.iter().any(is_it))
+    }
+
+    fn is_automatic(&self) -> bool {
+        self.pages.iter().any(|p| !p.programs.is_empty())
+    }
+
+    /// What a page gets. Only the editor sees what the actions start and type, and which programs bring up a page.
+    /// An iPad gets the names of the actions, and whether any page comes up by itself.
     pub fn shown(&self, to_editor: bool) -> serde_json::Value {
         let shown = self.actions.iter().map(|(id, saved)| {
             let mut shown = if to_editor { json!(saved) } else { json!({ "name": saved.name }) };
@@ -321,7 +365,21 @@ impl Deck {
             (id.clone(), shown)
         });
         let actions = shown.collect::<serde_json::Map<_, _>>();
-        json!({ "type": "deck", "pages": self.pages, "wallpaper": self.wallpaper, "theme": self.theme, "hold": self.hold, "actions": actions })
+        let mut pages = json!(self.pages);
+        if !to_editor {
+            for page in pages.as_array_mut().into_iter().flatten().filter_map(|p| p.as_object_mut()) {
+                page.remove("programs");
+            }
+        }
+        json!({
+            "type": "deck",
+            "pages": pages,
+            "automatic": self.is_automatic(),
+            "wallpaper": self.wallpaper,
+            "theme": self.theme,
+            "hold": self.hold,
+            "actions": actions,
+        })
     }
 }
 
@@ -339,6 +397,12 @@ pub struct Changes {
 fn named(text: &str) -> Result<(), String> {
     let good = !text.trim().is_empty() && text.chars().count() <= LONGEST_NAME;
     good.then_some(()).ok_or_else(|| "a name is empty or too long".into())
+}
+
+/// `game.exe`, and never a path.
+fn is_program_file(name: &str) -> bool {
+    let odd = |c: char| c.is_control() || "\\/:*?\"<>|".contains(c);
+    name.trim() == name && name.len() > 4 && name.len() <= 100 && name.to_lowercase().ends_with(".exe") && !name.contains(odd)
 }
 
 fn tidy(layout: &Layout, grid: Grid) -> Result<(), String> {
@@ -404,6 +468,16 @@ impl DeckStore {
 
     pub fn action(&self, id: &str) -> Option<Action> {
         self.now.lock().unwrap().1.actions.get(id).map(|saved| saved.action.clone())
+    }
+
+    /// The ID of the page that belongs to this program.
+    pub fn page_for(&self, program: &str) -> Option<String> {
+        self.now.lock().unwrap().1.page_for(program).map(|p| p.id.clone())
+    }
+
+    /// Whether any page comes up by itself.
+    pub fn is_automatic(&self) -> bool {
+        self.now.lock().unwrap().1.is_automatic()
     }
 
     /// Takes changes from the editor. Gives the number of this change.
@@ -500,6 +574,11 @@ mod tests {
             ("unknown action", Box::new(|p| p[0].tiles[1].does.insert(Gesture::Tap, "format-c".into()).map_or((), |_| ()))),
             ("long name", Box::new(|p| p[0].tiles[0].label = "x".repeat(41))),
             ("no icon", Box::new(|p| p[0].tiles[0].icon.clear())),
+            ("a path as a program", Box::new(|p| p[0].programs = vec![r"C:\game.exe".into()])),
+            ("a program that is none", Box::new(|p| p[0].programs = vec!["game".into()])),
+            ("too many programs", Box::new(|p| p[0].programs = vec!["game.exe".into(); 21])),
+            ("a stat of nothing", Box::new(|p| p[0].tiles[0].kind = Kind::Stat)),
+            ("a button that measures", Box::new(|p| p[0].tiles[1].gauge = Some(Gauge::Cpu))),
             ("a clock with tiles inside", Box::new(|p| p[0].tiles[0].inside = vec![p[0].tiles[1].clone()])),
         ];
         for (name, change) in wrong {
@@ -567,8 +646,36 @@ mod tests {
         assert_eq!(store.now.lock().unwrap().1.hold, 3, "as the owner wants it, also for a deck from before");
         assert_eq!(std::fs::read_to_string(folder.join("deck-version-1.json")).unwrap(), old);
         save(&store, pages(&store)).unwrap();
-        assert!(std::fs::read_to_string(folder.join("deck.json")).unwrap().contains("\"version\": 2"));
+        assert!(std::fs::read_to_string(folder.join("deck.json")).unwrap().contains("\"version\": 3"));
         std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_deck_from_before_the_music_comes_along() {
+        let folder = test_folder("version-2");
+        let file = folder.join("deck.json");
+        let mut old = json!(starter::deck());
+        old["version"] = 2.into();
+        std::fs::write(&file, old.to_string()).unwrap();
+        let (store, problem) = DeckStore::load(file);
+        assert_eq!(problem, None);
+        assert_eq!(pages(&store), starter::deck().pages);
+        assert_eq!(std::fs::read_to_string(folder.join("deck-version-2.json")).unwrap(), old.to_string());
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_program_brings_up_its_page_and_the_ipad_never_hears_its_name() {
+        let mut deck = starter::deck();
+        assert_eq!(deck.shown(false)["automatic"], false);
+        deck.pages[1].programs = vec!["My Game.exe".into()];
+        assert_eq!(deck.check(), Ok(()));
+        assert_eq!(deck.page_for("my game.EXE").map(|p| p.id.as_str()), Some("shortcuts"));
+        assert!(deck.page_for("game.exe").is_none());
+        let sent = deck.shown(false);
+        assert_eq!(sent["automatic"], true);
+        assert!(!sent.to_string().contains("My Game"));
+        assert!(deck.shown(true).to_string().contains("My Game"));
     }
 
     #[test]

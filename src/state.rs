@@ -8,8 +8,13 @@ use tokio::sync::{Semaphore, watch};
 use crate::actions::Volume;
 use crate::cert::Certificate;
 use crate::deck::DeckStore;
+use crate::front::Front;
+use crate::media::Media;
 use crate::pairing::Devices;
 use crate::pictures::Pictures;
+use crate::stats::Stats;
+use crate::temperature::Temperature;
+use crate::watching::Watching;
 use crate::{net, platform};
 
 /// Few at a time may wait to be let in, so that strangers can't take the places of paired iPads.
@@ -29,6 +34,12 @@ pub struct App {
     /// The IDs of the installed programs, since the editor last asked for them
     pub programs: Mutex<HashSet<String>>,
     pub volume: Mutex<Option<Volume>>,
+    /// Who looks at what: nothing is measured for nobody
+    pub watching: Watching,
+    pub stats: Mutex<Stats>,
+    pub temperature: Temperature,
+    pub media: Mutex<Media>,
+    pub front: Mutex<Front>,
     /// What went wrong at the start, in words for the owner
     pub problems: Vec<String>,
     /// Tells every connection to look for news
@@ -53,6 +64,11 @@ impl App {
             pictures,
             programs: Mutex::default(),
             volume: Mutex::new(None),
+            watching: Watching::default(),
+            stats: Mutex::default(),
+            temperature: Temperature::default(),
+            media: Mutex::default(),
+            front: Mutex::default(),
             problems,
             changed: watch::Sender::new(()),
             waiting: Semaphore::new(MOST_WAITING),

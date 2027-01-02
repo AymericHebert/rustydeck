@@ -26,7 +26,7 @@ impl TryFrom<String> for PictureId {
 }
 
 impl PictureId {
-    fn of(bytes: &[u8]) -> PictureId {
+    pub fn of(bytes: &[u8]) -> PictureId {
         PictureId(Sha256::digest(bytes)[..16].iter().map(|b| format!("{b:02x}")).collect())
     }
 }
@@ -96,7 +96,7 @@ impl Pictures {
 }
 
 /// Only kinds that hold nothing but pixels. An SVG could hold a script.
-fn kind(bytes: &[u8]) -> Option<&'static str> {
+pub fn kind(bytes: &[u8]) -> Option<&'static str> {
     match imagesize::image_type(bytes).ok()? {
         ImageType::Png => Some("image/png"),
         ImageType::Jpeg => Some("image/jpeg"),
