@@ -383,7 +383,7 @@ Until Phase 6 is done, EternalMonitor can cover the monitor side.
 | 2 Pairing and deck | **Complete** | Tested by the owner with version 0.4.0. Results are in `docs/DECISIONS.md` |
 | 3 Editor | **Complete** | The owner tried 0.5.0 to 0.6.3: “Ok it works great.” Results are in `docs/DECISIONS.md` |
 | 4 Media, stats, auto pages | **Complete** | The owner tried 0.7.0, 0.7.2 and 0.7.3: “Ok it works.” Version 0.7.4 makes Settings look better. Results are in `docs/DECISIONS.md` |
-| 4b Discord | **Built, waits for the owner's test** | Version 0.8.0, with the concept Strip. Both tests on the owner's PC went well. Results are in `docs/DECISIONS.md` |
+| 4b Discord | **Complete** | The owner tried 0.8.0, with the concept Strip: “Everything works.” Results are in `docs/DECISIONS.md` |
 | 5 rustymix | Not started | |
 | 6 Monitor mode | Not started | |
 | 7 Release | Not started | |

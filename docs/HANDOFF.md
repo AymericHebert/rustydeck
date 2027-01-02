@@ -1,7 +1,7 @@
 # Handoff
 
-**State:** Version 0.8.0 has Phase 4 (music, PC stats, pages that come up by themselves) and Phase 4b (Discord) together. Phase 4 is complete: the owner tried 0.7.3, “Ok it works.” **Phase 4b waits for the owner's test.** It was only
-tried with a pretend Discord. The first build of it lacked Phase 4, because that was only on another branch. `docs/DECISIONS.md` tells how that happened.
+**State:** Phases 0 to 4 and 4b are complete. The newest version is 0.8.0. The owner tried it: “Everything works, Phase 4b is complete.” Phase 5 hasn't begun.
+It is on the branch `claude/quirky-shannon-hcb4ow`. **`main` still has 0.6.3**, until the owner agrees to bring it in.
 
 ## What works
 
@@ -106,25 +106,16 @@ on the owner while they share the screen. Connected once in Settings, with the A
 
 ## Exact next step
 
-1. **The owner tests 0.8.0** with the list they got, which is also below. The program is at
-   https://github.com/AymericHebert/rustydeck/actions/runs/53247454629/artifacts/18444384308 until 2027-04-02. Write the result into `docs/DECISIONS.md` and `PLAN.md`. Fix what doesn't work, with a test for it.
-   Ask also whether Settings looks right since 0.7.4, in full screen and in a small window. Still not confirmed from Phase 4: the GPU numbers beside Task Manager, and a game in full screen. The iPad's Home Screen app leaves about 33 points
-   black at the bottom. That was offered to them, not asked for.
-2. **Then Phase 5, rustymix**, when the owner asks. Bring this branch into `main` first, with their yes, so that the next phase starts from everything.
+1. **Bring `claude/quirky-shannon-hcb4ow` into `main`**, if the owner has said yes and it isn't there yet. It has everything from `claude/kind-brahmagupta-daxfzt` too.
+2. **Phase 5, rustymix**, when the owner asks. It also changes the project rustymix, so the session needs access to that repository. Read its current code first: what the plan says about it is from 0.5.0.
    - Both chosen concepts are built, so `web/src/concepts/`, `concepts.html` and `vite.concepts.ts` can go.
-3. Ideas that were only offered: a hold of its own length for each tile; the window without an address bar, through Edge's app mode.
+3. Never confirmed by the owner: whether Settings looks right since 0.7.4 in a small window, the GPU numbers beside Task Manager, and a game in full screen. The iPad's Home Screen app leaves about 33 points black at the bottom. That was
+   offered to them, not asked for.
+4. Ideas that were only offered: a hold of its own length for each tile; the window without an address bar, through Edge's app mode.
 
+Version 0.8.0 is at https://github.com/AymericHebert/rustydeck/actions/runs/53247454629/artifacts/18444384308 until 2027-04-02.
 Discord's documentation is on GitHub, in `discord/discord-api-docs`, because `docs.discord.com` is blocked by the network here. The code of the two tests is in commits `10a71f1` and `274c964`.
 
-### The owner's test list for 0.8.0
+Prompt for the next phase:
 
-Confirmed by the owner: their own pages are back, with everything from 0.7.4. Still open:
-
-1. Connect Discord in Settings. Discord asks once, and Settings then says “Connected”.
-2. Join a call in a server, then a private one. The strip shows the right people, and a green ring around who talks.
-3. Mute and deafen on the iPad, then in Discord. Both always show the same.
-4. Tap a face, and make that person quieter.
-5. Share the screen: Live stands on the owner, and goes away again.
-6. Leave, and Join goes back to the last channel of a server. After a private call, Join must not call that person.
-7. Close Discord and open it again, and then rustydeck. The strip comes back without another question.
-8. Mute with the strip, and quit rustydeck. Is the owner still muted in Discord? This only asks what Discord does.
+> Look at all branches for the newest version first. Then read PLAN.md, docs/HANDOFF.md, docs/DECISIONS.md and docs/DESIGN.md. Then do Phase 5 only: rustymix. It changes two projects, rustydeck and rustymix. Flag any change the plan needs before you build. I don't code, so give me exact steps. When it's done, give me the download links and the test list, write the handoff, and stop.

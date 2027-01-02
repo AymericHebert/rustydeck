@@ -5,7 +5,7 @@
 **What went wrong:** this phase was started from `main`, with version 0.6.3. Phase 4, versions 0.7.0 to 0.7.4, was finished by then, but only on its own branch, `claude/kind-brahmagupta-daxfzt`, without a pull request. Nobody looked
 there, although the owner's request already named what Phase 4 had written. So the first build with the strip had no music, no stats and no pages that come up by themselves, and was called 0.7.0, like an older one. The owner noticed at
 once. That build also didn't know `deck.json` of 0.7.4, put it aside as `unreadable-1-deck.json`, and showed the starter pages. **Version 0.8.0 has both phases**, and rule 7 of the plan now says where to look first.
-The owner opened 0.8.0 and said: “My pages are back, everything from 0.7.4 is there.” They haven't said anything about Discord in it yet.
+The owner opened 0.8.0 and said: “My pages are back, everything from 0.7.4 is there.” After testing the strip with the real Discord, they said: “Everything works, Phase 4b is complete.”
 
 ### Decided by the owner before building
 
@@ -106,8 +106,10 @@ one program at a time can change the voice settings, so the strip can fail besid
 | Locking the keys | Real Windows |
 | The strip in five sizes, light and dark, sideways and upright | The same pictures, looked at by eye on Linux |
 
-**Not tried anywhere, so the owner's test is the first time:** rustydeck 0.8.0 with the real Discord; people's real pictures; groups; more than two people in a real call; closing the real Discord;
-what happens to the mute when rustydeck quits; the strip on a real iPad.
+The owner tried 0.8.0 with the real Discord and their iPad, with a list of eight points: people and pictures in a server and a private call, mute and deafen both ways, loudness, Live, Leave and Join, the small size, closing Discord and
+rustydeck, and quitting while muted. They said that everything works, without going through the points one by one.
+
+**Still not known:** whether Discord unmutes the owner when rustydeck quits, because they didn't say which of the two happened; groups; calls with many people.
 
 ## Phase 4
 
