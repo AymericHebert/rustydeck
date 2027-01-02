@@ -107,7 +107,7 @@ on the owner while they share the screen. Connected once in Settings, with the A
 ## Exact next step
 
 1. **The owner tests 0.8.0** with the list they got, which is also below. The program is at
-   ARTIFACT until 2027-04-02. Write the result into `docs/DECISIONS.md` and `PLAN.md`. Fix what doesn't work, with a test for it.
+   https://github.com/AymericHebert/rustydeck/actions/runs/53247454629/artifacts/18444384308 until 2027-04-02. Write the result into `docs/DECISIONS.md` and `PLAN.md`. Fix what doesn't work, with a test for it.
    Ask also whether Settings looks right since 0.7.4, in full screen and in a small window. Still not confirmed from Phase 4: the GPU numbers beside Task Manager, and a game in full screen. The iPad's Home Screen app leaves about 33 points
    black at the bottom. That was offered to them, not asked for.
 2. **Then Phase 5, rustymix**, when the owner asks. Bring this branch into `main` first, with their yes, so that the next phase starts from everything.
