@@ -26,7 +26,13 @@ Decided for these:
 
 ### After the owner tried 0.6.0
 
-They asked for an animation while holding, which is in 0.6.1. They also asked when widgets for Discord and Spotify would fit best, and wanted to work on concepts first.
+They asked for an animation while holding, which is in 0.6.1. **They didn't see the animation at first, because the iPad still had the page of the older version open.** After closing rustydeck on the iPad completely, it worked. Since 0.6.2, an open page
+opens itself again when the program on the PC has another version: `welcome` carries it. Reduce Motion had hidden the line, too. It now shows a still one.
+
+They then asked for a setting for how long a hold takes: 1, 3, 5 or 10 seconds, and 3 if nothing is chosen. It is in 0.6.3, for the whole deck. Before, it was always 0.45 seconds.
+Decided while building: whoever lets go after 0.45 seconds and before the hold counts has changed their mind, so the tap doesn't run either.
+
+They also asked when widgets for Discord and Spotify would fit best, and wanted to work on concepts first.
 
 They chose from six concepts (`web/src/concepts/`), on a page with made-up data:
 

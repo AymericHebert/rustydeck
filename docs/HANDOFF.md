@@ -1,6 +1,6 @@
 # Handoff
 
-**State:** Phase 3 is complete. The owner tried 0.6.0 (“Ok it works”). Version 0.6.1 adds the hold animation they asked for, and waits for a look. Phase 4 has not started.
+**State:** Phase 3 is complete. The owner tried 0.6.0 (“Ok it works”). The hold animation works for them. Version 0.6.3 has the setting for how long a hold takes, and waits for a look. Phase 4 has not started.
 
 ## What works
 
@@ -75,7 +75,7 @@ An iPad is set up, paired and removed. It uses the deck. Pages are built only on
 
 ## Exact next step
 
-1. The owner looks at the hold animation in version 0.6.1, from [this run](https://github.com/AymericHebert/rustydeck/actions/runs/53215156804).
+1. The owner tries the setting “How long to hold” in version 0.6.3, from [this run](https://github.com/AymericHebert/rustydeck/actions/runs/53220076502).
 2. The owner chose the widgets: **Card** for music, in Phase 4, and **List** for Discord, in the new Phase 4b. Both are in `PLAN.md` and `docs/DECISIONS.md`.
    - The concepts are in `web/src/concepts/`. They are not part of the program. `npx vite build -c vite.concepts.ts --outDir <folder>` in `web` makes one file to look at. Take the folder,
      `concepts.html` and `vite.concepts.ts` away once both widgets are built.
