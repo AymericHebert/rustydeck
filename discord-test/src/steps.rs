@@ -50,12 +50,27 @@ pub struct Test<W: Place> {
     me: String,
     /// The last call that Discord said was chosen
     chosen: Option<String>,
+    /// Tells the pretend owner that a question is waiting
+    #[cfg(test)]
+    pub asking: Option<tokio::sync::mpsc::UnboundedSender<()>>,
 }
 
 impl<W: Place> Test<W> {
     pub fn new(place: W, lines: UnboundedReceiver<String>, file: Option<PathBuf>, second: Duration) -> Self {
         let report = Report::new(file);
-        Self { place, lines, report, second, link: None, application: String::new(), secret: None, me: String::new(), chosen: None }
+        Self {
+            place,
+            lines,
+            report,
+            second,
+            link: None,
+            application: String::new(),
+            secret: None,
+            me: String::new(),
+            chosen: None,
+            #[cfg(test)]
+            asking: None,
+        }
     }
 
     pub async fn run(&mut self) {
@@ -103,6 +118,8 @@ impl<W: Place> Test<W> {
         // Something typed before the question is no answer to it
         #[cfg(not(test))]
         while self.lines.try_recv().is_ok() {}
+        #[cfg(test)]
+        let _ = self.asking.as_ref().map(|a| a.send(()));
         let line = match &mut self.link {
             Some(link) => tokio::select! {
                 line = self.lines.recv() => line,
@@ -405,6 +422,7 @@ impl<W: Place> Test<W> {
 
         self.news();
         self.ask("Now you: in Discord, mute yourself, wait two seconds, and unmute yourself. Then press Enter.").await;
+        self.wait(1).await;
         let told: Vec<Value> = self.news().into_iter().filter(|e| e["evt"] == "VOICE_SETTINGS_UPDATE").collect();
         self.report.check(!told.is_empty(), "It reports when you mute yourself in Discord");
         let values: BTreeSet<String> = told.iter().map(|e| e["data"]["mute"].to_string()).collect();

@@ -210,11 +210,16 @@ async fn chatter(to: UnboundedSender<(u32, Value)>, state: Arc<Mutex<State>>) {
 /// Plays the owner, who gives these answers. Starting a private call is what "private" does.
 async fn play(pretend: Pretend, answers: &[&str]) -> String {
     let (to, lines) = unbounded_channel();
+    let (asking, mut asked) = unbounded_channel();
     let answers: Vec<String> = answers.iter().map(|&a| a.to_owned()).collect();
     let state = pretend.state.clone();
     tokio::spawn(async move {
         for answer in answers {
-            tokio::time::sleep(Duration::from_millis(150)).await;
+            // Only after the question, however slow this PC is
+            if asked.recv().await.is_none() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
             let private = answer == "private";
             if private {
                 let mut state = state.lock().unwrap();
@@ -226,6 +231,7 @@ async fn play(pretend: Pretend, answers: &[&str]) -> String {
         }
     });
     let mut test = Test::new(pretend, lines, None, Duration::from_millis(5));
+    test.asking = Some(asking);
     tokio::time::timeout(Duration::from_secs(60), test.run()).await.expect("the test ends");
     let text = test.report.text;
     println!("{text}");
