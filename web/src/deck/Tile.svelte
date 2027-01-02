@@ -5,7 +5,7 @@
   import { type Deck, type Gesture, type Tile } from './deck.svelte.ts'
   import type { Spot } from './layout.ts'
   import { percent } from './format.ts'
-  import { HOLD, type Holding, touch } from './touch.ts'
+  import { type Holding, touch } from './touch.ts'
 
   interface Props { deck: Deck; tile: Tile; spot: Spot; children: Snippet }
   const { deck, tile, spot, children }: Props = $props()
@@ -26,6 +26,7 @@
     'data-background': tile.background === 'glass' || (tile.background === 'picture' && !tile.picture) ? undefined : tile.background,
   })
   const can = (gesture: Gesture) => (tile.does[gesture] || (gesture === 'tap' && tile.kind === 'folder') ? () => deck.act(tile, gesture) : undefined)
+  const holdFor = $derived(deck.hold * 1000)
   const value = $derived(deck.pc.value(tile))
   const text = $derived(on ? String(percent(value)) : 'Off')
 </script>
@@ -33,7 +34,7 @@
 <!-- A line runs around the tile, and closes when the hold counts -->
 {#snippet ring()}
   {#if holding}
-    <svg class="holding" data-holding={holding} style:--hold="{HOLD}ms" aria-hidden="true"><rect pathLength="1" /></svg>
+    <svg class="holding" data-holding={holding} style:--hold="{holdFor}ms" aria-hidden="true"><rect pathLength="1" /></svg>
   {/if}
 {/snippet}
 
@@ -46,6 +47,7 @@
     axis={tile.kind === 'dial' ? 'turn' : 'up'}
     tap={can('tap')}
     hold={can('hold')}
+    {holdFor}
     holding={(now) => (holding = now)}
     set={(v) => deck.pc.setValue(tile, v)}
   >
@@ -68,6 +70,7 @@
       },
       tap: can('tap'),
       hold: can('hold'),
+      holdFor,
       holding: (now) => (holding = now),
       swipe: tile.does.up || tile.does.down ? (way) => deck.act(tile, way) : undefined,
     }))}

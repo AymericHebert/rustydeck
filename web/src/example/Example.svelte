@@ -12,7 +12,7 @@
 
   const deck = new Deck(pc, { mixer: true })
   deck.actions = actions
-  deck.load({ pages, wallpaper: standard, theme: 'system' })
+  deck.load({ pages, wallpaper: standard, theme: 'system', hold: 1 })
   onMount(() => pc.start())
 
   /** Three quarters of a circle with radius 42. */

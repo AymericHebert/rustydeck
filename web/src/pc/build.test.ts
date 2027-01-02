@@ -22,7 +22,7 @@ const fits = () =>
 
 beforeEach(() => {
   deck = new Deck(pc)
-  deck.load({ pages: [build(template('Empty')).page], wallpaper: standard, theme: 'system' })
+  deck.load({ pages: [build(template('Empty')).page], wallpaper: standard, theme: 'system', hold: 3 })
 })
 
 describe('templates', () => {

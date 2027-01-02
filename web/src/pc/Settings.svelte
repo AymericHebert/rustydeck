@@ -1,6 +1,6 @@
 <script lang="ts">
   // What belongs to the whole deck, and to this window.
-  import { mostPages, type Page, type Theme, themes } from '../deck/deck.svelte.ts'
+  import { holds, mostPages, type Page, type Theme, themes } from '../deck/deck.svelte.ts'
   import type { Computer } from './computer.svelte.ts'
   import type { Desk } from './desk.svelte.ts'
   import WallpaperPicker from './WallpaperPicker.svelte'
@@ -16,6 +16,14 @@
   <div class="segments">
     {#each Object.entries(themes) as [id, name] (id)}
       <button type="button" aria-pressed={deck.theme === id} onclick={() => deck.setTheme(id as Theme)}>{name}</button>
+    {/each}
+  </div>
+</section>
+<section class="group" aria-label="How long to hold">
+  <div><h2>How long to hold</h2><p class="soft">Until a tile on the iPad does what it does when held. A line around the tile shows how far it is. Let go before, and nothing happens.</p></div>
+  <div class="segments">
+    {#each holds as seconds (seconds)}
+      <button type="button" aria-pressed={deck.hold === seconds} onclick={() => deck.setHold(seconds)}>{seconds} s</button>
     {/each}
   </div>
 </section>

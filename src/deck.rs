@@ -20,6 +20,11 @@ const MOST_PAGES: usize = 20;
 /// An open folder shows three tiles beside each other, and has to fit on the iPad.
 const MOST_IN_FOLDER: usize = 9;
 const LONGEST_NAME: usize = 40;
+/// How long a tile can be held until it counts, in seconds. The same as in `web/src/deck/deck.svelte.ts`.
+const HOLDS: [u8; 4] = [1, 3, 5, 10];
+fn usual_hold() -> u8 {
+    3
+}
 
 #[derive(Clone, Copy)]
 pub struct Grid {
@@ -36,6 +41,9 @@ pub struct Deck {
     /// Light or dark, on the iPad and in the window on the PC
     #[serde(default)]
     pub theme: Theme,
+    /// In seconds, one of `HOLDS`
+    #[serde(default = "usual_hold")]
+    pub hold: u8,
     /// Behind the window on the PC
     #[serde(default)]
     pub pc_wallpaper: Wallpaper,
@@ -209,6 +217,7 @@ impl Deck {
             pages,
             wallpaper: Wallpaper::default(),
             theme: Theme::default(),
+            hold: usual_hold(),
             pc_wallpaper: Wallpaper::default(),
             actions,
         }
@@ -248,6 +257,9 @@ impl Deck {
         }
         self.wallpaper.check()?;
         self.pc_wallpaper.check()?;
+        if !HOLDS.contains(&self.hold) {
+            return Err(format!("a hold can't take {} seconds", self.hold));
+        }
         for (id, saved) in &self.actions {
             named(id)?;
             named(&saved.name)?;
@@ -309,7 +321,7 @@ impl Deck {
             (id.clone(), shown)
         });
         let actions = shown.collect::<serde_json::Map<_, _>>();
-        json!({ "type": "deck", "pages": self.pages, "wallpaper": self.wallpaper, "theme": self.theme, "actions": actions })
+        json!({ "type": "deck", "pages": self.pages, "wallpaper": self.wallpaper, "theme": self.theme, "hold": self.hold, "actions": actions })
     }
 }
 
@@ -319,6 +331,7 @@ pub struct Changes {
     pub pages: Vec<Page>,
     pub wallpaper: Wallpaper,
     pub theme: Theme,
+    pub hold: u8,
     /// Those that are new. The PC has the others already.
     pub actions: BTreeMap<String, Saved>,
 }
@@ -399,6 +412,7 @@ impl DeckStore {
             deck.pages = new.pages;
             deck.wallpaper = new.wallpaper;
             deck.theme = new.theme;
+            deck.hold = new.hold;
             deck.actions.extend(new.actions);
             deck.forget_unused_actions();
         })
@@ -428,7 +442,7 @@ mod tests {
     use crate::store::test_folder;
 
     fn save(store: &DeckStore, pages: Vec<Page>) -> Result<u64, String> {
-        store.save(Changes { pages, wallpaper: Wallpaper::default(), theme: Theme::Dark, actions: BTreeMap::new() })
+        store.save(Changes { pages, wallpaper: Wallpaper::default(), theme: Theme::Dark, hold: 1, actions: BTreeMap::new() })
     }
 
     fn pages(store: &DeckStore) -> Vec<Page> {
@@ -520,6 +534,7 @@ mod tests {
                 pages,
                 wallpaper: Wallpaper::Ready("waves".into()),
                 theme: Theme::Light,
+                hold: 10,
                 actions: BTreeMap::from([("new".into(), action)]),
             }
         };
@@ -549,10 +564,22 @@ mod tests {
         assert_eq!(pages(&store)[0].name, "Mine");
         assert!(store.action("copy").is_some());
         assert_eq!(store.now.lock().unwrap().1.theme, Theme::System);
+        assert_eq!(store.now.lock().unwrap().1.hold, 3, "as the owner wants it, also for a deck from before");
         assert_eq!(std::fs::read_to_string(folder.join("deck-version-1.json")).unwrap(), old);
         save(&store, pages(&store)).unwrap();
         assert!(std::fs::read_to_string(folder.join("deck.json")).unwrap().contains("\"version\": 2"));
         std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_hold_takes_one_of_four_times() {
+        let mut deck = starter::deck();
+        for hold in HOLDS {
+            deck.hold = hold;
+            assert_eq!(deck.check(), Ok(()));
+        }
+        deck.hold = 0;
+        assert!(deck.check().unwrap_err().contains("hold"));
     }
 
     #[test]

@@ -26,7 +26,7 @@ const save = () => remote.save(JSON.stringify(remote.deck.saved))
 const saves = () => pc().sent.filter((m) => m.type === 'save').map((m) => m.pages[0].tiles[0].label)
 function letIn(shown: string) {
   pc().letIn()
-  pc().say({ type: 'deck', pages: pages(shown), wallpaper, theme, actions })
+  pc().say({ type: 'deck', pages: pages(shown), wallpaper, theme, hold: 3, actions })
   pc().say({ type: 'volume', volume: { level: 0.5, muted: false } })
 }
 function rename(to: string) {
@@ -107,7 +107,7 @@ test('a refused change is taken back, and the reason is shown', () => {
   letIn('A')
   rename('B')
   pc().say({ type: 'saved', ok: false, reason: 'Not allowed' })
-  pc().say({ type: 'deck', pages: pages('A'), wallpaper, theme, actions })
+  pc().say({ type: 'deck', pages: pages('A'), wallpaper, theme, hold: 3, actions })
   save()
   expect(label()).toBe('A')
   expect(remote.deck.message).toBe('Not allowed')
@@ -116,7 +116,7 @@ test('a refused change is taken back, and the reason is shown', () => {
 
 test('changes from another window are taken over, and never bounce back', () => {
   letIn('A')
-  pc().say({ type: 'deck', pages: pages('from the other'), wallpaper, theme, actions })
+  pc().say({ type: 'deck', pages: pages('from the other'), wallpaper, theme, hold: 3, actions })
   expect(label()).toBe('from the other')
   save()
   expect(saves()).toEqual([])
@@ -125,7 +125,7 @@ test('changes from another window are taken over, and never bounce back', () => 
 test('a change here is not lost when another window saves at the same time', () => {
   letIn('A')
   remote.deck.pages[0]!.tiles[0]!.label = 'B'
-  pc().say({ type: 'deck', pages: pages('from the other'), wallpaper, theme, actions })
+  pc().say({ type: 'deck', pages: pages('from the other'), wallpaper, theme, hold: 3, actions })
   expect(label()).toBe('B')
   save()
   expect(saves()).toEqual(['B'])
@@ -188,8 +188,9 @@ test('the wallpaper, and light or dark, are saved like the tiles', () => {
   letIn('A')
   remote.deck.setWallpaper({ ready: 'dunes' })
   remote.deck.setTheme('dark')
+  remote.deck.setHold(5)
   save()
-  expect(pc().sent.at(-1)).toMatchObject({ type: 'save', wallpaper: { ready: 'dunes' }, theme: 'dark' })
+  expect(pc().sent.at(-1)).toMatchObject({ type: 'save', wallpaper: { ready: 'dunes' }, theme: 'dark', hold: 5 })
 })
 
 test('opens itself again when the program on the PC was replaced', () => {

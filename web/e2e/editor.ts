@@ -347,6 +347,9 @@ try {
     await inSide('Settings').click()
     await settings('Wallpaper of the deck').getByLabel('Choose your own picture').setInputFiles(await photo(pc, 4000, 3000, 20))
     await until(() => 'picture' in saved().wallpaper, 'the deck’s')
+    assert.equal(await settings('How long to hold').locator('[aria-pressed=true]').textContent(), '3 s')
+    await settings('How long to hold').getByRole('button', { name: '1 s', exact: true }).click()
+    await until(() => saved().hold === 1, 'a shorter hold')
     await settings('Background of this window').getByRole('button', { name: 'Embers' }).click()
     await until(() => saved().pc_wallpaper?.ready === 'embers', 'the window’s')
     await pc.waitForTimeout(700)
@@ -466,7 +469,11 @@ try {
       await expect(['press [Code(91), Code(69)]'], () => tap('Files'))
       await expect([/^press \[Code\(17\), Code\(16\), Code\(75\)\]/], () => tap('Ctrl+Shift+K'))
       await expect(['open C:\\Games\\chess.exe'], () => tap('chess.exe'))
-      await expect([/^press \[Code\(116\)\]/, 'type a secret sentence'], async () => ipad.press(await ipad.middle(named('Files', page)), 600))
+      await expect([/^press \[Code\(116\)\]/, 'type a secret sentence'], async () => ipad.press(await ipad.middle(named('Files', page)), 1200))
+      const before = done().length
+      await ipad.press(await ipad.middle(named('Files', page)), 700)
+      await page.waitForTimeout(600)
+      assert.equal(done().length, before, 'let go too early: neither the hold nor the tap')
       await expect([/./], async () => ipad.drag([await ipad.middle(named('Files', page))], 0, -60))
     })
   }

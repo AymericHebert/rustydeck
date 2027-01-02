@@ -86,7 +86,7 @@ export class Remote implements Pc {
       case 'deck':
         // Also those of changes that aren't saved yet
         this.deck.actions = { ...this.deck.actions, ...(m.actions as Record<string, Action>) }
-        return this.receiveDeck({ pages: m.pages as Page[], wallpaper: m.wallpaper as Wallpaper, theme: m.theme as Theme })
+        return this.receiveDeck({ pages: m.pages as Page[], wallpaper: m.wallpaper as Wallpaper, theme: m.theme as Theme, hold: m.hold as number })
       case 'volume':
         this.toldVolume = m.volume as Volume | null
         return this.showVolume()

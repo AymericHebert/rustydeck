@@ -2,8 +2,8 @@ import type { Attachment } from 'svelte/attachments'
 
 /** A finger that moves less than this is still a tap. */
 const SLOP = 10
-/** How long a hold takes, in milliseconds */
-export const HOLD = 450
+/** Where something happens when held, a longer touch than this is no tap: letting go too early does nothing. */
+const TAP = 450
 const SWIPE = 36
 
 export type Holding = 'waiting' | 'done' | null
@@ -12,6 +12,8 @@ export interface Touch {
   press?: (on: boolean, x: number, y: number) => void
   tap?: () => void
   hold?: () => void
+  /** How long a hold takes, in milliseconds */
+  holdFor?: number
   /** For showing how far a hold is: it has begun, it has just worked, or it became something else. */
   holding?: (now: Holding) => void
   swipe?: (way: 'up' | 'down') => void
@@ -31,14 +33,14 @@ type Phase = 'pressed' | 'held' | 'sliding' | 'swiping' | 'over'
 /** Tap, hold, swipe and slide on one element. Every finger counts on its own, so two faders can move at once. */
 export function touch(read: () => Touch): Attachment<HTMLElement> {
   return (node) => {
-    const fingers = new Map<number, { x: number; y: number; lastX: number; lastY: number; phase: Phase; timer?: ReturnType<typeof setTimeout> }>()
+    const fingers = new Map<number, { x: number; y: number; lastX: number; lastY: number; at: number; phase: Phase; timer?: ReturnType<typeof setTimeout> }>()
 
     function down(e: PointerEvent) {
       if (e.button !== 0) return
       node.setPointerCapture(e.pointerId)
-      const finger = { x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, phase: 'pressed' as Phase }
+      const finger = { x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, at: e.timeStamp, phase: 'pressed' as Phase }
       fingers.set(e.pointerId, finger)
-      const { press, hold } = read()
+      const { press, hold, holdFor } = read()
       const box = node.getBoundingClientRect()
       press?.(true, e.clientX - box.left, e.clientY - box.top)
       if (!hold) return
@@ -49,7 +51,7 @@ export function touch(read: () => Touch): Attachment<HTMLElement> {
           read().press?.(false, 0, 0)
           read().holding?.('done')
           hold()
-        }, HOLD),
+        }, holdFor),
       })
     }
 
@@ -88,11 +90,11 @@ export function touch(read: () => Touch): Attachment<HTMLElement> {
       if (!finger) return
       fingers.delete(e.pointerId)
       clearTimeout(finger.timer)
-      const { press, tap, end, holding } = read()
+      const { press, tap, hold, end, holding } = read()
       if (finger.phase === 'pressed') holding?.(null)
       if (finger.phase === 'pressed' || finger.phase === 'sliding') press?.(false, 0, 0)
       if (finger.phase === 'sliding') end?.()
-      if (finger.phase === 'pressed' && e.type === 'pointerup') tap?.()
+      if (finger.phase === 'pressed' && e.type === 'pointerup' && !(hold && e.timeStamp - finger.at > TAP)) tap?.()
     }
 
     // Keyboards and screen readers click without a finger

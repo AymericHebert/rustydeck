@@ -34,7 +34,7 @@ try {
     const ring = (id: string) => ipad.tile(id).locator('.holding')
     /** How much of the line around the tile is there, from 0 to 1 */
     const drawn = () => ring('discord').locator('rect').evaluate((line) => 1 - parseFloat(getComputedStyle(line).strokeDashoffset))
-    const held = ipad.press(discord, 900)
+    const held = ipad.press(discord, 1400)
     await ring('discord').waitFor()
     await page.waitForFunction(() => parseFloat(getComputedStyle(document.querySelector('.holding rect')!).strokeDashoffset) < 0.6)
     await page.screenshot({ path: `${pictures}/example-hold.png` })
@@ -48,6 +48,11 @@ try {
     await page.getByText('Deafen in Discord').first().waitFor()
     assert.equal(await ring('discord').count(), 0, 'a swipe is no hold')
     await page.locator('[data-state]').first().waitFor({ state: 'detached' })
+    // Let go too early: neither the hold nor the tap
+    await ipad.press(discord, 700)
+    await page.waitForTimeout(150)
+    assert.equal(await page.locator('[data-state]').count(), 0, 'nothing ran')
+    assert.equal(await ring('discord').count(), 0, 'and the line is gone')
     // This one has nothing for holding, so it promises nothing
     const plain = ipad.press(await ipad.middle(ipad.tile('backup')), 400)
     await page.waitForTimeout(200)
@@ -59,7 +64,7 @@ try {
   await step('with less movement, a hold still shows', async () => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const look = () => ipad.tile('discord').locator('.holding rect').evaluate((line) => [getComputedStyle(line).strokeDashoffset, getComputedStyle(line).opacity])
-    const held = ipad.press(await ipad.middle(ipad.tile('discord')), 900)
+    const held = ipad.press(await ipad.middle(ipad.tile('discord')), 1400)
     await page.locator('.holding[data-holding=waiting]').waitFor()
     assert.deepEqual(await look(), ['0px', '0.45'])
     await page.locator('.holding[data-holding=done]').waitFor()
