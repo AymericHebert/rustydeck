@@ -2,7 +2,7 @@
 import { type Action, explain, needsYes } from '../deck/actions.ts'
 import type { Deck, Gesture, Page, Tile } from '../deck/deck.svelte.ts'
 
-const VERSION = 3
+const VERSION = 4
 
 const asText = (blob: Blob) =>
   new Promise<string>((done, fail) => {

@@ -11,6 +11,15 @@
   --green: light-dark(#0a7650, #52d39a);
   --pink: light-dark(#bf2a67, #ff7fb0);
   --teal: light-dark(#006a74, #3fdde6);
+  /* Not from rustymix: more to choose from for tiles. Each can be read on glass, and with words on it */
+  --red: light-dark(#c01c28, #ff6b6b);
+  --orange: light-dark(#a35200, #ffab4d);
+  --yellow: light-dark(#7d6200, #ffd84d);
+  --lime: light-dark(#4d7000, #b5e05a);
+  --indigo: light-dark(#4347c9, #8f9bff);
+  --magenta: light-dark(#9a27a3, #f08cff);
+  --brown: light-dark(#7a4b2a, #d9a77c);
+  --grey: light-dark(#5c5f66, #a9adb6);
   --danger: light-dark(#b3203a, #ff8b97);
 
   --ink: light-dark(#1a1a1a, #f5f5f5);
@@ -70,3 +79,11 @@
 [data-tone='green'] { --tone: var(--green); }
 [data-tone='pink'] { --tone: var(--pink); }
 [data-tone='teal'] { --tone: var(--teal); }
+[data-tone='red'] { --tone: var(--red); }
+[data-tone='orange'] { --tone: var(--orange); }
+[data-tone='yellow'] { --tone: var(--yellow); }
+[data-tone='lime'] { --tone: var(--lime); }
+[data-tone='indigo'] { --tone: var(--indigo); }
+[data-tone='magenta'] { --tone: var(--magenta); }
+[data-tone='brown'] { --tone: var(--brown); }
+[data-tone='grey'] { --tone: var(--grey); }

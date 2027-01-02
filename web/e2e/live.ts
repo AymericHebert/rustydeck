@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { type Gauge, gauges } from '../src/deck/gauges.ts'
+import { tones } from '../src/deck/tones.ts'
 import { pack } from '../src/deck/layout.ts'
 import { Ipad, looksRight, pair, side, sideways, talk } from './ipad.ts'
 import { done, folder, openBrowser, pictures, pretend, start, step, stop } from './program.ts'
@@ -86,7 +87,7 @@ try {
       const card = on('wide')
       await card.getByText('Midnight Circuit').waitFor()
       await card.getByText('3:34').waitFor()
-      await until('the cover', () => card.locator('img.cover').evaluate((i: HTMLImageElement) => i.naturalWidth === 192))
+      await until('the cover', () => card.locator('.cover img').evaluate((i: HTMLImageElement) => i.naturalWidth === 192))
       const before = await ipad.value(card.getByRole('slider'))
       assert.ok(before >= 14 && before < 40, `${before}`)
     })
@@ -170,6 +171,14 @@ try {
     await panel.getByRole('button', { name: 'Only the number' }).click()
     await until('saving', () => saved().pages[3].tiles.some((t: any) => t.id === 'cp' && t.gauge === 'memory' && t.label === 'Memory' && t.graph === false))
     await pc.screenshot({ path: `${pictures}/live-stat-panel.png` })
+  })
+
+  await step('every colour can be chosen, and is saved', async () => {
+    for (const tone of tones) {
+      await panel.getByRole('button', { name: tone, exact: true }).click()
+      await until(tone, () => saved().pages[3].tiles.some((t: any) => t.id === 'cp' && t.tone === tone))
+    }
+    await pc.screenshot({ path: `${pictures}/live-colours.png` })
   })
 
   await step('the music in three shapes', async () => {

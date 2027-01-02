@@ -102,8 +102,10 @@
   .haze { position: absolute; inset: -20%; width: 140%; height: 140%; object-fit: cover; filter: var(--frost-deep) saturate(1.3); opacity: 0.45; }
   /* Music, in three sizes: the “Card” of docs/DESIGN.md. First the wide one */
   .music { position: absolute; inset: 20px; display: grid; grid-template: 'cover song' 1fr 'cover seek' auto 'cover keys' auto / auto minmax(0, 1fr); gap: 8px 26px; }
-  .cover { grid-area: cover; align-self: center; height: calc(100cqh - 40px); max-width: 46cqw; aspect-ratio: 1; object-fit: cover; border-radius: 16px; }
-  .cover.none { display: grid; place-items: center; background: var(--track); color: var(--soft); font-size: 48px; }
+  /* The place for the picture never depends on the picture itself, or Safari lets it grow over the song. Inside, it is shown whole */
+  .cover { --high: calc(100cqh - 40px); grid-area: cover; display: grid; place-items: center; width: min(46cqw, var(--high) * var(--ratio, 1)); height: var(--high); min-height: 0; container-type: size; }
+  .cover img { width: min(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); border-radius: 16px; }
+  .cover.none { border-radius: 16px; background: var(--track); color: var(--soft); font-size: 48px; }
   .song { grid-area: song; display: grid; align-content: center; min-width: 0; }
   .song strong { font-size: var(--text-song); font-weight: 600; line-height: 1.15; }
   .song span { font-size: 19px; color: var(--soft); }
@@ -118,21 +120,21 @@
   .silence .icon { font-size: 34px; }
   /* Square: the cover on top */
   @container (width < 420px) or (aspect-ratio < 1.25) {
-    .music { inset: 16px; grid-template: 'cover' 1fr 'song' auto 'keys' auto / minmax(0, 1fr); gap: 6px; }
-    .cover { width: 100%; height: 100%; max-width: none; min-height: 0; aspect-ratio: auto; }
+    .music { inset: 16px; grid-template: 'cover' minmax(0, 1fr) 'song' auto 'keys' auto / minmax(0, 1fr); gap: 6px; }
+    .cover { width: auto; height: auto; }
     .seeking { display: none; }
     .transport { max-width: none; justify-content: space-around; }
     .silence { flex-direction: column; }
   }
   @container (width < 420px) { .song strong { font-size: 20px; } .song span { font-size: 16px; } }
   @container ((width < 420px) or (aspect-ratio < 1.25)) and (height > 340px) {
-    .music { grid-template: 'cover' 1fr 'song' auto 'seek' auto 'keys' auto / minmax(0, 1fr); gap: 10px; }
+    .music { grid-template: 'cover' minmax(0, 1fr) 'song' auto 'seek' auto 'keys' auto / minmax(0, 1fr); gap: 10px; }
     .seeking { display: block; }
   }
   /* Strip: one row of the grid */
   @container (height < 190px) or ((width < 420px) and (height < 220px) and (aspect-ratio > 1.1)) {
     .music { inset: 14px; grid-template: 'cover song' 1fr 'cover keys' auto / auto minmax(0, 1fr); gap: 0 14px; }
-    .cover { width: calc(100cqh - 28px); height: calc(100cqh - 28px); max-width: 44cqw; }
+    .cover { --high: calc(100cqh - 28px); width: min(44cqw, var(--high) * var(--ratio, 1)); height: var(--high); }
     .song strong { font-size: 20px; }
     .song span { font-size: 16px; }
     .seeking { display: none; }

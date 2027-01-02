@@ -113,13 +113,19 @@ export async function looksRight(ipad: Ipad, pages: string[], name: string) {
             const [tile, box] = [b.closest('.tile')!.getBoundingClientRect(), b.getBoundingClientRect()]
             return box.width && (box.right > tile.right || box.left < tile.left || box.bottom > tile.bottom)
           })
+          // The picture of a song stays above or beside its name
+          const covered = [...section.querySelectorAll('.music')].some((m) => {
+            const [a, b] = ['.cover img', '.song'].map((c) => m.querySelector(c)?.getBoundingClientRect())
+            return a && b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1
+          })
           return {
+            covered,
             outside: boxes.some((b) => b.right > outer.right + 1 || b.bottom > outer.bottom + 1),
             crossing,
             cut: [...texts.map((t) => t.textContent), ...buttons.map((b) => b.ariaLabel)],
           }
         })
-        assert.deepEqual(wrong, { outside: false, crossing: false, cut: [] }, `${where}, ${view}, ${theme}`)
+        assert.deepEqual(wrong, { covered: false, outside: false, crossing: false, cut: [] }, `${where}, ${view}, ${theme}`)
       }
     }
   }

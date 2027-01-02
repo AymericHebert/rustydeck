@@ -16,7 +16,7 @@ use crate::{starter, store};
 
 /// Version 1 had no pictures, wallpapers and tile sizes. Version 2 had no music, no PC stats and no linked programs.
 /// Older files are right as they are, because all of these may be missing.
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
 
 const MOST_PAGES: usize = 20;
 /// An open folder shows three tiles beside each other, and has to fit on the iPad.
@@ -212,6 +212,14 @@ pub enum Tone {
     Green,
     Pink,
     Teal,
+    Red,
+    Orange,
+    Yellow,
+    Lime,
+    Indigo,
+    Magenta,
+    Brown,
+    Grey,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -646,22 +654,24 @@ mod tests {
         assert_eq!(store.now.lock().unwrap().1.hold, 3, "as the owner wants it, also for a deck from before");
         assert_eq!(std::fs::read_to_string(folder.join("deck-version-1.json")).unwrap(), old);
         save(&store, pages(&store)).unwrap();
-        assert!(std::fs::read_to_string(folder.join("deck.json")).unwrap().contains("\"version\": 3"));
+        assert!(std::fs::read_to_string(folder.join("deck.json")).unwrap().contains("\"version\": 4"));
         std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
-    fn a_deck_from_before_the_music_comes_along() {
-        let folder = test_folder("version-2");
-        let file = folder.join("deck.json");
-        let mut old = json!(starter::deck());
-        old["version"] = 2.into();
-        std::fs::write(&file, old.to_string()).unwrap();
-        let (store, problem) = DeckStore::load(file);
-        assert_eq!(problem, None);
-        assert_eq!(pages(&store), starter::deck().pages);
-        assert_eq!(std::fs::read_to_string(folder.join("deck-version-2.json")).unwrap(), old.to_string());
-        std::fs::remove_dir_all(folder).unwrap();
+    fn a_deck_from_before_the_music_or_the_new_colours_comes_along() {
+        for version in [2, 3] {
+            let folder = test_folder(&format!("version-{version}"));
+            let file = folder.join("deck.json");
+            let mut old = json!(starter::deck());
+            old["version"] = version.into();
+            std::fs::write(&file, old.to_string()).unwrap();
+            let (store, problem) = DeckStore::load(file);
+            assert_eq!(problem, None);
+            assert_eq!(pages(&store), starter::deck().pages);
+            assert_eq!(std::fs::read_to_string(folder.join(format!("deck-version-{version}.json"))).unwrap(), old.to_string());
+            std::fs::remove_dir_all(folder).unwrap();
+        }
     }
 
     #[test]

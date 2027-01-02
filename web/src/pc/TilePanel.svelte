@@ -133,7 +133,7 @@
       <span>Colour</span>
       <div class="swatches">
         {#each tones as tone (tone)}
-          <button type="button" class="swatch" data-tone={tone} aria-label={tone} title={tone} aria-pressed={tile.tone === tone} onclick={() => change(() => (tile.tone = tone))}></button>
+          <button type="button" class="swatch" data-tone={tone} aria-label={tone} title={tone === 'plain' ? 'black or white' : tone} aria-pressed={tile.tone === tone} onclick={() => change(() => (tile.tone = tone))}></button>
         {/each}
       </div>
     </div>
@@ -164,8 +164,8 @@
 
 <style>
   .size { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
-  .swatches { display: flex; justify-content: space-between; }
-  .swatch { width: 22px; height: 22px; border-radius: 50%; background: var(--tone); }
+  .swatches { display: grid; grid-template-columns: repeat(5, 24px); justify-content: space-between; gap: 10px 0; }
+  .swatch { width: 24px; height: 24px; border-radius: 50%; background: var(--tone); }
   .swatch[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--ink); }
   .deeds { border: 1px solid var(--line); border-radius: 6px; background: var(--control); overflow: hidden; }
   .deeds button { display: grid; grid-template-columns: 84px 1fr; gap: 8px; align-items: center; width: 100%; min-height: 34px; padding: 6px 10px; text-align: left; }

@@ -2,10 +2,11 @@ import { type Action, clip, type Content, needsYes } from './actions.ts'
 import type { Gauge, Measured } from './gauges.ts'
 import { arrange, freeSpot, type Grid, type Layout, pack, type Spot, tidy } from './layout.ts'
 import type { Player } from './player.svelte.ts'
+import { tones } from './tones.ts'
 import type { Tools } from './tools.svelte.ts'
 import { standard } from './wallpapers.ts'
 
-export const tones = ['plain', 'coral', 'blue', 'violet', 'green', 'pink', 'teal'] as const
+export { tones }
 export type Tone = (typeof tones)[number]
 /** Channel and dial exist only on the example page so far. The program doesn't know them yet. */
 export type Kind = 'button' | 'toggle' | 'slider' | 'clock' | 'folder' | 'stat' | 'media' | 'channel' | 'dial'

@@ -10,6 +10,12 @@
 
   const song = $derived(player.song)
   let position = $state(0)
+  /** Covers are square, but the picture of a video is wide */
+  let ratio = $state(1)
+  const measure = (e: Event) => {
+    const { naturalWidth, naturalHeight } = e.currentTarget as HTMLImageElement
+    ratio = naturalWidth / naturalHeight || 1
+  }
   /** Where the finger holds the seek bar. The song moves only when it lets go. */
   let held = $state<number | null>(null)
   const at = $derived(held ?? position)
@@ -37,7 +43,9 @@
 {#if song}
   {#if player.cover}<img class="haze" src={player.cover} alt="" />{/if}
   <div class={['music', { endless: !song.length }]}>
-    {#if player.cover}<img class="cover" src={player.cover} alt="" />{:else}<span class="cover none"><Icon name="music-notes" /></span>{/if}
+    {#if player.cover}
+      <span class="cover" style:--ratio={ratio}><img src={player.cover} alt="" onload={measure} /></span>
+    {:else}<span class="cover none"><Icon name="music-notes" /></span>{/if}
     <div class="song"><strong class="one-line">{song.title}</strong><span class="one-line">{song.artist}</span></div>
     {#if song.length}
       {const length = $derived(song.length)}
