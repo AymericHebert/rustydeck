@@ -93,15 +93,16 @@ pub fn watch(app: &Arc<App>) {
             let fresh = meter.is_none();
             let meter = meter.get_or_insert_with(Meter::new);
             let mut readings = meter.read(&wanted);
-            if wanted.contains(&Gauge::CpuTemperature) {
-                readings.insert(Gauge::CpuTemperature, app.temperature.now().map(Reading::from));
+            // This one takes a while to find, and until then the pages hear nothing of it
+            if let Some(degrees) = app.temperature.now().filter(|_| wanted.contains(&Gauge::CpuTemperature)) {
+                readings.insert(Gauge::CpuTemperature, degrees.map(Reading::from));
             }
             let missing = wanted.iter().any(|g| *g != Gauge::CpuTemperature && readings.get(g).is_none_or(Option::is_none));
             if fresh && missing {
                 std::thread::sleep(FIRST);
                 continue;
             }
-            for gauge in wanted {
+            for gauge in wanted.into_iter().filter(|g| *g != Gauge::CpuTemperature) {
                 readings.entry(gauge).or_default();
             }
             {

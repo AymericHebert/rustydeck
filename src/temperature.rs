@@ -21,13 +21,17 @@ const OFTEN: u32 = 10;
 /// Older than this says nothing about now.
 const FRESH: Duration = Duration::from_secs(10);
 
+type Found = Option<(f64, Instant)>;
+
+/// What was found, and nothing at all before the first look has ended.
 #[derive(Default)]
-pub struct Temperature(Mutex<Option<(f64, Instant)>>);
+pub struct Temperature(Mutex<Option<Found>>);
 
 impl Temperature {
-    /// In degrees Celsius, if anything tells.
-    pub fn now(&self) -> Option<f64> {
-        self.0.lock().unwrap().filter(|(_, at)| at.elapsed() < FRESH).map(|(degrees, _)| degrees)
+    /// In degrees Celsius. The outer `None` says that nobody has looked yet, the inner one that nothing tells.
+    pub fn now(&self) -> Option<Option<f64>> {
+        let found = *self.0.lock().unwrap();
+        found.map(|f| f.filter(|(_, at)| at.elapsed() < FRESH).map(|(degrees, _)| degrees))
     }
 }
 
@@ -67,6 +71,9 @@ pub fn watch(app: &Arc<App>) {
         let mut tries = 0;
         let idle = |w: &Watching| !w.gauges().contains(&Gauge::CpuTemperature);
         loop {
+            if idle(&app.watching) {
+                *app.temperature.0.lock().unwrap() = None;
+            }
             app.watching.wait_while(idle, PATIENCE, || {
                 source = None;
                 tries = 0;
@@ -84,7 +91,7 @@ pub fn watch(app: &Arc<App>) {
                 log::info!("the processor's temperature comes from {}", name.unwrap_or("nowhere"));
                 said = Some(name);
             }
-            *app.temperature.0.lock().unwrap() = degrees.map(|d| (d, Instant::now()));
+            *app.temperature.0.lock().unwrap() = Some(degrees.map(|d| (d, Instant::now())));
             tries = if degrees.is_some() { 0 } else { tries + 1 };
             std::thread::sleep(match tries {
                 0 => EVERY,

@@ -146,6 +146,7 @@ impl Meter {
         let wave = 40.0 + 25.0 * (self.0.elapsed().as_secs_f64() / 4.0).sin();
         let read = |gauge: &Gauge| match gauge {
             Gauge::Cpu => Some(wave.into()),
+            // Comes from elsewhere
             Gauge::CpuTemperature => None,
             Gauge::Memory => Some(Reading::memory(15 << 30, 32 << 30)),
             Gauge::Gpu => Some(61.0.into()),
@@ -154,7 +155,7 @@ impl Meter {
             Gauge::Download => Some(84.2.into()),
             Gauge::Upload => Some(3.4.into()),
         };
-        wanted.iter().map(|g| (*g, read(g))).collect()
+        wanted.iter().filter(|g| **g != Gauge::CpuTemperature).map(|g| (*g, read(g))).collect()
     }
 }
 
