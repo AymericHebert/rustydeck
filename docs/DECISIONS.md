@@ -1,5 +1,52 @@
 # Decisions and test results
 
+## Phase 5
+
+rustydeck 0.9.0 and rustymix 0.7.0. **The owner hasn't tried them yet.**
+
+### Decided by the owner before building
+
+- **The mixer shows the names and icons of apps.** Only on paired iPads, only while a mixer is in view, never in the log. Apps hidden in rustymix stay hidden.
+- **The mixer is a page to add**, with “Add a page” and then “Mixer”. It can be renamed, sorted, deleted, and linked to a game like any other.
+- **While the PC is locked, only volumes, mutes and ChatMix work.** Moving an app and starting rustymix wait.
+- **While the headset's wheel sets the ChatMix, the iPad only shows it.**
+- **The battery** needs “Use the SteelSeries ChatMix wheel”, and comes in steps of 25%.
+- **rustydeck remembers where rustymix.exe is.** So rustymix has to have run once beside rustydeck before the iPad can start it.
+- **rustymix's window follows** what the iPad changes.
+- **A, “apps below”**, of the mockups: Master, ChatMix and headset in one row, below it five columns with the apps under the faders.
+
+### Decided while building
+
+Nobody asked the owner about these. They can be changed.
+
+- **The link is a Windows named pipe**, `rustymix-` and the number of the Windows session. Only the same Windows user may open it, and rustydeck checks that the other side is theirs too. Each line is one JSON object.
+- **The switch in rustymix** is called “Let rustydeck control RustyMix”, in Settings, and is on at first.
+- **Too old** can't say which version runs, because those before 0.7.0 have no link. rustydeck sees only that rustymix.exe is open and doesn't answer.
+- **Started from the iPad, rustymix stays beside the clock** (`--tray`).
+- **Sideways takes an app along, up and down scrolls the list.** An app can't go to the microphone.
+- **The window on the PC shows no apps**, only “Apps show on the iPad”. It is a page in a browser, and no iPad.
+- **ChatMix stops in the middle** when it is near it.
+- **A tile with one volume** is under “Add a tile”, “Mixer volume”. A tap mutes, a movement changes it.
+- **`deck.json` and exported files have version 6.** The file from before is kept beside it, as `deck-version-5.json`.
+
+### Found while building
+
+- **The pages could stay shifted sideways** after the button under the finger went away: the browser scrolled to a button on the next page. This was possible on every page, not only the mixer. They can't scroll any more.
+- **Once, Safari's engine drew the panes of the mixer without what is in them.** It was the first page after the first start of that browser on Linux. It didn't come back in eight more tries, three of them in a fresh browser. The cause is
+  unknown. If the owner ever sees an empty mixer, this is where to begin.
+
+### Results
+
+| Checked automatically | Where |
+|---|---|
+| Faders both ways, two at once, ChatMix, the wheel, the battery, moving apps, long lists, tiles, a locked PC, closing and opening, the switch, too old, too new, starting | Linux in Chromium with a **pretend rustymix**. The same steps run on real Windows in Edge (GitHub's PC) through a real Windows pipe: **not finished when this was written** |
+| No app in the log, none to an iPad that isn't paired, none to the window on the PC, nothing while no mixer is in view | The same |
+| The real rustydeck with the real rustymix, both ways | By hand, on Linux, where rustymix shows its demo sounds |
+| The mixer sideways and upright, light and dark | Pictures, looked at by eye. Also in Safari's engine on Linux |
+| rustymix's own tests | Linux, and real Windows (GitHub's PC). Its two long sound checks there: **not finished when this was written** |
+
+**Never tried:** both real programs together on Windows, the real headset with its wheel and battery, moving the sound of a real app from the iPad, a real iPad, and a PC that is really locked.
+
 ## Phase 4b
 
 **What went wrong:** this phase was started from `main`, with version 0.6.3. Phase 4, versions 0.7.0 to 0.7.4, was finished by then, but only on its own branch, `claude/kind-brahmagupta-daxfzt`, without a pull request. Nobody looked
@@ -211,7 +258,7 @@ Decided while building: whoever lets go after 0.45 seconds and before the hold c
 
 They also asked when widgets for Discord and Spotify would fit best, and wanted to work on concepts first.
 
-They chose from six concepts (`web/src/concepts/`), on a page with made-up data:
+They chose from six concepts (`web/src/concepts/`, removed in Phase 5), on a page with made-up data:
 
 - **Music: Card.** Cover, song, progress and buttons, through Windows, without a login. Part of Phase 4. Not chosen: Poster, Library.
 - **Discord: Strip**, which the owner said before Phase 4b was built: “for discord I prefered strip not list”. Until then, these files said List. Not chosen: List, Stage.

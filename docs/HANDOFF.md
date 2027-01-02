@@ -1,9 +1,15 @@
 # Handoff
 
-**State:** Phases 0 to 4 and 4b are complete. The newest version is 0.8.0. The owner tried it: “Everything works, Phase 4b is complete.” Phase 5 hasn't begun.
-`main` has all of it, through [pull request 5](https://github.com/AymericHebert/rustydeck/pull/5).
+**State:** Phases 0 to 4 and 4b are complete. Phase 5 is built and **waits for the owner's test**: rustydeck 0.9.0 and rustymix 0.7.0.
+`main` has 0.8.0. 0.9.0 is on the branch `claude/vigilant-cray-av8j53`, without a pull request, because the owner hasn't asked for one. rustymix 0.7.0 is on its branch `claude/rustydeck-link`. Its pull request isn't open yet. Only the owner merges it.
 
 ## What works
+
+New in Phase 5, **not yet tried by the owner**:
+
+- **The mixer of rustymix** as a page to add: five faders with live levels, mutes, Master, ChatMix, the headset's battery, and apps to drag between the categories.
+- **Tiles with one volume** of rustymix, for any page.
+- What helps, while rustymix is closed, too old, too new, or has its switch off. It can be started from the iPad.
 
 New in Phase 4:
 
@@ -28,7 +34,8 @@ on the owner while they share the screen. Connected once in Settings, with the A
 
 ## What doesn't
 
-- Dials and the mixer are only on the example page. Phase 5.
+- Dials are only on the example page.
+- An app's own volume and hiding an app stay in rustymix's window.
 - The CPU temperature works on the owner's PC. If it goes missing, ask for `rustydeck.log`: it names the tools and fields that Argus has.
 - A program that runs as administrator may hide its file name from rustydeck. Its page then can't come up.
 - rustydeck doesn't start with Windows. Phase 7. After a restart, the owner has to open it.
@@ -50,14 +57,16 @@ on the owner while they share the screen. Connected once in Settings, with the A
 | `src/deck.rs`, `starter.rs`, `store.rs` | The saved deck and its checks; the starter pages; reading and writing files |
 | `src/discord/` | `mod.rs` keeps the connection, signs in and does what the iPad wishes; `call.rs` is who is in the call; `link.rs` is Discord's pipe; `web.rs` is what goes to discord.com |
 | `src/actions.rs`, `keys.rs` | The kinds of action; shortcuts as text |
+| `src/mixer.rs`, `src/platform/windows/rustymix.rs` | The connection with rustymix: what it says, what an iPad wishes, where it is and how it starts; then finding its pipe and checking whose it is. In rustymix, the other side is `src/link.rs` |
 | `src/watching.rs`, `stats.rs`, `media.rs`, `front.rs` | What the pages in view want to know; then the three threads that find it out: stats, music, and the program in front |
 | `src/temperature.rs`, `src/temperature/` | The processor's temperature: Argus first, LibreHardwareMonitor second |
 | `src/platform/windows/` | `start_menu.rs` lists programs, `ask.rs` has the windows for a shortcut and a file. Also keys, windows, sound, power and the tray icon |
-| `src/platform/other.rs` | The pretend PC on Linux. Writes each action to `pretend.log`. `pretend-shortcut` and `pretend-file` hold what the owner would answer, `pretend-front` the program in front. `pretend-silence` stops the music, and `pretend-programs/Argus.exe` can be a script |
+| `src/platform/other.rs` | The pretend PC on Linux. Writes each action to `pretend.log`. `pretend-shortcut` and `pretend-file` hold what the owner would answer, `pretend-front` the program in front. `pretend-rustymix` is a socket instead of rustymix's pipe; the real rustymix has one too on Linux, `link` beside its `config.json`. `pretend-silence` stops the music, and `pretend-programs/Argus.exe` can be a script |
 | `web/src/deck/Main.svelte`, `remote.svelte.ts`, `tools.svelte.ts` | What the iPad opens; the real PC behind the deck, and saving; what the window asks the PC |
 | `web/src/deck/App.svelte`, `Pages.svelte`, `Face.svelte`, `deck.svelte.ts` | The deck on the iPad; its pages and what is on a tile, which the window uses too; what the deck holds and how it changes. It works with anything that is a `Pc` |
 | `web/src/deck/Voice.svelte`, `voice.ts` | The strip in all its sizes, and its words |
 | `web/src/deck/Music.svelte`, `player.svelte.ts`, `cover.ts` | The Card; the song between the PC's news; cutting Spotify's frame off |
+| `web/src/deck/Mixer.svelte`, `Closed.svelte`, `mixer.svelte.ts` | The mixer page; what stands there without a mixer; the volumes between the finger and rustymix's news |
 | `web/src/deck/Stat.svelte`, `gauges.ts`, `stats.svelte.ts` | A stat; the table of all stats and how numbers look; the last minute |
 | `web/src/deck/follow.ts` | When the page changes by itself. Small, without anything else, and tested |
 | `web/src/pc/Window.svelte`, `Canvas.svelte`, `pc.css` | The window on the PC; the iPad in the middle; its look |
@@ -66,8 +75,9 @@ on the owner while they share the screen. Connected once in Settings, with the A
 | `web/src/pc/Dialogs.svelte`, `DeedDialog.svelte`, `DeedForm.svelte`, `LinkDialog.svelte`, and `web/src/deck/actions.ts` | All dialogs; choosing what a tile does, and the words for it |
 | `web/src/pc/templates.ts`, `transfer.ts` | The ready-made pages, and how they find the owner's programs; export and import |
 | `web/src/pages/` | The page about the certificate |
-| `web/src/example/` | The pretend PC with the mixer and a dial. Phase 5 moves these into the deck. Its music and stats use the real tiles already |
+| `web/src/example/` | The pretend PC, with a dial, which the deck doesn't have yet. Everything else uses the real tiles and the real mixer |
 | `web/e2e/discord.ts` | A pretend Discord, which behaves as the real one did on the owner's PC. On Windows it uses the real pipe, `discord-ipc-0`, so quit Discord before running the tests there |
+| `web/e2e/rustymix.ts`, `mixer.ts` | A pretend rustymix, and everything about the mixer. On Windows it uses the real pipe, so quit rustymix before running the tests there |
 | `web/e2e/pairing.ts`, `deck.ts`, `editor.ts`, `live.ts`, `stats.ts`, `voice.ts`, `example.ts` | Use the real program in a real browser. Pictures land in `web/test-results`. Look at them: they show what no check notices |
 
 `.github/workflows/build.yml` runs on pull requests, and by hand for any branch. Its artifact `rustydeck` is the program for the owner to try.
@@ -78,9 +88,11 @@ on the owner while they share the screen. Connected once in Settings, with the A
 - A new kind of tile or action has to be added on both sides: `deck.rs` or `actions.rs`, and `deck.svelte.ts` or `actions.ts`. The PC refuses anything it doesn't
   know. `explain` in `actions.ts` must show everything a new action does, because the owner decides about imports with it.
 - **An action never changes.** Something else to do is a new action with a new ID. Undo depends on that.
-- A change to the saved files needs a new version number, and code that brings old files along, as `deck.rs` does for versions 1 to 4. Exported files have the same number.
+- A change to the saved files needs a new version number, and code that brings old files along, as `deck.rs` does for versions 1 to 5. Exported files have the same number.
 - Everything in `edit.rs` answers only the PC itself, on `http`. Nothing of it is on `https`. Keep new routes there.
 - Names of programs, texts, shortcuts and songs never go into the log.
+- **Names of apps from rustymix go only to paired iPads that show a mixer.** `live.rs` decides that, and `e2e/mixer.ts` checks it.
+- rustymix and rustydeck agree on a number, `link`, now 1. Raise it in both only if an older one would misunderstand. rustydeck then says which of the two is too old.
 - Names of people, channels and servers never go into the log either, nor Discord's own words, because they could hold some.
 - **Keep the connection with Discord open.** When it ends, Discord takes back what rustydeck changed, such as being muted. So new keys are fetched without connecting again.
 - `RUSTYDECK_PRETEND_DISCORD` is a port on this PC, for the tests. It can't be any other address, so that the keys never go anywhere else.
@@ -106,15 +118,16 @@ on the owner while they share the screen. Connected once in Settings, with the A
 
 ## Exact next step
 
-1. **Phase 5, rustymix**, when the owner asks. It also changes the project rustymix, so the session needs access to that repository. Read its current code first: what the plan says about it is from 0.5.0.
-   - Both chosen concepts are built, so `web/src/concepts/`, `concepts.html` and `vite.concepts.ts` can go.
-2. Never confirmed by the owner: whether Settings looks right since 0.7.4 in a small window, the GPU numbers beside Task Manager, and a game in full screen. The iPad's Home Screen app leaves about 33 points black at the bottom. That was
+1. **The owner tests Phase 5** with both new programs. Their list: a fader both ways; the headset's wheel; moving an app; closing rustymix; starting it from the iPad; locking the PC. Fix what fails, and raise the version for each build.
+2. When it works: write it into `docs/DECISIONS.md`, set the phase to complete in `PLAN.md`, and ask whether to open the pull request for rustydeck. The owner merges the one in rustymix.
+3. **Phase 6, monitor mode**, when the owner asks. It is the hardest one, in steps, with a stop after each.
+4. Never confirmed by the owner: whether Settings looks right since 0.7.4 in a small window, the GPU numbers beside Task Manager, and a game in full screen. The iPad's Home Screen app leaves about 33 points black at the bottom. That was
    offered to them, not asked for.
-3. Ideas that were only offered: a hold of its own length for each tile; the window without an address bar, through Edge's app mode.
+5. Ideas that were only offered: a hold of its own length for each tile; the window without an address bar, through Edge's app mode.
 
-Version 0.8.0 is at https://github.com/AymericHebert/rustydeck/actions/runs/53247454629/artifacts/18444384308 until 2027-04-02.
+The downloads are the artifacts of GitHub's builds: `rustydeck` of [this run](https://github.com/AymericHebert/rustydeck/actions/runs/53314463432), not finished when this was written, and `rustymix-x64` of [this run](https://github.com/AymericHebert/rustymix/actions/runs/53312960344).
 Discord's documentation is on GitHub, in `discord/discord-api-docs`, because `docs.discord.com` is blocked by the network here. The code of the two tests is in commits `10a71f1` and `274c964`.
 
 Prompt for the next phase:
 
-> Look at all branches for the newest version first. Then read PLAN.md, docs/HANDOFF.md, docs/DECISIONS.md and docs/DESIGN.md. Then do Phase 5 only: rustymix. It changes two projects, rustydeck and rustymix. Flag any change the plan needs before you build. I don't code, so give me exact steps. When it's done, give me the download links and the test list, write the handoff, and stop.
+> Look at all branches for the newest version first. Then read PLAN.md, docs/HANDOFF.md, docs/DECISIONS.md and docs/DESIGN.md. Then do Phase 6 only: monitor mode, step 1 first. Flag any change the plan needs before you build. I don't code, so give me exact steps. When it's done, give me the download links and the test list, write the handoff, and stop.

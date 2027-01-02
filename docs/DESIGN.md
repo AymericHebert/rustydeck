@@ -50,7 +50,7 @@ another one. A new one fades in over the old one.
 
 ## Tiles
 
-Dial and mixer channel are only on the example page so far, at `/example`.
+The dial is only on the example page so far, at `/example`.
 
 | Kind | Look |
 |---|---|
@@ -85,6 +85,10 @@ A failure also shakes the tile once and stays longer.
 **The Discord call:** who talks has a ring in `--green`. A face without a picture has the first letter of the name, in a colour that stays the same for that person. What is off is `--danger` on a face and
 filled with `--pink` on a key, as for the microphone in rustymix. Live is a label in `--danger`, and only ever on the owner. Loudness opens in a dialog, which a tap beside it also closes. While there is no call, two lines
 say why and what to do. The tile has no colour or background to choose, because its colours already mean something.
+
+**The mixer** is a whole page, without tiles. On top one pane with Master, ChatMix and the headset, below it five panes: Game, Chat, Media, Aux, Mic. Each has its name and number, a tall fader with the live level inside the rail,
+mute, and its apps. A small dot in the channel's colour means that an app plays. A carried app is solid and casts a shadow, its old place turns pale, and the column it would go to gets a border in its colour. While the headset's wheel
+sets the ChatMix, the knob is only a thin line. If there is no mixer, one pane says why in a few words, and below what helps, with a button if it can start rustymix.
 
 ## Messages
 

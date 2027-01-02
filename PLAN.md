@@ -222,7 +222,7 @@ Existing decks look like grids of identical icons. This one should feel like a c
 **Goal:** the deck reacts to what the PC is doing.
 
 - **Media:** title, artist, cover, progress, play, pause, skip and seek, using Windows' media session API. Works with Spotify and browsers.
-  The owner chose the concept **Card** for it, in three sizes: wide, square and strip. See `web/src/concepts/`.
+  The owner chose the concept **Card** for it, in three sizes: wide, square and strip.
 - **Stats:** CPU, GPU, memory, network, video memory, and the temperature of the GPU and the CPU, as numbers or small graphs. Update only while visible.
   The GPU's load comes from the same numbers as in Task Manager. CPU temperature: see the traps in section 3.
 - **Automatic pages:** link pages to programs, and switch when that program comes to the front. Programs are chosen from those that are open, because games are often not in the Start menu.
@@ -241,7 +241,7 @@ Existing decks look like grids of identical icons. This one should feel like a c
 
 Added after Phase 3, because the owner asked for it.
 
-**Goal:** see and control the voice call from the deck, with the concept **Strip** in `web/src/concepts/`, also in its small size.
+**Goal:** see and control the voice call from the deck, with the concept **Strip**, also in its small size.
 Tapping a face opens a slider for how loud that person is. Strip replaced List before building, because the owner prefers it.
 
 1. **Checked first, with two small tests on the owner's PC**, in servers and in private calls. Discord's local connection works without its approval, and gives everything but one thing: who else streams.
@@ -268,10 +268,10 @@ Checked against rustymix 0.6.0:
 - The microphone is a fifth slider in rustymix's window, with its own volume, mute and level. It is not a category: no apps go there.
 - Also a master volume and mute, per-app volumes, hidden apps, and a ChatMix balance from the wheel or an on-screen slider.
 - Settings are in `%APPDATA%\rustymix\config.json`. It is read at startup, so **editing that file while rustymix runs won't work**.
-- There is no remote control yet. Live state sits in `Shared` in `src/shared.rs`.
+- There was no remote control before 0.7.0. Live state sits in `Shared` in `src/shared.rs`.
 - While rustymix uses the headset's wheel, the wheel alone decides the ChatMix. rustymix's own window only shows it then.
 - The wheel and the battery are read only if "Use the SteelSeries ChatMix wheel" is on. The battery comes in steps of 25%.
-- In rustymix's window, the four category faders don't follow changes that come from outside the window yet.
+- In rustymix's window, the four category faders didn't follow changes from outside the window before 0.7.0.
 
 **Part A, in rustymix (separate branch and pull request)**
 - Add a small local control link: read the current state, receive changes, set a volume, mute or balance, and move an app between categories.
@@ -389,6 +389,6 @@ Until Phase 6 is done, EternalMonitor can cover the monitor side.
 | 3 Editor | **Complete** | The owner tried 0.5.0 to 0.6.3: “Ok it works great.” Results are in `docs/DECISIONS.md` |
 | 4 Media, stats, auto pages | **Complete** | The owner tried 0.7.0, 0.7.2 and 0.7.3: “Ok it works.” Version 0.7.4 makes Settings look better. Results are in `docs/DECISIONS.md` |
 | 4b Discord | **Complete** | The owner tried 0.8.0, with the concept Strip: “Everything works.” Results are in `docs/DECISIONS.md` |
-| 5 rustymix | In progress | The owner agreed to the changes to the plan on 2027-01-02. The mockup of the mixer waits for their choice. Nothing is built yet |
+| 5 rustymix | Built, **waits for the owner's test** | rustydeck 0.9.0 and rustymix 0.7.0. The owner chose mockup A, “apps below”. What was checked, and what was not, is in `docs/DECISIONS.md` |
 | 6 Monitor mode | Not started | |
 | 7 Release | Not started | |
