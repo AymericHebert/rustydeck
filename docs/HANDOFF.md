@@ -77,6 +77,7 @@ An iPad is set up, paired and removed. It uses the deck. Pages are built only on
 ## Exact next step
 
 1. **Phase 4b:** the owner runs `rustydeck-discord-test.exe` and sends back `rustydeck-discord-test.txt`. Tell them what it means, and write it into `docs/DECISIONS.md`.
+   The program to send is at https://github.com/AymericHebert/rustydeck/actions/runs/53239502745/artifacts/18442540447 until 2027-04-02. It was tried only with a pretend Discord, on GitHub's Windows.
    Get a yes to the proposals there. **Only then build** steps 2 and 3, for what the report shows to work.
    - The test is in `discord-test/`, a program of its own. `.github/workflows/discord-test.yml` builds it on every push that changes it. `link.rs` is the connection, and `tests.rs` has a
      pretend Discord. Both can move into rustydeck. Take the folder, the workflow and its line in `.gitignore` away afterwards.
