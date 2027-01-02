@@ -1,6 +1,6 @@
 # Handoff
 
-**State:** Phase 4 is built, in version 0.7.0. The owner hasn't tried it yet. Phase 4b has not started.
+**State:** Phase 4 works for the owner in version 0.7.0. Version 0.7.1 corrects the cover and has more colours, and they haven't tried it yet. They asked for another stat widget and are choosing from four designs. Phase 4b has not started.
 
 ## What works
 
@@ -87,12 +87,15 @@ Since before: an iPad is set up, paired and removed. It uses the deck. Pages are
 - Raise the version in `Cargo.toml` and `rustydeck.rc` for every build the owner tries. The window shows it, at the top left.
 - The owner replaces `rustydeck.exe` in the same folder each time, so that Windows keeps its firewall permission.
 - The owner has the certificate installed, and a Home Screen icon for `https`.
+- **Look at changes to the deck in Safari's engine too**, above all at pictures in a grid. `apt install webkit2gtk-driver xvfb` brings `WebKitWebDriver`, which can open a page and take a picture of it.
 - Ask questions with a form. Give exact steps. The owner doesn't code.
 
 ## Exact next step
 
-1. The owner tries 0.7.0 with the test list of Phase 4 in `PLAN.md`. Fix what they find, and write the results in `docs/DECISIONS.md` and in section 10 of the plan.
-   Ask above all about: the CPU temperature from Argus, the cover from Spotify, the GPU numbers beside Task Manager, and a game in full screen.
+1. **The stat widget.** The owner chooses from Duo, Rings, Bars and Lines: https://claude.ai/artifact/J3RcBRSBtTFq38WMNiA8PE (`CONCEPT=stats npx vite build -c vite.concepts.ts --outDir <folder>`
+   in `web` makes the same page). Then build the chosen one in `Stat.svelte`, with the readings it needs in `src/` and the choices in `pc/TilePanel.svelte`. Tiles of 0.7.1 must come along.
+   Take `stats.html` and the files for it in `web/src/concepts/` (`stats*.ts`, `machine.svelte.ts`, `Machine.svelte`, `Options.svelte`) away after that.
+   Still not confirmed by the owner: the CPU temperature from Argus, the GPU numbers beside Task Manager, and a game in full screen.
 2. Start **Phase 4b, Discord**, only when the owner asks. It starts with a small test on their PC, before building anything. Flag plan changes first.
    - The concept **List** is in `web/src/concepts/`. The concepts are not part of the program. `npx vite build -c vite.concepts.ts --outDir <folder>` in `web` makes one file to look at.
      Take the folder, `concepts.html` and `vite.concepts.ts` away once the Discord widget is built.

@@ -18,6 +18,7 @@ that is on, a value, a result. Everything else is ink on glass. If a page looks 
 | `--chosen`, `--field`, `--track`, `--edge` | The current page; buttons and fields; the empty part of a slider; the thin line around a pane |
 | `--coral` Game, `--blue` Chat, `--violet` Media, `--green` Aux, `--pink` Mic | The mixer channels, the same as in rustymix. Tiles can use them too |
 | `--teal`, `--danger` | Volume and master; failures and Delete |
+| `--grey`, `--red`, `--orange`, `--yellow`, `--lime`, `--indigo`, `--magenta`, `--brown` | Only for tiles, to choose from. White can be read on each light value, and ink on each dark one (at least 4.5 to 1) |
 | `--around` | Before a wallpaper is there. The wallpapers have their own colours, in `web/src/deck/wallpapers.ts` |
 
 Every colour has a light and a dark value, through `light-dark()`. Colours are deeper on light and brighter on dark, as in rustymix.

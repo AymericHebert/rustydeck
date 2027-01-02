@@ -2,7 +2,16 @@
 
 ## Phase 4
 
-Version 0.7.0. The owner hasn't tried it yet.
+The owner tried version 0.7.0: “So the music works, the pc stat works and automatic pages also.” They didn't say whether the CPU temperature shows up.
+
+Two things came back, and version 0.7.1 has the first two lines. The owner hasn't tried it yet:
+
+- **The picture of a YouTube video was cropped and lay over its title**, on a tile of 2 by 2. Safari let the picture grow out of its row, and Chromium didn't, so no check here saw it.
+  Now every picture is shown whole, in its own shape. It was made to fail and then checked with WebKit, the engine of Safari, on Linux, in seven sizes of tile with three shapes of picture.
+- **“More color options”**: eight more, so fifteen. `deck.json` has version 4 for that. Older files are brought along.
+- **“Could we make the stat widget different? Maybe add more customization, temp and usage on same card and other things, make a few designs for me.”**
+  There are four concepts to choose from: Duo, Rings, Bars and Lines. Nothing of them is in the program until the owner chooses.
+  Their numbers are made up. Power, fan and speed of the GPU, speed of the CPU and the space on a drive are shown there, but rustydeck doesn't measure them yet.
 
 ### Decided by the owner before building
 
