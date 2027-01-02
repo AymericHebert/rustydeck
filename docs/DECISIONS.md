@@ -5,6 +5,7 @@
 **What went wrong:** this phase was started from `main`, with version 0.6.3. Phase 4, versions 0.7.0 to 0.7.4, was finished by then, but only on its own branch, `claude/kind-brahmagupta-daxfzt`, without a pull request. Nobody looked
 there, although the owner's request already named what Phase 4 had written. So the first build with the strip had no music, no stats and no pages that come up by themselves, and was called 0.7.0, like an older one. The owner noticed at
 once. That build also didn't know `deck.json` of 0.7.4, put it aside as `unreadable-1-deck.json`, and showed the starter pages. **Version 0.8.0 has both phases**, and rule 7 of the plan now says where to look first.
+The owner opened 0.8.0 and said: “My pages are back, everything from 0.7.4 is there.” They haven't said anything about Discord in it yet.
 
 ### Decided by the owner before building
 

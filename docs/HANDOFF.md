@@ -118,7 +118,7 @@ Discord's documentation is on GitHub, in `discord/discord-api-docs`, because `do
 
 ### The owner's test list for 0.8.0
 
-First: the owner's own pages are there, with music, stats and the pages that come up by themselves.
+Confirmed by the owner: their own pages are back, with everything from 0.7.4. Still open:
 
 1. Connect Discord in Settings. Discord asks once, and Settings then says “Connected”.
 2. Join a call in a server, then a private one. The strip shows the right people, and a green ring around who talks.
