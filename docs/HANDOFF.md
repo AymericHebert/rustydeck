@@ -1,6 +1,7 @@
 # Handoff
 
-**State:** Phase 4b has begun, before Phase 4, because the owner asked for it. Only its step 1 exists: a small test of what Discord allows. **It waits for the owner's result.**
+**State:** Phase 4b has begun, before Phase 4, because the owner asked for it. Only its step 1 exists. The first test went well.
+**A second one, about who streams, waits for the owner's result.** The owner asked for it before anything is built.
 rustydeck itself is unchanged since 0.6.3, with which the owner completed Phase 3.
 
 ## What works
@@ -76,9 +77,8 @@ An iPad is set up, paired and removed. It uses the deck. Pages are built only on
 
 ## Exact next step
 
-1. **Phase 4b:** the owner runs `rustydeck-discord-test.exe` and sends back `rustydeck-discord-test.txt`. Tell them what it means, and write it into `docs/DECISIONS.md`.
-   The program to send is at https://github.com/AymericHebert/rustydeck/actions/runs/53239502745/artifacts/18442540447 until 2027-04-02. It was tried only with a pretend Discord, on GitHub's Windows.
-   Get a yes to the proposals there. **Only then build** steps 2 and 3, for what the report shows to work.
+1. **Phase 4b:** the owner runs `rustydeck-discord-test.exe` (0.2.0) and sends back `rustydeck-streaming-test.txt`. Tell them what it means, and write it into `docs/DECISIONS.md`.
+   Get a yes to the proposals there. **Only then build** the strip, for what both reports show to work. The first test's code is in commit `10a71f1`, with how to mute, change how loud somebody is, and leave.
    - The test is in `discord-test/`, a program of its own. `.github/workflows/discord-test.yml` builds it on every push that changes it. `link.rs` is the connection, and `tests.rs` has a
      pretend Discord. Both can move into rustydeck. Take the folder, the workflow and its line in `.gitignore` away afterwards.
    - Phase 4 comes after that, when the owner asks. The tiles for music and stats are already designed, on the example page.

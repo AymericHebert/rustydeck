@@ -14,7 +14,7 @@ use serde_json::Value;
 use steps::{Place, Test};
 use tokio::sync::mpsc::unbounded_channel;
 
-const REPORT: &str = "rustydeck-discord-test.txt";
+const REPORT: &str = "rustydeck-streaming-test.txt";
 
 struct ThisPc;
 

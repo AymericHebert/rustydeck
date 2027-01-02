@@ -92,6 +92,25 @@ fn walk(value: &Value, path: &str, all: &mut BTreeSet<String>) {
     all.insert(format!("{path}={what}"));
 }
 
+/// Which fields are new, gone or different. Says only on, off or that there is something, as `fields` does.
+pub fn differences(before: &Value, after: &Value) -> BTreeSet<String> {
+    let mut all: BTreeSet<String> = fields(after).difference(&fields(before)).cloned().collect();
+    let same_look = |path: &str, was: &Value, is: &Value| (was != is).then(|| format!("{path} is another one"));
+    if let (Some(was), Some(is)) = (before.as_object(), after.as_object()) {
+        for (name, is) in is {
+            match was.get(name) {
+                Some(was) if was.is_object() && is.is_object() => {
+                    all.extend(differences(was, is).into_iter().map(|d| format!("{name}.{d}")))
+                }
+                Some(was) if fields(was) == fields(is) => all.extend(same_look(name, was, is)),
+                _ => {}
+            }
+        }
+        all.extend(was.keys().filter(|name| !is.contains_key(*name)).map(|name| format!("{name} is gone")));
+    }
+    all
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -105,5 +124,15 @@ mod tests {
             fields(&person).into_iter().collect::<Vec<_>>(),
             ["nick=text", "pan=list", "voice_state.self_mute=true", "volume=number"]
         );
+    }
+
+    #[test]
+    fn what_changed() {
+        let person =
+            |stream: Value, flags: i64| serde_json::json!({ "nick": "Mira", "flags": flags, "voice_state": { "self_stream": stream } });
+        assert!(differences(&person(false.into(), 1), &person(false.into(), 1)).is_empty());
+        let found = differences(&person(false.into(), 1), &person(true.into(), 3));
+        assert!(found.contains("flags is another one") && found.contains("voice_state.self_stream=true"), "{found:?}");
+        assert!(differences(&person(1.into(), 1), &serde_json::json!({})).contains("nick is gone"));
     }
 }

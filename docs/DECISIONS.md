@@ -12,7 +12,7 @@ Started before Phase 4, because the owner asked for it.
 ### What Discord's documentation says
 
 Read on 2027-01-02 in Discord's own repository, `discord/discord-api-docs`, at commit `391bea7`, in `developers/topics/rpc.mdx` and `oauth2.mdx`. `docs.discord.com` is blocked by the network here.
-**None of it has been tried on the owner's PC yet.**
+What the owner's PC showed is in the table below.
 
 - Access needs Discord's approval, except for people on the application's list of testers, at most 50.
 - It has the people in a call, who talks, the own mute and deafen, leaving, and how loud a person is (0 to 200). It also names private calls and groups.
@@ -24,10 +24,42 @@ From other people's projects, also not checked: [one](https://github.com/ver-100
 `invalid_scope`). [Another](https://github.com/DasCarstel/streamdeck-whispaste-discord) could not. Private calls [often come back empty](https://github.com/devcode90/Dynamic-Island-for-Windows/pull/119), and
 have no name.
 
-### Proposed, and waiting for the test and the owner's yes
+### Results
 
-- **No secret at all**, if the test gets a key without one. The plan says that the secret stays on the PC. Having none is safer.
-- **No “Live” label**, if the test doesn't find who streams.
+The owner ran the first test on their PC, with one other person, in a server and in a private call.
+
+| Question | A server | A private call |
+|---|---|---|
+| Access without Discord's approval, and without a secret | **Yes** | **Yes** |
+| Who is in the call, with names | **Yes** | **Yes** |
+| A name for the call | Yes, and one for the server | **No** |
+| Who talks, the owner too | **Yes** | **Yes** |
+| Mute and deafen from the program, and hearing about a change in Discord | **Yes** | **Yes** |
+| How loud a person is: reading, changing and hearing it | **Yes** | **Yes** |
+| Leaving | **Yes** | **Yes** |
+| Joining again | Yes | Not tried, because it could ring the other person |
+| Who streams | **Not seen**, when the owner streamed | Not tried |
+| Connecting again with the same key, and getting the next one | **Yes** | |
+
+- While deafened, Discord says `deaf=true` and `mute=false`. The strip has to show both as off, as Discord does.
+- The report doesn't say whether the owner had to add themself as a tester.
+- Not tried: somebody coming or going, groups, more than two people, and restarting Discord itself.
+
+### Decided by the owner after the first test
+
+- **A second test, only about streaming**, before anything is built: in a server and in a private chat, for the owner's stream and the other person's.
+- **While in no call: “Not in a call” with a Join button** for the last channel of a server. Never for a private call.
+- **The Mute mic and Deafen tiles stay as they are**, with F13 and F14. Mute and Deafen that show whether they are on are part of the strip. This drops step 3 of the phase.
+
+### Found for the second test
+
+[Other people's notes](https://github.com/discord-userdoccers/discord-userdoccers) name a report that isn't in Discord's documentation: `SCREENSHARE_STATE_UPDATE`. It says whether “the user” shares a
+screen, without saying who, so it is probably only for the owner's own stream. It may need the permission `rpc.screenshare.read`.
+
+### Proposed, and waiting for the owner's yes
+
+- **No secret at all.** The plan says that the secret stays on the PC. The test worked without one, which is safer.
+- **No “Live” label**, if the second test doesn't find who streams.
 
 ## Phase 3
 

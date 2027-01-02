@@ -1,6 +1,7 @@
-//! The test, step by step. It puts back whatever it changes.
+//! The second test, step by step: does Discord tell who streams? It changes nothing in Discord.
+//! The first one, about everything else, is in the history: commit `10a71f1`.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -11,15 +12,18 @@ use sha2::{Digest, Sha256};
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::link::{Link, Pipe, Refused};
-use crate::report::{Report, Sign, fields};
+use crate::report::{Report, Sign, differences, fields};
 
-const SCOPES: [&str; 3] = ["rpc", "rpc.voice.read", "rpc.voice.write"];
-/// Might be needed to see who is in a private call
-const PRIVATE: &str = "dm_channels.read";
+/// Nothing is asked for that changes anything
+const SCOPES: [&str; 2] = ["rpc", "rpc.voice.read"];
+/// Not in Discord's documentation. Found at github.com/discord-userdoccers/discord-userdoccers
+const SCREEN: &str = "rpc.screenshare.read";
 /// The owner enters the same one at Discord. Nothing ever opens it.
 const BACK_TO: &str = "http://127.0.0.1/callback";
-const EVERYWHERE: [&str; 3] = ["VOICE_CHANNEL_SELECT", "VOICE_SETTINGS_UPDATE", "VOICE_CONNECTION_STATUS"];
-const IN_A_CALL: [&str; 5] = ["VOICE_STATE_CREATE", "VOICE_STATE_UPDATE", "VOICE_STATE_DELETE", "SPEAKING_START", "SPEAKING_STOP"];
+const CHOSEN: &str = "VOICE_CHANNEL_SELECT";
+/// Also not in the documentation
+const SHARING: [&str; 2] = ["SCREENSHARE_STATE_UPDATE", "VIDEO_STATE_UPDATE"];
+const IN_A_CALL: [&str; 3] = ["VOICE_STATE_CREATE", "VOICE_STATE_UPDATE", "VOICE_STATE_DELETE"];
 
 /// Where Discord is: on this PC, or a pretend one in the tests.
 pub trait Place {
@@ -34,10 +38,8 @@ enum Call {
     Private,
 }
 
-struct Keys {
-    access: String,
-    refresh: Option<String>,
-}
+/// What Discord says about everybody, by the ID of the person.
+type Seen = BTreeMap<String, Value>;
 
 pub struct Test<W: Place> {
     place: W,
@@ -46,7 +48,6 @@ pub struct Test<W: Place> {
     second: Duration,
     link: Option<Link<W::Pipe>>,
     application: String,
-    secret: Option<String>,
     me: String,
     /// The last call that Discord said was chosen
     chosen: Option<String>,
@@ -65,7 +66,6 @@ impl<W: Place> Test<W> {
             second,
             link: None,
             application: String::new(),
-            secret: None,
             me: String::new(),
             chosen: None,
             #[cfg(test)]
@@ -74,10 +74,10 @@ impl<W: Place> Test<W> {
     }
 
     pub async fn run(&mut self) {
-        println!("rustydeck: what does Discord allow?\n");
-        println!("This changes your mute, your deafen and how loud one person is, and puts each of them back.");
+        println!("rustydeck: does Discord tell who streams?\n");
+        println!("This only looks. It changes nothing in Discord.");
         println!("The report holds no names, no keys and nothing that anybody says.\n");
-        self.report.add(Sign::Note, concat!("rustydeck Discord test ", env!("CARGO_PKG_VERSION")));
+        self.report.add(Sign::Note, concat!("rustydeck Discord test, streaming, ", env!("CARGO_PKG_VERSION")));
         loop {
             self.application = self.ask("Paste the Application ID (a right click pastes), then press Enter:").await;
             if (15..=22).contains(&self.application.len()) && self.application.bytes().all(|b| b.is_ascii_digit()) {
@@ -90,26 +90,40 @@ impl<W: Place> Test<W> {
         }
 
         self.report.title("Access");
-        let Some(mut keys) = self.sign_in(&SCOPES).await else {
+        let Some(mut key) = self.sign_in(&SCOPES).await else {
             self.report.add(Sign::No, "The test stopped here, because there is no access.");
             return;
         };
-        self.listen_everywhere().await;
-        let settings = self.call("GET_VOICE_SETTINGS", json!({})).await;
-        self.judge("Reading your mute and deafen", &settings);
-
-        self.round(Call::Server).await;
-        let found = self.round(Call::Private).await;
-        if found == Some(false) {
-            self.report.title("Private call, with one more permission");
-            println!("  Discord asks once more. Stay in the private call.");
-            if let Some(more) = self.sign_in(&[&SCOPES[..], &[PRIVATE]].concat()).await {
-                keys = more;
-                self.listen_everywhere().await;
-                self.find(Call::Private).await;
+        if !self.listen_for_sharing().await {
+            println!("  Discord wants one more permission for that, so it asks again.");
+            if let Some(more) = self.sign_in(&[&SCOPES[..], &[SCREEN]].concat()).await {
+                key = more;
+                self.listen_for_sharing().await;
+            } else if let Some(again) = self.sign_in(&SCOPES).await {
+                key = again;
             }
         }
-        self.again(&mut keys).await;
+        let done = self.command("SUBSCRIBE", Some(CHOSEN), json!({}), 10).await;
+        self.judge(&format!("Hearing about {CHOSEN}"), &done);
+
+        self.round(Call::Server).await;
+        self.round(Call::Private).await;
+
+        println!();
+        let form = vec![("token", key), ("client_id", self.application.clone())];
+        let thrown = matches!(self.place.post("oauth2/token/revoke", &form), Ok((200, _)));
+        self.report.check(thrown, "The key of this test is thrown away");
+    }
+
+    /// Whether Discord lets this test hear about shared screens.
+    async fn listen_for_sharing(&mut self) -> bool {
+        let mut heard = false;
+        for event in SHARING {
+            let done = self.command("SUBSCRIBE", Some(event), json!({}), 10).await;
+            self.judge(&format!("Hearing about {event}"), &done);
+            heard |= event == SHARING[0] && done.is_ok();
+        }
+        heard
     }
 
     /// Waits for a line from the owner. What Discord reports meanwhile is kept.
@@ -202,132 +216,165 @@ impl<W: Place> Test<W> {
         false
     }
 
-    /// First without a secret. If that fails, with one.
-    async fn sign_in(&mut self, scopes: &[&str]) -> Option<Keys> {
+    /// Gives the key. The first test showed that it works without a secret.
+    async fn sign_in(&mut self, scopes: &[&str]) -> Option<String> {
         self.link = None;
         if !self.open().await {
             return None;
         }
         self.report.add(Sign::Yes, "Discord answers on this PC");
-        let keys = if self.secret.is_none() { self.keys(scopes).await } else { None };
-        let keys = match keys {
-            Some(keys) => keys,
-            None => {
-                if self.secret.is_none() {
-                    println!("\n  It didn't work without a secret. The report says why.");
-                    println!(
-                        "  If it says invalid_scope: add yourself as an App Tester, accept the invitation, and start this test again."
-                    );
-                    let secret = self.ask("Paste the Client Secret, to try it that way. It isn't saved. Or press Enter to stop.").await;
-                    if secret.is_empty() {
-                        return None;
-                    }
-                    self.secret = Some(secret);
-                }
-                let keys = self.keys(scopes).await;
-                if keys.is_none() {
-                    self.secret = None;
-                }
-                keys?
-            }
-        };
-        let done = self.call("AUTHENTICATE", json!({ "access_token": keys.access })).await;
-        self.judge("Signing in with the key that Discord gave", &done);
-        if let Some(me) = done.as_ref().ok().and_then(|d| d["user"]["id"].as_str()) {
-            self.me = me.into();
-        }
-        done.ok().map(|_| keys)
-    }
-
-    async fn keys(&mut self, scopes: &[&str]) -> Option<Keys> {
-        let how = if self.secret.is_some() { "with a secret" } else { "without a secret" };
         let verifier = BASE64_URL_SAFE_NO_PAD.encode(rand::random::<[u8; 32]>());
-        let mut args = json!({ "client_id": self.application, "scopes": scopes });
-        if self.secret.is_none() {
-            args["code_challenge"] = BASE64_URL_SAFE_NO_PAD.encode(Sha256::digest(&verifier)).into();
-            args["code_challenge_method"] = "S256".into();
-        }
+        let challenge = BASE64_URL_SAFE_NO_PAD.encode(Sha256::digest(&verifier));
         println!("\n> Look at Discord now: it asks whether rustydeck may have access. Press Authorize there.");
-        let mut answer = self.command("AUTHORIZE", None, args.clone(), 180).await;
-        if answer.as_ref().is_err_and(|e| e.message.contains("redirect_uri")) {
-            self.report.add(Sign::Note, "Discord wants the redirect address when asking, too");
-            args["redirect_uri"] = BACK_TO.into();
-            answer = self.command("AUTHORIZE", None, args, 180).await;
-        }
-        self.judge(&format!("Asking for access, {how} ({})", scopes.join(" ")), &answer);
+        let args = json!({ "client_id": self.application, "scopes": scopes, "code_challenge": challenge, "code_challenge_method": "S256" });
+        let answer = self.command("AUTHORIZE", None, args, 180).await;
+        self.judge(&format!("Asking for access ({})", scopes.join(" ")), &answer);
         let code = answer.ok()?["code"].as_str()?.to_owned();
 
-        let mut form = vec![("grant_type", "authorization_code".into()), ("code", code), ("redirect_uri", BACK_TO.into())];
-        if self.secret.is_none() {
-            form.push(("code_verifier", verifier));
-        }
-        self.exchange(&format!("Getting a key, {how}"), form)
-    }
-
-    fn exchange(&mut self, what: &str, mut form: Vec<(&str, String)>) -> Option<Keys> {
-        form.push(("client_id", self.application.clone()));
-        form.extend(self.secret.clone().map(|s| ("client_secret", s)));
-        let (good, answer) = match self.place.post("oauth2/token", &form) {
-            Ok((status, answer)) => (status == 200, answer),
+        let form = [
+            ("grant_type", "authorization_code".into()),
+            ("code", code),
+            ("redirect_uri", BACK_TO.into()),
+            ("code_verifier", verifier),
+            ("client_id", self.application.clone()),
+        ];
+        let key = match self.place.post("oauth2/token", &form) {
+            Ok((200, answer)) => answer["access_token"].as_str().map(str::to_owned).ok_or("no key in the answer".into()),
+            Ok((_, answer)) => Err(format!("{} {}", answer["error"], answer["error_description"])),
+            Err(e) => Err(format!("discord.com can't be reached: {e}")),
+        };
+        let key = match key {
+            Ok(key) => key,
             Err(e) => {
-                self.report.add(Sign::No, &format!("{what}: discord.com can't be reached: {e}"));
+                self.report.add(Sign::No, &format!("Getting a key: {e}"));
                 return None;
             }
         };
-        let text = |name: &str| answer[name].as_str().map(str::to_owned);
-        if let (true, Some(access)) = (good, text("access_token")) {
-            let days = answer["expires_in"].as_i64().unwrap_or(0) / 86_400;
-            self.report.add(Sign::Yes, &format!("{what}. It lasts {days} days"));
-            return Some(Keys { access, refresh: text("refresh_token") });
+        let done = self.call("AUTHENTICATE", json!({ "access_token": key })).await;
+        self.judge("Signing in", &done);
+        if let Some(me) = done.as_ref().ok().and_then(|d| d["user"]["id"].as_str()) {
+            self.me = me.into();
         }
-        let why = [text("error"), text("error_description"), text("message")].into_iter().flatten().collect::<Vec<_>>().join(", ");
-        self.report.add(Sign::No, &format!("{what}: {why}"));
-        None
-    }
-
-    async fn listen_everywhere(&mut self) {
-        for event in EVERYWHERE {
-            let done = self.command("SUBSCRIBE", Some(event), json!({}), 10).await;
-            self.judge(&format!("Hearing about {event}"), &done);
-        }
+        done.ok().map(|_| key)
     }
 
     // ---- In a call
 
-    /// `None` if the owner skips it. Otherwise whether the people in the call could be seen.
-    async fn round(&mut self, call: Call) -> Option<bool> {
+    async fn round(&mut self, call: Call) {
         let (title, please) = match call {
-            Call::Server => (
-                "Call in a server",
-                "Join a voice channel in a SERVER, with at least one other person in it. Then press Enter. Or type s to skip.",
-            ),
+            Call::Server => {
+                ("Call in a server", "Join a voice channel in a SERVER, with one other person. Then press Enter. Or type s to skip.")
+            }
             Call::Private => (
                 "Private call",
-                "Leave that call, and start a PRIVATE call with one person. Press Enter when they have answered. Or type s to skip.",
+                "Leave that call, and call the other person in your PRIVATE chat. Press Enter when they have answered. Or type s to skip.",
             ),
         };
         self.report.title(title);
-        if self.ask(please).await.eq_ignore_ascii_case("s") {
-            self.report.add(Sign::Note, "Skipped");
-            return None;
+        if self.skips(please).await {
+            return;
         }
-        let Some((id, channel)) = self.find(call).await else { return Some(false) };
-        if people(&channel).iter().all(|p| self.is_me(p)) {
-            self.report.add(Sign::No, "Without anybody else there, the rest can't be tried in this call");
-            return Some(false);
-        }
+        let Some(id) = self.find().await else { return };
         for event in IN_A_CALL {
             let done = self.command("SUBSCRIBE", Some(event), json!({ "channel_id": id }), 10).await;
             self.judge(&format!("Hearing about {event}"), &done);
         }
-        self.talking().await;
-        self.own_switches().await;
-        self.loudness(&id, &channel).await;
-        if call == Call::Server {
-            self.streaming(&id).await;
+        self.sharing(
+            &id,
+            "You",
+            "Share YOUR screen in this call. Press Enter when it is running. Or type s to skip.",
+            "Can the other person see your stream?",
+        )
+        .await;
+        self.sharing(
+            &id,
+            "The other person",
+            "Now the OTHER person shares their screen. Press Enter when it is running. Or type s to skip.",
+            "Do you see in Discord that they are live?",
+        )
+        .await;
+    }
+
+    async fn skips(&mut self, question: &str) -> bool {
+        let skips = self.ask(question).await.eq_ignore_ascii_case("s");
+        if skips {
+            self.report.add(Sign::Note, "Skipped");
         }
-        self.leaving(&id, call).await;
-        Some(true)
+        skips
+    }
+
+    /// Looks before, during and after, in all the ways there are.
+    async fn sharing(&mut self, id: &str, who: &str, please: &str, sure: &str) {
+        println!();
+        self.report.add(Sign::Note, &format!("-- {who} --"));
+        self.wait(1).await;
+        self.news();
+        let before = self.everybody(id).await;
+        if self.skips(please).await {
+            return;
+        }
+        self.wait(3).await;
+        let during = self.everybody(id).await;
+        let started = self.news();
+        let really = self.agrees(sure).await;
+        self.report.check(really, "You say that the stream is really running");
+        self.ask("Stop that stream, then press Enter.").await;
+        self.wait(3).await;
+        let after = self.everybody(id).await;
+        let stopped = self.news();
+
+        for (when, news, changes) in [("start", started, self.changes(&before, &during)), ("stop", stopped, self.changes(&during, &after))]
+        {
+            self.report.check(!changes.is_empty(), &format!("At the {when}, what it says about the people changes: {changes:?}"));
+            let told: Vec<String> = news.iter().map(|e| self.told(e)).collect();
+            self.report.check(!told.is_empty(), &format!("At the {when}, it reports: {told:?}"));
+        }
+    }
+
+    /// What Discord says about everybody in the call, asked in both ways.
+    async fn everybody(&mut self, id: &str) -> Seen {
+        let mut all = Seen::new();
+        for (way, command, args) in
+            [("asked", "GET_CHANNEL", json!({ "channel_id": id })), ("selected", "GET_SELECTED_VOICE_CHANNEL", json!({}))]
+        {
+            let channel = self.call(command, args).await.unwrap_or_default();
+            for person in people(&channel) {
+                let user = person["user"]["id"].as_str().unwrap_or_default();
+                all.insert(format!("{user} {way}"), person);
+            }
+            // The call itself could say it, too
+            let mut rest = channel;
+            if let Some(rest) = rest.as_object_mut() {
+                rest.remove("voice_states");
+                rest.remove("messages");
+            }
+            all.insert(format!("call {way}"), rest);
+        }
+        all
+    }
+
+    fn changes(&self, before: &Seen, after: &Seen) -> BTreeSet<String> {
+        let none = Value::Null;
+        let keys: BTreeSet<&String> = before.keys().chain(after.keys()).collect();
+        let of = |key: &str| {
+            let who = key.split(' ').next().unwrap_or_default();
+            if who == "call" { "the call" } else { self.whose(who) }
+        };
+        let change = |key: &&String| differences(before.get(*key).unwrap_or(&none), after.get(*key).unwrap_or(&none));
+        keys.iter().flat_map(|key| change(key).into_iter().map(|c| format!("{}: {c}", of(key)))).collect()
+    }
+
+    fn whose(&self, user: &str) -> &'static str {
+        if user == self.me { "you" } else { "the other" }
+    }
+
+    /// One report of Discord, without anything personal.
+    fn told(&self, event: &Value) -> String {
+        let data = &event["data"];
+        let user = data["user"]["id"].as_str().or(data["user_id"].as_str());
+        let who = user.map_or("nobody named", |u| self.whose(u));
+        let fields: Vec<String> = fields(data).into_iter().filter(|f| !f.starts_with("user") && !f.starts_with("pan")).collect();
+        format!("{} ({who}) {}", event["evt"].as_str().unwrap_or("?"), fields.join(" "))
     }
 
     fn is_me(&self, person: &Value) -> bool {
@@ -335,7 +382,7 @@ impl<W: Place> Test<W> {
     }
 
     /// Discord is said to answer nothing for some private calls. Then the call it chose last is asked for.
-    async fn find(&mut self, call: Call) -> Option<(String, Value)> {
+    async fn find(&mut self) -> Option<String> {
         self.wait(1).await;
         self.news();
         let selected = self.call("GET_SELECTED_VOICE_CHANNEL", json!({})).await;
@@ -349,196 +396,16 @@ impl<W: Place> Test<W> {
             self.judge("Asking about that call", &asked);
             channel = asked.ok()?;
         }
-        let kind = match channel["type"].as_i64() {
-            Some(1) => "private call with one person",
-            Some(3) => "private call with a group",
-            Some(2) => "voice channel of a server",
-            Some(13) => "stage of a server",
-            _ => "unknown",
-        };
-        self.report.add(Sign::Note, &format!("Kind of call: {kind}"));
-        let named = channel["name"].as_str().is_some_and(|n| !n.is_empty());
-        self.report.check(named, "The call has a name");
-        if let (Call::Server, Some(server)) = (call, channel["guild_id"].as_str()) {
-            let asked = self.call("GET_GUILD", json!({ "guild_id": server })).await;
-            self.judge("The name of the server", &asked);
-        }
-
         let people = people(&channel);
         let others = people.iter().filter(|p| !self.is_me(p)).count();
         self.report.check(
             others > 0,
             &format!("People in the call: {others} others, and you {}", if others < people.len() { "too" } else { "are missing" }),
         );
-        if let Some(first) = people.iter().find(|p| !self.is_me(p)) {
-            let known = fields(first).into_iter().collect::<Vec<_>>().join(", ");
-            self.report.add(Sign::Note, &format!("What it says about a person: {known}"));
-        }
-        if !people.is_empty() {
-            println!("\n  Discord says these people are in the call (this stays on your screen, and isn't in the report):");
-            for person in &people {
-                println!("    - {}", name(person));
-            }
-            let right = self.agrees("Is that right, with everybody in it?").await;
-            self.report.check(right, "You say that the list is right");
-        }
-        Some((channel["id"].as_str()?.to_owned(), channel))
-    }
-
-    async fn talking(&mut self) {
-        self.news();
-        self.ask("Next: who is talking. Press Enter. Then you AND the others say something, for 15 seconds.").await;
-        println!("  Talk now...");
-        self.wait(15).await;
-        let news = self.news();
-        let who: BTreeSet<&str> =
-            news.iter().filter(|e| e["evt"] == "SPEAKING_START").filter_map(|e| e["data"]["user_id"].as_str()).collect();
-        let others = who.iter().filter(|id| **id != self.me).count();
-        self.report.check(others > 0, &format!("It shows when others talk ({others} of them did)"));
-        self.report.check(who.contains(self.me.as_str()), "It shows when you talk");
-        self.report.check(news.iter().any(|e| e["evt"] == "SPEAKING_STOP"), "It shows when somebody stops talking");
-    }
-
-    async fn own_switches(&mut self) {
-        println!("\n  Now this test mutes and deafens you for a moment, and puts it back.");
-        let before = match self.call("GET_VOICE_SETTINGS", json!({})).await {
-            Ok(settings) => settings,
-            failed => return self.judge("Reading your mute and deafen", &failed),
-        };
-        let (mute, deaf) = (before["mute"] == true, before["deaf"] == true);
-        for (name, was) in [("mute", mute), ("deaf", deaf)] {
-            let done = self.call("SET_VOICE_SETTINGS", json!({ name: !was })).await;
-            self.judge(&format!("Changing your {name}"), &done);
-            self.wait(2).await;
-            let now = self.call("GET_VOICE_SETTINGS", json!({})).await.unwrap_or_default();
-            self.report.check(now[name] == !was, &format!("Your {name} really changed"));
-            self.report.add(Sign::Note, &format!("After that: mute={}, deaf={}", now["mute"], now["deaf"]));
-            let back = self.call("SET_VOICE_SETTINGS", json!({ "mute": mute, "deaf": deaf })).await;
-            self.judge("Putting it back", &back);
-            self.wait(1).await;
-        }
-        let now = self.call("GET_VOICE_SETTINGS", json!({})).await.unwrap_or_default();
-        self.report.check(now["mute"] == mute && now["deaf"] == deaf, "Everything is as it was before");
-
-        self.news();
-        self.ask("Now you: in Discord, mute yourself, wait two seconds, and unmute yourself. Then press Enter.").await;
-        self.wait(1).await;
-        let told: Vec<Value> = self.news().into_iter().filter(|e| e["evt"] == "VOICE_SETTINGS_UPDATE").collect();
-        self.report.check(!told.is_empty(), "It reports when you mute yourself in Discord");
-        let values: BTreeSet<String> = told.iter().map(|e| e["data"]["mute"].to_string()).collect();
-        self.report.check(values.len() > 1, &format!("That report says whether you are muted ({values:?})"));
-    }
-
-    async fn loudness(&mut self, id: &str, channel: &Value) {
-        let Some(person) = people(channel).into_iter().find(|p| !self.is_me(p)) else {
-            return self.report.add(Sign::No, "How loud a person is: nobody to try it with");
-        };
-        let user = person["user"]["id"].clone();
-        let Some(was) = person["volume"].as_f64().map(|v| v.round() as i64) else {
-            return self.report.add(Sign::No, "Discord doesn't say how loud a person is");
-        };
-        self.report.add(Sign::Yes, &format!("It says how loud a person is ({was})"));
-        let quiet = if was > 30 { 15 } else { 100 };
-        self.ask(&format!(
-            "Next: {} gets {} for a moment. Ask them to keep talking, then press Enter.",
-            name(&person),
-            if quiet < was { "quieter" } else { "louder" }
-        ))
-        .await;
-        let done = self.call("SET_USER_VOICE_SETTINGS", json!({ "user_id": user, "volume": quiet })).await;
-        self.judge("Changing how loud a person is", &done);
-        if done.is_ok() {
-            self.wait(1).await;
-            let now = self.call("GET_CHANNEL", json!({ "channel_id": id })).await.unwrap_or_default();
-            let now = people(&now).iter().find(|p| p["user"]["id"] == user).and_then(|p| p["volume"].as_f64());
-            self.report.check(
-                now.is_some_and(|v| (v - quiet as f64).abs() < 2.0),
-                &format!("Discord then says {}, and {quiet} was asked for", now.map_or("nothing".into(), |v| v.round().to_string())),
-            );
-            let heard = self.agrees("Did you hear the difference?").await;
-            self.report.check(heard, "You heard the difference");
-        }
-        let back = self.call("SET_USER_VOICE_SETTINGS", json!({ "user_id": user, "volume": was })).await;
-        self.judge("Putting it back", &back);
-        if back.is_err() {
-            println!("  Please put it back yourself: right-click the person in Discord, and move User Volume.");
-        }
-    }
-
-    async fn streaming(&mut self, id: &str) {
-        let me = self.me.clone();
-        let mine =
-            |channel: Value| people(&channel).into_iter().find(|p| p["user"]["id"] == me.as_str()).map(|p| fields(&p)).unwrap_or_default();
-        let before = mine(self.call("GET_CHANNEL", json!({ "channel_id": id })).await.unwrap_or_default());
-        self.news();
-        if self.ask("Next: streaming. Share your screen in Discord, then press Enter. Or type s to skip.").await.eq_ignore_ascii_case("s") {
-            return self.report.add(Sign::Note, "Streaming: skipped");
-        }
-        self.wait(2).await;
-        let after = mine(self.call("GET_CHANNEL", json!({ "channel_id": id })).await.unwrap_or_default());
-        let news = self.news();
-        let reported: BTreeSet<String> =
-            news.iter().filter(|e| e["evt"] == "VOICE_STATE_UPDATE").flat_map(|e| fields(&e["data"])).collect();
-        let new: Vec<&String> = after.union(&reported).filter(|f| !before.contains(*f)).collect();
-        let shown = new.iter().any(|f| f.contains("stream") || f.contains("video"));
-        self.report.check(shown, &format!("It shows who streams (what changed: {new:?})"));
-        self.ask("Stop sharing your screen, then press Enter.").await;
-    }
-
-    async fn leaving(&mut self, id: &str, call: Call) {
-        self.news();
-        self.ask("Last for this call: the test leaves it. Press Enter.").await;
-        let left = self.call("SELECT_VOICE_CHANNEL", json!({ "channel_id": null })).await;
-        self.judge("Leaving the call", &left);
-        self.wait(2).await;
-        let told = self.news().iter().any(|e| e["evt"] == "VOICE_CHANNEL_SELECT" && e["data"]["channel_id"].is_null());
-        self.report.check(told, "It reports that you left");
-        let gone = self.agrees("Are you out of the call now?").await;
-        self.report.check(gone, "You say that you left");
-        // A private call could ring the other person again
-        if call == Call::Server {
-            let back = self.call("SELECT_VOICE_CHANNEL", json!({ "channel_id": id })).await;
-            self.judge("Joining it again", &back);
-            self.wait(2).await;
-        }
-    }
-
-    // ---- Later
-
-    /// As after closing and opening Discord, and as after a week.
-    async fn again(&mut self, keys: &mut Keys) {
-        self.report.title("Next time");
-        self.link = None;
-        tokio::time::sleep(self.second * 2).await;
-        if self.open().await {
-            let done = self.call("AUTHENTICATE", json!({ "access_token": keys.access })).await;
-            self.judge("Connecting again with the same key, without a question", &done);
-        }
-        if let Some(refresh) = keys.refresh.take() {
-            let form = vec![("grant_type", "refresh_token".into()), ("refresh_token", refresh)];
-            if let Some(new) = self.exchange("Getting the next key before the old one ends", form) {
-                *keys = new;
-                self.link = None;
-                if self.open().await {
-                    let done = self.call("AUTHENTICATE", json!({ "access_token": keys.access })).await;
-                    self.judge("Signing in with the next key", &done);
-                }
-            }
-        } else {
-            self.report.add(Sign::No, "Discord gave nothing to get the next key with");
-        }
-        let mut form = vec![("token", keys.access.clone()), ("client_id", self.application.clone())];
-        form.extend(self.secret.clone().map(|s| ("client_secret", s)));
-        let thrown = matches!(self.place.post("oauth2/token/revoke", &form), Ok((200, _)));
-        self.report.check(thrown, "The key of this test is thrown away");
+        channel["id"].as_str().map(str::to_owned)
     }
 }
 
 fn people(channel: &Value) -> Vec<Value> {
     channel["voice_states"].as_array().cloned().unwrap_or_default()
-}
-
-fn name(person: &Value) -> &str {
-    let names = [&person["nick"], &person["user"]["global_name"], &person["user"]["username"]];
-    names.into_iter().filter_map(Value::as_str).find(|n| !n.is_empty()).unwrap_or("(no name)")
 }

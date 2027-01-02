@@ -245,7 +245,7 @@ Tapping a face opens a slider for how loud that person is. Strip replaced List b
 1. **Check first, with a small test on the owner's PC.** They talk in servers and in private calls, so try both. Through Discord's local connection: does it work without Discord's approval? Does it give the
    people in the call, who talks, the own mute and deafen, and how loud a person is? Does it show who streams? Tell the owner the result before building more.
 2. Build what works: the people with their status, mute, deafen and leave, and how loud each person is. Leave out what Discord doesn't give. Don't guess it.
-3. The Mute mic and Deafen tiles then also show whether they are on.
+3. While in no call, a Join button for the last channel of a server. The Mute mic and Deafen tiles stay as they are, because the strip has both.
 
 - The owner registers an application at Discord once. Give exact steps. Its secret stays on the PC, is never logged, and never goes to the iPad.
 - Never use the owner's own account key, and never change Discord's program. Discord forbids both.
@@ -382,7 +382,7 @@ Until Phase 6 is done, EternalMonitor can cover the monitor side.
 | 2 Pairing and deck | **Complete** | Tested by the owner with version 0.4.0. Results are in `docs/DECISIONS.md` |
 | 3 Editor | **Complete** | The owner tried 0.5.0 to 0.6.3: “Ok it works great.” Results are in `docs/DECISIONS.md` |
 | 4 Media, stats, auto pages | Not started | |
-| 4b Discord | **Step 1 of 3** | Concept Strip chosen. First the small test on the owner's PC, in `discord-test/` |
+| 4b Discord | **Step 1 of 3** | Concept Strip chosen. The first test on the owner's PC went well. A second one, about streaming, is in `discord-test/` |
 | 5 rustymix | Not started | |
 | 6 Monitor mode | Not started | |
 | 7 Release | Not started | |

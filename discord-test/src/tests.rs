@@ -20,14 +20,15 @@ const CALL: &str = "333333333333333333";
 struct State {
     // How this Discord behaves
     tester: bool,
-    needs_secret: bool,
+    /// Hearing about a shared screen needs a permission of its own
+    strict: bool,
+    /// It says in the voice states who streams
+    tells: bool,
     hides_private: bool,
     // What goes on in it
     private: bool,
-    joined: bool,
-    mute: bool,
-    deaf: bool,
-    volume: i64,
+    mine: bool,
+    theirs: bool,
     scopes: BTreeSet<String>,
     challenge: Option<String>,
     revoked: bool,
@@ -44,7 +45,7 @@ struct Pretend {
 impl Pretend {
     fn new(state: State) -> Self {
         Self {
-            state: Arc::new(Mutex::new(State { joined: true, volume: 80, ..state })),
+            state: Arc::new(Mutex::new(state)),
             #[cfg(windows)]
             pipe: format!(r"\\.\pipe\rustydeck-test-{:x}", rand::random::<u64>()),
         }
@@ -84,60 +85,42 @@ impl Place for Pretend {
             state.revoked = true;
             return Ok((200, json!({})));
         }
-        if get("client_secret").is_none() && state.needs_secret {
-            return Ok((401, json!({ "error": "invalid_client" })));
-        }
-        if get("grant_type") == Some("authorization_code") {
-            assert_eq!(get("redirect_uri"), Some("http://127.0.0.1/callback"));
-            let proof = get("code_verifier").map(|v| BASE64_URL_SAFE_NO_PAD.encode(Sha256::digest(v)));
-            assert_eq!(proof, state.challenge);
-        } else {
-            assert_eq!(get("refresh_token"), Some("the-refresh-key"));
-        }
-        Ok((200, json!({ "access_token": "the-access-key", "refresh_token": "the-refresh-key", "expires_in": 604_800 })))
+        assert_eq!(get("redirect_uri"), Some("http://127.0.0.1/callback"));
+        assert_eq!(get("code_verifier").map(|v| BASE64_URL_SAFE_NO_PAD.encode(Sha256::digest(v))), state.challenge);
+        Ok((200, json!({ "access_token": "the-access-key", "expires_in": 604_800 })))
     }
 }
 
-fn settings(state: &State) -> Value {
-    json!({ "mute": state.mute || state.deaf, "deaf": state.deaf })
+fn person(state: &State, id: &str) -> Value {
+    let (nick, streams) = if id == ME { ("Secret Me", state.mine) } else { ("Mira", state.theirs) };
+    let mut person = json!({ "nick": nick, "volume": 100, "user": { "id": id, "username": nick }, "voice_state": { "self_mute": false } });
+    if state.tells {
+        person["voice_state"]["self_stream"] = streams.into();
+    }
+    person
 }
 
 fn channel(state: &State) -> Value {
-    let person = |id: &str, nick: &str, volume: i64| json!({ "nick": nick, "volume": volume, "mute": false, "user": { "id": id, "username": nick }, "voice_state": { "self_mute": false } });
-    let seen = !(state.private && state.hides_private && !state.scopes.contains("dm_channels.read"));
-    let people = if seen { vec![person(ME, "Secret Me", 100), person(MIRA, "Mira", state.volume)] } else { Vec::new() };
     let (kind, name, server) = if state.private { (1, "", Value::Null) } else { (2, "Den", json!("444444444444444444")) };
-    json!({ "id": CALL, "type": kind, "name": name, "guild_id": server, "voice_states": people })
+    json!({ "id": CALL, "type": kind, "name": name, "guild_id": server, "voice_states": [person(state, ME), person(state, MIRA)] })
 }
 
-fn answer(state: &mut State, command: &str, args: &Value) -> Result<Value, (i64, &'static str)> {
+fn answer(state: &mut State, command: &str, event: &Value, args: &Value) -> Result<Value, (i64, &'static str)> {
     Ok(match command {
         "AUTHORIZE" if !state.tester => return Err((5000, "OAuth2 Error: invalid_scope: bad")),
-        "AUTHORIZE" if args["redirect_uri"].is_null() => return Err((5000, "OAuth2 Error: invalid_request: Missing \"redirect_uri\"")),
         "AUTHORIZE" => {
             state.scopes = args["scopes"].as_array().unwrap().iter().map(|s| s.as_str().unwrap().to_owned()).collect();
             state.challenge = args["code_challenge"].as_str().map(str::to_owned);
             json!({ "code": "the-code" })
         }
         "AUTHENTICATE" if args["access_token"] == "the-access-key" => json!({ "user": { "id": ME } }),
-        "SUBSCRIBE" | "GET_GUILD" => json!({}),
-        "GET_VOICE_SETTINGS" => settings(state),
-        "SET_VOICE_SETTINGS" => {
-            state.mute = args["mute"].as_bool().unwrap_or(state.mute);
-            state.deaf = args["deaf"].as_bool().unwrap_or(state.deaf);
-            settings(state)
+        "SUBSCRIBE" if event == "SCREENSHARE_STATE_UPDATE" && state.strict && !state.scopes.contains("rpc.screenshare.read") => {
+            return Err((4006, "Not authenticated or invalid scope"));
         }
-        "GET_SELECTED_VOICE_CHANNEL" if !state.joined || (state.private && state.hides_private) => Value::Null,
+        "SUBSCRIBE" => json!({}),
+        "GET_SELECTED_VOICE_CHANNEL" if state.private && state.hides_private => Value::Null,
         "GET_SELECTED_VOICE_CHANNEL" | "GET_CHANNEL" => channel(state),
-        "SET_USER_VOICE_SETTINGS" => {
-            assert_eq!(args["user_id"], MIRA);
-            state.volume = args["volume"].as_i64().unwrap();
-            args.clone()
-        }
-        "SELECT_VOICE_CHANNEL" => {
-            state.joined = !args["channel_id"].is_null();
-            channel(state)
-        }
+        // Nothing else may be asked: this test only looks
         _ => return Err((4002, "Invalid command")),
     })
 }
@@ -171,7 +154,7 @@ async fn discord(pipe: impl Pipe, state: Arc<Mutex<State>>) {
             }
             _ => {
                 let command = asked["cmd"].as_str().unwrap();
-                let done = answer(&mut state.lock().unwrap(), command, &asked["args"]);
+                let done = answer(&mut state.lock().unwrap(), command, &asked["evt"], &asked["args"]);
                 let (event, data) = match done {
                     Ok(data) => (Value::Null, data),
                     Err((code, message)) => (json!("ERROR"), json!({ "code": code, "message": message })),
@@ -185,29 +168,36 @@ async fn discord(pipe: impl Pipe, state: Arc<Mutex<State>>) {
     }
 }
 
-/// Everything that happens by itself, over and over.
+/// What Discord reports by itself: when a call is chosen, and when a stream starts or stops.
 async fn chatter(to: UnboundedSender<(u32, Value)>, state: Arc<Mutex<State>>) {
-    for n in 0.. {
+    let mut before = (None, false, false);
+    loop {
         tokio::time::sleep(Duration::from_millis(4)).await;
-        let joined = state.lock().unwrap().joined;
-        let events = [
-            ("SPEAKING_START", json!({ "user_id": ME })),
-            ("SPEAKING_START", json!({ "user_id": MIRA })),
-            ("SPEAKING_STOP", json!({ "user_id": MIRA })),
-            ("VOICE_SETTINGS_UPDATE", json!({ "mute": n % 2 == 0 })),
-            ("VOICE_CHANNEL_SELECT", json!({ "channel_id": joined.then_some(CALL) })),
-            ("VOICE_STATE_UPDATE", json!({ "voice_state": { "self_stream": true } })),
-        ];
-        for (event, data) in events {
-            if to.send((FRAME, json!({ "cmd": "DISPATCH", "evt": event, "data": data }))).is_err() {
+        let mut events = vec![(PING, json!({}))];
+        {
+            let state = state.lock().unwrap();
+            let report = |event: &str, data: Value| (FRAME, json!({ "cmd": "DISPATCH", "evt": event, "data": data }));
+            if before.0 != Some(state.private) {
+                events.push(report("VOICE_CHANNEL_SELECT", json!({ "channel_id": CALL })));
+            }
+            if before.1 != state.mine {
+                let app = json!({ "name": "Secret Game" });
+                events.push(report("SCREENSHARE_STATE_UPDATE", json!({ "active": state.mine, "pid": 4711, "application": app })));
+            }
+            if before.2 != state.theirs && state.tells {
+                events.push(report("VOICE_STATE_UPDATE", person(&state, MIRA)));
+            }
+            before = (Some(state.private), state.mine, state.theirs);
+        }
+        for event in events {
+            if to.send(event).is_err() {
                 return;
             }
         }
-        let _ = to.send((PING, json!({})));
     }
 }
 
-/// Plays the owner, who gives these answers. Starting a private call is what "private" does.
+/// Plays the owner, who gives these answers. The words with a star also do something in the pretend Discord.
 async fn play(pretend: Pretend, answers: &[&str]) -> String {
     let (to, lines) = unbounded_channel();
     let (asking, mut asked) = unbounded_channel();
@@ -219,54 +209,69 @@ async fn play(pretend: Pretend, answers: &[&str]) -> String {
             if asked.recv().await.is_none() {
                 return;
             }
-            tokio::time::sleep(Duration::from_millis(100)).await;
-            let private = answer == "private";
-            if private {
+            tokio::time::sleep(Duration::from_millis(60)).await;
+            let does = {
                 let mut state = state.lock().unwrap();
-                (state.private, state.joined) = (true, true);
-            }
-            if to.send(if private { String::new() } else { answer }).is_err() {
+                match answer.as_str() {
+                    "*private" => state.private = true,
+                    "*mine" => state.mine = true,
+                    "*theirs" => state.theirs = true,
+                    "*stop" => (state.mine, state.theirs) = (false, false),
+                    _ => {}
+                }
+                answer.starts_with('*')
+            };
+            if to.send(if does { String::new() } else { answer }).is_err() {
                 return;
             }
         }
     });
-    let mut test = Test::new(pretend, lines, None, Duration::from_millis(5));
+    let mut test = Test::new(pretend, lines, None, Duration::from_millis(20));
     test.asking = Some(asking);
     tokio::time::timeout(Duration::from_secs(60), test.run()).await.expect("the test ends");
     let text = test.report.text;
     println!("{text}");
-    for secret in [APPLICATION, ME, MIRA, CALL, "Mira", "Secret Me", "Den", "the-access-key", "the-refresh-key", "the-code", "my-secret"] {
+    for secret in [APPLICATION, ME, MIRA, CALL, "Mira", "Secret", "Den", "the-access-key", "the-code", "4711"] {
         assert!(!text.contains(secret), "{secret} is in the report");
     }
     text
 }
 
-const SERVER: [&str; 11] = ["", "y", "", "", "", "y", "", "", "", "y", "private"];
+const STREAMS: [&str; 6] = ["*mine", "y", "*stop", "*theirs", "y", "*stop"];
 
 #[tokio::test(flavor = "multi_thread")]
-async fn everything_allowed() {
-    let pretend = Pretend::new(State { tester: true, ..State::default() });
-    let text = play(pretend.clone(), &[&["abc", APPLICATION][..], &SERVER, &["y", "", "", "", "y", "", "y"]].concat()).await;
-    // A private call has no name, which is worth a note and no fault
-    assert_eq!(text.matches("[NO]").collect::<Vec<_>>().len(), 1, "{text}");
-    assert!(text.contains("[NO]  The call has a name") && text.contains("[yes] The key of this test is thrown away"));
+async fn a_discord_that_tells() {
+    let pretend = Pretend::new(State { tester: true, tells: true, hides_private: true, ..State::default() });
+    let text = play(pretend.clone(), &[&["abc", APPLICATION, ""][..], &STREAMS, &["*private"], &STREAMS].concat()).await;
+    assert_eq!(
+        text.matches(r#"At the start, what it says about the people changes: {"the other: voice_state.self_stream=true"}"#).count(),
+        2
+    );
+    assert_eq!(text.matches(r#"At the stop, what it says about the people changes: {"you: voice_state.self_stream=false"}"#).count(), 2);
+    assert_eq!(text.matches("VOICE_STATE_UPDATE (the other)").count(), 4);
     let state = pretend.state.lock().unwrap();
-    assert!(!state.mute && !state.deaf && state.volume == 80 && state.revoked && state.ponged, "all is as it was");
+    assert!(state.revoked && state.ponged && !state.scopes.contains("rpc.screenshare.read"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_secret_and_a_hidden_private_call() {
-    let pretend = Pretend::new(State { tester: true, needs_secret: true, hides_private: true, ..State::default() });
-    let text = play(pretend, &[&[APPLICATION, "my-secret"][..], &SERVER, &["y"]].concat()).await;
-    assert!(text.contains("[NO]  Getting a key, without a secret: invalid_client"));
-    assert!(text.contains("[yes] Getting a key, with a secret"));
-    let (before, after) = text.split_once("with one more permission").unwrap();
-    assert!(before.contains("[NO]  People in the call: 0 others") && after.contains("[yes] People in the call: 1 others"));
+async fn a_discord_that_tells_only_about_me() {
+    let pretend = Pretend::new(State { tester: true, strict: true, ..State::default() });
+    let text = play(pretend, &[&[APPLICATION, ""][..], &STREAMS, &["s"]].concat()).await;
+    assert!(
+        text.contains("[NO]  Hearing about SCREENSHARE_STATE_UPDATE: 4006")
+            && text.contains("[yes] Hearing about SCREENSHARE_STATE_UPDATE")
+    );
+    let (me, other) = text.split_once("-- The other person --").unwrap();
+    assert!(me.contains("SCREENSHARE_STATE_UPDATE (nobody named) active=true"), "{text}");
+    assert!(
+        other.contains("[NO]  At the start, it reports: []")
+            && other.contains("[NO]  At the start, what it says about the people changes: {}")
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn not_a_tester() {
-    let text = play(Pretend::new(State::default()), &[APPLICATION, ""]).await;
+    let text = play(Pretend::new(State::default()), &[APPLICATION]).await;
     assert!(text.contains("invalid_scope") && text.contains("there is no access"));
 }
 
