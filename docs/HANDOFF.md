@@ -1,6 +1,6 @@
 # Handoff
 
-**State:** Phase 3 is complete. The owner tried 0.6.0 (“Ok it works”). The hold animation works for them. Version 0.6.3 has the setting for how long a hold takes, and waits for a look. Phase 4 has not started.
+**State:** Phase 3 is complete. The owner tried 0.6.3: “Ok it works great.” Phase 4 has not started.
 
 ## What works
 
@@ -75,11 +75,10 @@ An iPad is set up, paired and removed. It uses the deck. Pages are built only on
 
 ## Exact next step
 
-1. The owner tries the setting “How long to hold” in version 0.6.3, from [this run](https://github.com/AymericHebert/rustydeck/actions/runs/53220076502).
+1. Start Phase 4 when the owner asks. Flag plan changes first. The tiles for music and stats are already designed, on the example page.
 2. The owner chose the widgets: **Card** for music, in Phase 4, and **List** for Discord, in the new Phase 4b. Both are in `PLAN.md` and `docs/DECISIONS.md`.
    - The concepts are in `web/src/concepts/`. They are not part of the program. `npx vite build -c vite.concepts.ts --outDir <folder>` in `web` makes one file to look at. Take the folder,
      `concepts.html` and `vite.concepts.ts` away once both widgets are built.
    - Found so far, from search results only, because `docs.discord.com` and `developer.spotify.com` were blocked by the network here: Discord's local connection (RPC) has the voice channel, its
      people, who talks, and mute and deafen. It may need Discord's approval. No source says that it shows who streams. Read the official page before Phase 4b.
-3. An idea that was only offered: open the window without an address bar, through Edge's app mode.
-4. Start Phase 4 when the owner asks. Flag plan changes first. The tiles for music and stats are already designed, on the example page.
+3. Ideas that were only offered: a hold of its own length for each tile; the window without an address bar, through Edge's app mode.

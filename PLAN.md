@@ -379,7 +379,7 @@ Until Phase 6 is done, EternalMonitor can cover the monitor side.
 | 0 Setup and risk checks | **Complete** | Tested on the owner's PC and iPad. Results in `docs/DECISIONS.md` |
 | 1 Design prototype | **Complete** | The owner chose Glass. It is recorded in `docs/DESIGN.md` |
 | 2 Pairing and deck | **Complete** | Tested by the owner with version 0.4.0. Results are in `docs/DECISIONS.md` |
-| 3 Editor | **Complete** | The owner tried 0.5.0 and 0.6.0: “Ok it works.” Versions 0.6.1 to 0.6.3 add the hold animation they asked for, and how long a hold takes. Results are in `docs/DECISIONS.md` |
+| 3 Editor | **Complete** | The owner tried 0.5.0 to 0.6.3: “Ok it works great.” Results are in `docs/DECISIONS.md` |
 | 4 Media, stats, auto pages | Not started | |
 | 4b Discord | Not started | Concept List chosen. Starts with a test of what Discord allows |
 | 5 rustymix | Not started | |
