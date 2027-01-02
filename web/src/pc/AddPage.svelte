@@ -13,7 +13,7 @@
   $effect(() => desk.measure(allGauges))
   const LONGEST = 8000
   async function silent(template: Template) {
-    const wanted = Object.values(template.tiles).flatMap((t) => t.gauge ?? [])
+    const wanted = allGauges.filter((g) => Object.values(template.tiles).some((t) => t.gauges?.includes(g)))
     const until = performance.now() + LONGEST
     while (wanted.some((g) => desk.tells(g) === undefined) && performance.now() < until) await new Promise((done) => setTimeout(done, 100))
     return wanted.filter((g) => !desk.tells(g))

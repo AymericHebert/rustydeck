@@ -2,16 +2,24 @@
 
 ## Phase 4
 
-The owner tried version 0.7.0: “So the music works, the pc stat works and automatic pages also.” They didn't say whether the CPU temperature shows up.
+The owner tried version 0.7.0: “So the music works, the pc stat works and automatic pages also.” Later they confirmed that the CPU temperature shows up too.
 
-Two things came back, and version 0.7.1 has the first two lines. The owner hasn't tried it yet:
+Three things came back. Version 0.7.2 has all of them, and the owner hasn't tried it yet. They never got 0.7.1, which had only the first two.
 
 - **The picture of a YouTube video was cropped and lay over its title**, on a tile of 2 by 2. Safari let the picture grow out of its row, and Chromium didn't, so no check here saw it.
-  Now every picture is shown whole, in its own shape. It was made to fail and then checked with WebKit, the engine of Safari, on Linux, in seven sizes of tile with three shapes of picture.
-- **“More color options”**: eight more, so fifteen. `deck.json` has version 4 for that. Older files are brought along.
+  Now every picture is shown whole, in its own shape. The fault was first made to happen in WebKit, the engine of Safari, on Linux, and is gone there in seven sizes of tile with three shapes of picture.
+- **“More color options”**: eight more, so fifteen.
 - **“Could we make the stat widget different? Maybe add more customization, temp and usage on same card and other things, make a few designs for me.”**
-  There are four concepts to choose from: Duo, Rings, Bars and Lines. Nothing of them is in the program until the owner chooses.
-  Their numbers are made up. Power, fan and speed of the GPU, speed of the CPU and the space on a drive are shown there, but rustydeck doesn't measure them yet.
+  They tried four designs on a page with made-up numbers (https://claude.ai/artifact/J3RcBRSBtTFq38WMNiA8PE), and chose **all four: Duo, Rings, Bars and Lines**, picked for each tile. A warm temperature turns orange and a hot one red, and each tile can switch that off.
+  Asked about more numbers (GPU power and fan, speeds, drives), they skipped the question. So nothing new is measured.
+
+For the stats, decided while building:
+
+- **A tile shows one to eight numbers, in the order of the owner.** `gauges` in `deck.json` took the place of `gauge`. Tiles from before become Duo with one number. `deck.json` has version 4.
+- **Warm and hot** are 75 and 90 °C for the CPU, and 75 and 85 °C for the GPU. These are a guess at what is usual. On a tile filled with its colour, only Duo marks the heat, with a light pane.
+- **A small tile shows only the first numbers** that fit. Rings has one ring for each part of the PC, with at most two numbers.
+- **In Lines, each line uses its whole height**, or a temperature would be flat. The lowest and highest number stand beside it if there is room.
+- **The ready-made page PC stats shows all four designs now.** The owner's own page stays as it was.
 
 ### Decided by the owner before building
 
@@ -35,7 +43,7 @@ from Windows, as in Task Manager, and only its temperature from NVIDIA.
 - **Each iPad remembers its own lock**, also after it is closed.
 - **The music moves at once on the iPad**, and waits 1.5 seconds for the PC to agree. A song moves only when the finger lets go of the seek bar.
 - **Spotify gives Windows a cover with empty sides and its logo below.** rustydeck cuts them off, and only if the sides are really empty.
-- **`deck.json` has version 3.** Older files are brought along, and the old file is kept beside it. Exported files have the same number.
+- **`deck.json` had version 3 then.** Older files are brought along, and the old file is kept beside it. Exported files have the same number.
 - **The ready-made page Music shows the song now**, and there is a new one, PC stats. It leaves out what the PC doesn't tell. The Desktop Deck and the Gaming Deck stay as they were.
 
 ### Results

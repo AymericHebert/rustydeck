@@ -52,7 +52,7 @@
     {#if tile.does.up || tile.does.down}<span class="more"><Icon name="caret-up" /><Icon name="caret-down" /></span>{/if}
   </div>
 {:else if tile.kind === 'stat' && deck.pc.measured}
-  <Stat label={tile.label} now={deck.pc.measured(tile)} line={tile.graph !== false} />
+  <Stat {tile} shown={deck.pc.measured(tile)} />
 {:else if tile.kind === 'media' && deck.pc.player}
   <Music {deck} player={deck.pc.player} />
 {:else}

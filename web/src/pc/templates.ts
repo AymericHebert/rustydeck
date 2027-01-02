@@ -1,7 +1,7 @@
 // Ready-made pages to start from. The first two use the owner's own programs. The others use only what every Windows 11 PC understands.
 import { type Action, type Content, menu, needsYes, suggest } from '../deck/actions.ts'
 import { type Background, type Gesture, newId, type Page, type Tile, type Tone, tall } from '../deck/deck.svelte.ts'
-import { type Gauge, gauges } from '../deck/gauges.ts'
+import { allGauges, type Gauge, gauges, type Look, title } from '../deck/gauges.ts'
 import { draw, pack } from '../deck/layout.ts'
 import type { Tools } from '../deck/tools.svelte.ts'
 import { forTile, shrink } from './pictures.ts'
@@ -25,8 +25,9 @@ interface Plan {
   tone?: Tone
   background?: Background
   kind?: Tile['kind']
-  /** Left out if this PC doesn't tell it */
-  gauge?: Gauge
+  /** Without those that this PC doesn't tell, and left out if none are left */
+  gauges?: Gauge[]
+  look?: Look
   does?: Does
   /** Left out if this PC doesn't have it */
   needs?: App
@@ -56,7 +57,7 @@ const open = (target: string): Content => ({ do: 'open', target })
 const inZen = (shortcut: string): Content => ({ do: 'macro', steps: [go('zen'), keys(shortcut)] })
 const volume: Plan = { kind: 'slider', label: 'Volume', icon: 'speaker-high', tone: 'teal', does: { tap: system('mute') } }
 
-const stat = (gauge: Gauge): Plan => ({ kind: 'stat', gauge, label: gauges[gauge].name, icon: gauges[gauge].icon, tone: gauges[gauge].tone })
+const stat = (look: Look, ...shown: Gauge[]): Plan => ({ kind: 'stat', look, gauges: shown, label: title(shown, look), icon: gauges[shown[0]!].icon, tone: gauges[shown[0]!].tone })
 
 /** Keys that no game and no keyboard uses. Discord has to be told once. */
 const muteKey = 'F13'
@@ -199,19 +200,17 @@ export const templates: Template[] = [
     icon: 'pulse',
     about: 'How busy, how warm and how full your PC is',
     rows: [
-      'cp cp gp gp me me vm vm',
-      'cp cp gp gp me me vm vm',
-      'ct ct gt gt dl dl ul ul',
+      'cp cp gp gp ri ri ri ri',
+      'cp cp gp gp ri ri ri ri',
+      'al al al al ne ne ne ne',
+      'al al al al ne ne ne ne',
     ],
     tiles: {
-      cp: stat('cpu'),
-      gp: stat('gpu'),
-      me: stat('memory'),
-      vm: stat('gpu-memory'),
-      ct: stat('cpu-temperature'),
-      gt: stat('gpu-temperature'),
-      dl: stat('download'),
-      ul: stat('upload'),
+      cp: stat('duo', 'cpu', 'cpu-temperature'),
+      gp: stat('duo', 'gpu', 'gpu-temperature', 'gpu-memory'),
+      ri: stat('rings', 'gpu', 'gpu-temperature', 'cpu', 'cpu-temperature', 'memory'),
+      al: { ...stat('bars', ...allGauges), tone: 'violet' },
+      ne: stat('lines', 'download', 'upload'),
     },
   },
   {
@@ -355,7 +354,8 @@ function fill(content: Content, found: Found): Content | null {
 /** `without` are the stats that this PC doesn't tell. */
 export function build({ name, icon, rows, tiles }: Template, found: Found = {}, without: Gauge[] = []): { page: Page; actions: Record<string, Action> } {
   const actions: Record<string, Action> = {}
-  const here = ({ app, needs, gauge }: Plan) => [app, needs].every((a) => !a || found[a]) && !(gauge && without.includes(gauge))
+  const told = (shown: Gauge[]) => shown.filter((g) => !without.includes(g))
+  const here = ({ app, needs, gauges: shown }: Plan) => [app, needs].every((a) => !a || found[a]) && (!shown || told(shown).length > 0)
   const act = (content: Content, label: string): string | undefined => {
     const real = fill(content, found)
     if (!real) return
@@ -366,11 +366,12 @@ export function build({ name, icon, rows, tiles }: Template, found: Found = {}, 
     actions[id] = { name, confirm: needsYes(real), ...real }
     return id
   }
-  const make = (id: string, { kind = 'button', label, icon, tone = 'plain', background, does = {}, app, inside, gauge }: Plan): Tile => {
+  const make = (id: string, { kind = 'button', label, icon, tone = 'plain', background, does = {}, app, inside, gauges: shown, look }: Plan): Tile => {
     const picture = app && found[app]?.picture
     return {
       id, kind, label, icon, tone,
-      ...(gauge && { gauge }),
+      ...(shown && { gauges: told(shown) }),
+      ...(look && look !== 'duo' && { look }),
       ...(background && { background }),
       ...(picture && { picture }),
       does: Object.fromEntries(Object.entries(does).flatMap(([gesture, content]) => {

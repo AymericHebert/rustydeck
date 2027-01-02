@@ -216,7 +216,7 @@ describe('what the PC tells', () => {
     pc().say(message)
     flushSync()
   }
-  const deck = () => say({ type: 'deck', pages: [page('desk', {}), page('stats', { kind: 'stat', gauge: 'gpu' }), page('music', { kind: 'media' })], automatic: true, wallpaper, theme, hold: 3, actions })
+  const deck = () => say({ type: 'deck', pages: [page('desk', {}), page('stats', { kind: 'stat', gauges: ['gpu'] }), page('music', { kind: 'media' })], automatic: true, wallpaper, theme, hold: 3, actions })
   const now = () => ipad.deck.current!.id
 
   beforeEach(() => {

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Tile } from './deck.svelte.ts'
-import { type Gauge, graph, text, top } from './gauges.ts'
+import { closeUp, type Gauge, graph, text, title, top } from './gauges.ts'
 import { Stats } from './stats.svelte.ts'
 
 beforeEach(() => void vi.useFakeTimers())
 afterEach(() => void vi.useRealTimers())
-const tile = (gauge: Gauge) => ({ gauge }) as Tile
+const tile = (...gauges: Gauge[]) => ({ gauges }) as Tile
 
 test('numbers fit on a small tile', () => {
   expect([text(12.6, '%'), text(54.4, '°C'), text(14.23, 'GB'), text(128.4, 'GB'), text(3.44, 'Mbps'), text(84.2, 'Mbps')]).toEqual(['13', '54', '14.2', '128', '3.4', '84'])
@@ -23,16 +23,42 @@ test('the newest value is on the right, and a minute fills the tile', () => {
 
 test('the last minute grows, and starts again after a pause', () => {
   const stats = new Stats()
-  expect(stats.of(tile('cpu'))).toMatchObject({ value: '–', past: [] })
+  expect(stats.of(tile('cpu'))[0]).toMatchObject({ value: '–', past: [] })
   for (let i = 0; i < 70; i++) {
     stats.receive({ cpu: { value: i }, memory: { value: 14.2, max: 32 }, 'cpu-temperature': null })
     vi.advanceTimersByTime(1000)
   }
-  expect(stats.of(tile('cpu')).past).toHaveLength(60)
-  expect(stats.of(tile('memory'))).toMatchObject({ value: '14.2', unit: 'GB', max: 32 })
-  expect(stats.of(tile('cpu-temperature'))).toMatchObject({ value: '–', unit: '' })
+  expect(stats.of(tile('cpu'))[0]!.past).toHaveLength(60)
+  expect(stats.of(tile('memory'))[0]).toMatchObject({ value: '14.2', unit: 'GB', max: 32 })
+  expect(stats.of(tile('cpu-temperature'))[0]).toMatchObject({ value: '–', unit: '' })
   expect([stats.last('cpu-temperature'), stats.last('gpu')]).toEqual([null, undefined])
   vi.advanceTimersByTime(10_000)
   stats.receive({ cpu: { value: 5 } })
-  expect(stats.of(tile('cpu')).past).toEqual([5])
+  expect(stats.of(tile('cpu'))[0]!.past).toEqual([5])
+})
+
+test('a tile shows its numbers in the order of the owner, with their range and how hot they are', () => {
+  const stats = new Stats()
+  const at = (cpu: number, gpu: number) => stats.receive({ 'cpu-temperature': { value: cpu }, 'gpu-temperature': { value: gpu }, memory: { value: 16, max: 32 } })
+  at(60, 74)
+  at(76, 85)
+  const shown = stats.of(tile('gpu-temperature', 'memory', 'cpu-temperature', 'upload'))
+  expect(shown.map((s) => [s.id, s.heat, s.least, s.most, s.share])).toEqual([
+    ['gpu-temperature', 'hot', '74', '85', 0.85],
+    ['memory', undefined, '16.0', '16.0', 0.5],
+    ['cpu-temperature', 'warm', '60', '76', 0.76],
+    ['upload', undefined, '', '', 0],
+  ])
+  at(74, 50)
+  expect(stats.of(tile('cpu-temperature', 'gpu-temperature')).map((s) => s.heat)).toEqual(['fine', 'fine'])
+})
+
+test('a tile has a name of its own only when that helps', () => {
+  expect([title(['cpu-temperature']), title(['gpu', 'gpu-temperature']), title(['gpu', 'cpu']), title(['gpu', 'cpu'], 'bars')]).toEqual(['CPU temp', 'GPU', 'GPU', 'This PC'])
+})
+
+test('a close look at a temperature is no flat line, and stays in its box', () => {
+  const heights = closeUp([62, 64, 66], 100).slice(1).split('L').map((p) => Number(p.split(' ')[1]))
+  expect(heights).toEqual([60, 50, 40])
+  expect([closeUp([], 100), closeUp([0, 0], 100)]).toEqual(['', 'M98.3 100.0L100.0 100.0'])
 })

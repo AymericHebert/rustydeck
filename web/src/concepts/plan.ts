@@ -2,16 +2,15 @@
 import type { Action } from '../deck/actions.ts'
 import { type Page, type Tile, type Tone, tall } from '../deck/deck.svelte.ts'
 import { draw, pack } from '../deck/layout.ts'
-import type { Card } from './machine.svelte.ts'
 
 /** A line of a note: whether it should work, or still has to be tried. */
 export interface Line { sure: boolean; text: string }
-export interface Concept extends Tile { look?: string; card?: Card; says?: string; lines?: Line[] }
+export interface Concept extends Omit<Tile, 'look'> { design?: string; says?: string; lines?: Line[] }
 
-export const button = (id: string, label: string, icon: string, tone: Tone = 'plain', more: Partial<Tile['does']> = {}): Concept =>
+const button = (id: string, label: string, icon: string, tone: Tone = 'plain', more: Partial<Tile['does']> = {}): Concept =>
   ({ id, kind: 'button', label, icon, tone, does: { tap: `Open ${label}`, ...more } })
-export const widget = (id: string, look: string, label: string): Concept => ({ id, kind: 'media', look, label, icon: '', tone: 'plain', does: {} })
-export const note = (label: string, says: string, lines: Line[]): Concept => ({ ...widget('note', 'note', label), says, lines })
+const widget = (id: string, design: string, label: string): Concept => ({ id, kind: 'media', design, label, icon: '', tone: 'plain', does: {} })
+const note = (label: string, says: string, lines: Line[]): Concept => ({ ...widget('note', 'note', label), says, lines })
 
 const usual: Record<string, Concept> = {
   vo: { id: 'volume', kind: 'slider', label: 'Volume', icon: 'speaker-high', tone: 'teal', does: { tap: 'flip volume' } },
@@ -25,7 +24,7 @@ const usual: Record<string, Concept> = {
   lo: button('lock', 'Lock PC', 'lock'),
 }
 
-export function page(name: string, icon: string, own: Record<string, Concept>, rows: string[]): Page {
+function page(name: string, icon: string, own: Record<string, Concept>, rows: string[]): Page {
   const tiles: Record<string, Concept> = { ...usual, ...own }
   const wide = draw(rows, Object.fromEntries(Object.entries(tiles).map(([code, { id }]) => [code, id])))
   const upright = pack(wide, tall)
@@ -109,6 +108,6 @@ export const pages: Page[] = [
   ]),
 ]
 
-export const actionsOf = (pages: Page[]): Record<string, Action> => Object.fromEntries(
+export const actions: Record<string, Action> = Object.fromEntries(
   pages.flatMap((p) => p.tiles).flatMap((t) => Object.values(t.does)).map((id) => [id, { name: id }]),
 )

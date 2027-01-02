@@ -198,9 +198,10 @@ describe('programs that bring up a page', () => {
 })
 
 it('a stat that the PC does not tell is left out', () => {
-  const gauges = (without: Parameters<typeof build>[2]) => build(template('PC stats'), {}, without).page.tiles.map((t) => t.gauge)
-  expect(gauges([])).toContain('cpu-temperature')
-  expect(gauges(['cpu-temperature'])).toHaveLength(7)
+  const gauges = (without: Parameters<typeof build>[2]) => build(template('PC stats'), {}, without).page.tiles.map((t) => t.gauges)
+  expect(gauges([])[0]).toEqual(['cpu', 'cpu-temperature'])
+  expect(gauges(['cpu-temperature'])[0]).toEqual(['cpu'])
+  expect(gauges(['download', 'upload'])).toHaveLength(4)
 })
 
 it('a new tile takes the first size with room', () => {

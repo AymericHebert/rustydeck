@@ -15,7 +15,7 @@ const FIRST: Duration = Duration::from_millis(300);
 /// Swiping to another page and back doesn't start everything again.
 pub const PATIENCE: Duration = Duration::from_secs(60);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Gauge {
     Cpu,

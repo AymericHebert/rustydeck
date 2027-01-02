@@ -162,7 +162,7 @@ export class Remote implements Pc {
   /** The PC measures and reads only what somebody sees. */
   private watch() {
     const tiles = this.visible ? (this.deck.current?.tiles ?? []) : []
-    const gauges = [...new Set([...tiles.flatMap((t) => (t.kind === 'stat' && t.gauge) || []), ...this.alsoWatched])].sort()
+    const gauges = [...new Set([...tiles.flatMap((t) => (t.kind === 'stat' && t.gauges) || []), ...this.alsoWatched])].sort()
     const media = tiles.some((t) => t.kind === 'media')
     const wanted = JSON.stringify({ gauges, media })
     if (this.state === 'connected' && wanted !== this.watched && this.live.send({ type: 'watch', gauges, media })) this.watched = wanted

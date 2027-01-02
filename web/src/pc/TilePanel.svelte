@@ -2,7 +2,7 @@
   // What can be changed about the chosen tile.
   import { type Background, type Gesture, least, tones } from '../deck/deck.svelte.ts'
   import Icon from '../deck/Icon.svelte'
-  import { allGauges, type Gauge, gauges } from '../deck/gauges.ts'
+  import { allGauges, type Gauge, gauges, type Look, looks, title } from '../deck/gauges.ts'
   import { type Desk, onlyShows } from './desk.svelte.ts'
   import { gestures as names } from './transfer.ts'
   import Typed from './Typed.svelte'
@@ -28,27 +28,33 @@
     what()
   }
 
-  // Only for finding out whether anything tells the temperature
+  // Only for finding out what this PC tells
   const isStat = $derived(tile?.kind === 'stat')
-  $effect(() => (isStat ? desk.measure(['cpu-temperature']) : undefined))
+  $effect(() => (isStat ? desk.measure(allGauges) : undefined))
 
   const cards: [string, number, number][] = [['Wide', 4, 2], ['Square', 2, 2], ['Strip', 2, 1]]
 
-  /** The name, icon and colour come along, unless the owner has changed them. */
-  function measure(to: Gauge) {
-    if (!tile?.gauge) return
-    const [old, now] = [gauges[tile.gauge], gauges[to]]
+  /** A name, icon and colour that the owner hasn't changed come along. */
+  function show(shown: Gauge[], look: Look) {
+    if (!tile?.gauges || !shown.length) return
+    const [old, now] = [gauges[tile.gauges[0]!], gauges[shown[0]!]]
+    const named = tile.label !== title(tile.gauges, tile.look)
     change(() => {
-      if (tile.label === old.name) tile.label = now.name
+      if (!named) tile.label = title(shown, look)
       if (tile.tone === old.tone) tile.tone = now.tone
       tile.icon = now.icon
-      tile.gauge = to
+      tile.gauges = shown
+      if (look === 'duo') delete tile.look
+      else tile.look = look
     })
   }
-  function graph(on: boolean) {
+  const pick = (gauge: Gauge) => show(tile!.gauges!.includes(gauge) ? tile!.gauges!.filter((g) => g !== gauge) : [...tile!.gauges!, gauge], tile!.look ?? 'duo')
+  const called = (gauge: Gauge) => (gauges[gauge].what === 'Usage' ? `${gauges[gauge].name} usage` : gauges[gauge].name)
+  /** Both are on, unless the tile says no */
+  function turn(what: 'graph' | 'heat', on: boolean) {
     change(() => {
-      if (on) delete tile!.graph
-      else tile!.graph = false
+      if (on) delete tile![what]
+      else tile![what] = false
     })
   }
 
@@ -94,21 +100,52 @@
     {/if}
   </div>
 
-  {#if tile.gauge}
-    {const told = $derived(desk.tells('cpu-temperature'))}
+  {#if tile.gauges}
+    {const shown = $derived(tile.gauges)}
+    {const look = $derived(tile.look ?? 'duo')}
     <div class="part">
-      <h3>What it shows</h3>
-      <select class="field" aria-label="What it shows" value={tile.gauge} onchange={(e) => measure(e.currentTarget.value as Gauge)}>
-        {#each allGauges.filter((g) => g !== 'cpu-temperature' || told || tile.gauge === g) as gauge (gauge)}<option value={gauge}>{gauges[gauge].name}</option>{/each}
-      </select>
-      <div class="segments" role="group" aria-label="Graph">
-        <button type="button" aria-pressed={tile.graph !== false} onclick={() => graph(true)}>With a graph</button>
-        <button type="button" aria-pressed={tile.graph === false} onclick={() => graph(false)}>Only the number</button>
+      <h3>Design</h3>
+      <div class="segments" role="group" aria-label="Design">
+        {#each Object.entries(looks) as [id, name] (id)}<button type="button" aria-pressed={look === id} onclick={() => show(shown, id as Look)}>{name}</button>{/each}
       </div>
-      {#if told === false}
+      {#if look === 'duo'}
+        <div class="segments" role="group" aria-label="Graph">
+          <button type="button" aria-pressed={tile.graph !== false} onclick={() => turn('graph', true)}>With a graph</button>
+          <button type="button" aria-pressed={tile.graph === false} onclick={() => turn('graph', false)}>Only numbers</button>
+        </div>
+      {/if}
+    </div>
+    <div class="part">
+      <h3>What it shows, in the order you click</h3>
+      <div class="picks" role="group" aria-label="What it shows">
+        {#each allGauges as gauge (gauge)}
+          {const place = $derived(shown.indexOf(gauge) + 1)}
+          <button
+            type="button"
+            aria-label={called(gauge)}
+            aria-pressed={place > 0}
+            disabled={!place && desk.tells(gauge) === false}
+            title={desk.tells(gauge) === false ? "This PC doesn't tell it" : place && shown.length === 1 ? 'A tile shows at least one' : undefined}
+            onclick={() => pick(gauge)}
+          ><i>{place || ''}</i>{called(gauge)}</button>
+        {/each}
+      </div>
+      <p class="soft">{look === 'duo' ? 'Number 1 is the large one.' : look === 'rings' ? 'Each part of the PC gets a ring, and a second one inside.' : ''} A small tile shows only the first ones.</p>
+      {#if desk.tells('cpu-temperature') === false}
         <p class="soft">For the CPU temperature, rustydeck asks Argus or LibreHardwareMonitor. None of them tells it now.</p>
       {/if}
     </div>
+    {const hot = $derived(shown.flatMap((g) => { const about = gauges[g]; return 'hot' in about ? [`${about.part}: orange from ${about.hot[0]} °C, red from ${about.hot[1]} °C.`] : [] }))}
+    {#if hot.length}
+      <div class="part">
+        <h3>Temperature</h3>
+        <div class="segments" role="group" aria-label="Temperature">
+          <button type="button" aria-pressed={tile.heat !== false} onclick={() => turn('heat', true)}>Warns when hot</button>
+          <button type="button" aria-pressed={tile.heat === false} onclick={() => turn('heat', false)}>Same colour</button>
+        </div>
+        {#if tile.heat !== false}{#each hot as line (line)}<p class="soft">{line}</p>{/each}{/if}
+      </div>
+    {/if}
   {/if}
   {#if gestures.length}
     <div class="part">
@@ -164,6 +201,13 @@
 
 <style>
   .size { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+  .picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .picks button { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--control); text-align: left; white-space: nowrap; }
+  .picks button:hover:enabled { background: var(--hover); }
+  .picks button:disabled { opacity: 0.45; }
+  .picks i { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line); font-style: normal; font-size: 11px; font-weight: 600; }
+  .picks [aria-pressed='true'] { border-color: var(--ink); }
+  .picks [aria-pressed='true'] i { background: var(--ink); color: var(--ink-inverse); }
   .swatches { display: grid; grid-template-columns: repeat(5, 24px); justify-content: space-between; gap: 10px 0; }
   .swatch { width: 24px; height: 24px; border-radius: 50%; background: var(--tone); }
   .swatch[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--ink); }

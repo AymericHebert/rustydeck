@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::json;
 
 use crate::actions::Action;
@@ -172,12 +172,41 @@ pub struct Tile {
     /// The tiles in a folder
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub inside: Vec<Tile>,
-    /// What a tile with a PC stat measures
+    /// What a tile with PC stats shows, the most important first. Before version 4, it was one, named `gauge`.
+    #[serde(default, alias = "gauge", deserialize_with = "one_or_several", skip_serializing_if = "Vec::is_empty")]
+    pub gauges: Vec<Gauge>,
+    /// How it shows them. Missing for Duo.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub gauge: Option<Gauge>,
-    /// Whether that also shows the last minute
+    pub look: Option<Look>,
+    /// Whether Duo also shows the last minute
     #[serde(default = "yes", skip_serializing_if = "is_yes")]
     pub graph: bool,
+    /// Whether a warm temperature turns orange, and a hot one red
+    #[serde(default = "yes", skip_serializing_if = "is_yes")]
+    pub heat: bool,
+}
+
+/// The designs for PC stats.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Look {
+    Duo,
+    Rings,
+    Bars,
+    Lines,
+}
+
+fn one_or_several<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<Gauge>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Either {
+        One(Gauge),
+        Several(Vec<Gauge>),
+    }
+    Ok(match Either::deserialize(from)? {
+        Either::One(gauge) => vec![gauge],
+        Either::Several(gauges) => gauges,
+    })
 }
 
 fn yes() -> bool {
@@ -343,8 +372,11 @@ impl Deck {
             if tile.does.values().any(|action| !self.actions.contains_key(action)) {
                 return Err("a tile has an action that does not exist".into());
             }
-            if tile.gauge.is_some() != (tile.kind == Kind::Stat) {
+            if tile.gauges.is_empty() == (tile.kind == Kind::Stat) {
                 return Err("a PC stat needs something to measure, and nothing else has that".into());
+            }
+            if tile.gauges.iter().collect::<HashSet<_>>().len() != tile.gauges.len() {
+                return Err("a PC stat measures something twice".into());
             }
             let folder = tile.kind == Kind::Folder;
             if tile.inside.len() > if folder { MOST_IN_FOLDER } else { 0 } || tile.inside.iter().any(|t| t.kind != Kind::Button) {
@@ -586,7 +618,14 @@ mod tests {
             ("a program that is none", Box::new(|p| p[0].programs = vec!["game".into()])),
             ("too many programs", Box::new(|p| p[0].programs = vec!["game.exe".into(); 21])),
             ("a stat of nothing", Box::new(|p| p[0].tiles[0].kind = Kind::Stat)),
-            ("a button that measures", Box::new(|p| p[0].tiles[1].gauge = Some(Gauge::Cpu))),
+            ("a button that measures", Box::new(|p| p[0].tiles[1].gauges = vec![Gauge::Cpu])),
+            (
+                "a stat that measures something twice",
+                Box::new(|p| {
+                    p[0].tiles[0].kind = Kind::Stat;
+                    p[0].tiles[0].gauges = vec![Gauge::Cpu, Gauge::Gpu, Gauge::Cpu];
+                }),
+            ),
             ("a clock with tiles inside", Box::new(|p| p[0].tiles[0].inside = vec![p[0].tiles[1].clone()])),
         ];
         for (name, change) in wrong {
@@ -597,6 +636,17 @@ mod tests {
         assert_eq!(pages(&store), good);
         assert!(save(&store, good).is_ok());
         std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_stat_from_before_the_four_designs_comes_along() {
+        let old = json!({ "id": "a", "kind": "stat", "label": "GPU", "icon": "cpu", "tone": "green", "gauge": "gpu-temperature", "graph": false });
+        let tile: Tile = serde_json::from_value(old).unwrap();
+        assert_eq!((tile.gauges.as_slice(), tile.look, tile.graph, tile.heat), ([Gauge::GpuTemperature].as_slice(), None, false, true));
+
+        let new = json!({ "id": "a", "kind": "stat", "label": "GPU", "icon": "cpu", "tone": "green", "background": "glass", "does": {},
+            "gauges": ["gpu", "gpu-temperature"], "look": "rings", "heat": false });
+        assert_eq!(json!(serde_json::from_value::<Tile>(new.clone()).unwrap()), new);
     }
 
     #[test]

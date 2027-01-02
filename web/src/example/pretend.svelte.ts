@@ -1,6 +1,6 @@
 // A pretend PC. Nothing here is real: it only moves, so that the deck can be tried.
 import type { Outcome, Pc, Tile, Tone } from '../deck/deck.svelte.ts'
-import { MINUTE } from '../deck/gauges.ts'
+import { describe, MINUTE } from '../deck/gauges.ts'
 import type { Command, Player } from '../deck/player.svelte.ts'
 import copper from './covers/copper.svg'
 import signal from './covers/signal.svg'
@@ -108,8 +108,8 @@ class Pretend implements Pc {
   /** These tiles have the names of what they measure. */
   measured({ id }: Tile) {
     const past = this.stats[id as Gauge]
-    const { unit, max } = gauges[id as Gauge]
-    return { value: String(Math.round(past.at(-1)!)), unit, past, max }
+    const about = gauges[id as Gauge]
+    return [describe(id, { ...about, part: about.name, what: 'Usage', icon: 'pulse', tone: 'plain' }, past, { value: Math.round(past.at(-1)!) })]
   }
 
   readonly player: Player = pretendPlayer(this)

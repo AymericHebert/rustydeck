@@ -14,7 +14,7 @@
   /** `sizes` are tried one after the other. Without them, a tile starts as small as it can be. */
   const others: { about: string; does?: Content; sizes?: [number, number][]; tile: Partial<Tile> & { kind: Kind } }[] = [
     { about: 'Now playing', sizes: [[4, 2], [2, 2], [2, 1]], tile: { kind: 'media', label: 'Now playing', icon: 'music-notes' } },
-    { about: 'PC stat', sizes: [[2, 1], [1, 1]], tile: { kind: 'stat', label: gauges.cpu.name, icon: gauges.cpu.icon, tone: gauges.cpu.tone, gauge: 'cpu' } },
+    { about: 'PC stat', sizes: [[2, 2], [2, 1], [1, 1]], tile: { kind: 'stat', label: gauges.cpu.name, icon: gauges.cpu.icon, tone: gauges.cpu.tone, gauges: ['cpu'] } },
     { about: 'Folder', tile: { kind: 'folder', label: 'Folder', icon: 'folder', inside: [] } },
     { about: 'Volume slider', does: mute, tile: { kind: 'slider', label: 'Volume', icon: 'speaker-high', tone: 'teal' } },
     { about: 'Mute switch', does: mute, tile: { kind: 'toggle', label: 'Sound', icon: 'speaker-high', tone: 'teal' } },

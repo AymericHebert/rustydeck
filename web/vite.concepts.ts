@@ -1,6 +1,5 @@
 // Builds the concepts for the widgets into one file, to look at in a browser. Not part of the program:
 // npx vite build -c vite.concepts.ts --outDir <folder>
-// CONCEPT=stats makes the one for the PC stats, and without it comes the one for music and voice calls
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { defineConfig, type Plugin } from 'vite'
 
@@ -34,5 +33,5 @@ export default defineConfig({
   publicDir: false,
   // All of Phosphor would be a megabyte. What the concepts need is in src/concepts/Pic.svelte
   resolve: { alias: [{ find: /^\.\/library\.ts$/, replacement: here('src/concepts/no-library.ts') }] },
-  build: { target: 'safari18', assetsInlineLimit: () => true, rollupOptions: { input: here(process.env.CONCEPT === 'stats' ? 'stats.html' : 'concepts.html'), output: { codeSplitting: false } } },
+  build: { target: 'safari18', assetsInlineLimit: () => true, rollupOptions: { input: here('concepts.html'), output: { codeSplitting: false } } },
 })

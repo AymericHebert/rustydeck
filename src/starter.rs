@@ -137,8 +137,10 @@ fn tile(id: &str, kind: Kind, label: &str, icon: &str, tone: Tone) -> Tile {
         background: Background::Glass,
         does: BTreeMap::new(),
         inside: Vec::new(),
-        gauge: None,
+        gauges: Vec::new(),
+        look: None,
         graph: true,
+        heat: true,
     }
 }
 

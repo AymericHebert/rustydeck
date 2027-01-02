@@ -1,12 +1,12 @@
 // What the PC tells the iPad: the music, how busy it is, and which program is in front.
 import assert from 'node:assert/strict'
-import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { type Gauge, gauges } from '../src/deck/gauges.ts'
 import { tones } from '../src/deck/tones.ts'
 import { pack } from '../src/deck/layout.ts'
 import { Ipad, looksRight, pair, side, sideways, talk } from './ipad.ts'
-import { done, folder, openBrowser, pictures, pretend, start, step, stop } from './program.ts'
+import { done, folder, openBrowser, pictures, pretend, pretendArgus, start, step, stop } from './program.ts'
 
 // A page with the music and the stats in every shape, on top of the starter pages
 await start()
@@ -21,25 +21,16 @@ const saved = () => JSON.parse(readFileSync(file, 'utf8'))
     ['cpu', 'stat', 0, 3, 1, 1], ['memory', 'stat', 1, 3, 1, 1], ['download', 'stat', 2, 3, 1, 1], ['gpu', 'stat', 0, 4, 2, 1], ['gpu-memory', 'stat', 2, 4, 2, 1], ['upload', 'stat', 4, 4, 1, 1], ['gpu-temperature', 'stat', 5, 4, 1, 1],
   ]
   const wide = Object.fromEntries(shapes.map(([id, , x, y, w, h]) => [id, { x, y, w, h }]))
-  const tiles = shapes.map(([id, kind]) => ({ id, kind, label: kind === 'media' ? 'Now playing' : gauges[id as Gauge].name, icon: 'pulse', tone: 'blue', does: {}, ...(kind === 'stat' && { gauge: id, graph: id !== 'upload' }) }))
+  const tiles = shapes.map(([id, kind]) => ({ id, kind, label: kind === 'media' ? 'Now playing' : gauges[id as Gauge].name, icon: 'pulse', tone: 'blue', does: {}, // As version 3 had it: one number for each tile
+    ...(kind === 'stat' && { gauge: id, graph: id !== 'upload' }) }))
   // Upright has less room, so these two are smaller there
   const tall = pack({ ...wide, middle: { x: 3, y: 2, w: 2, h: 2 }, long: { x: 0, y: 2, w: 2, h: 1 } }, { cols: 6, rows: 7 })
   assert.ok(tall)
   deck.pages.push({ id: 'shapes', name: 'Shapes', icon: 'star', tiles, wide, tall })
+  deck.version = 3
   writeFileSync(file, JSON.stringify(deck))
 }
-if (pretend) {
-  // An Argus with one tool. It answers as the real one might
-  mkdirSync(join(folder, 'pretend-programs'))
-  const argus = join(folder, 'pretend-programs', 'Argus.exe')
-  writeFileSync(argus, `#!${process.execPath}
-    require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
-      const { id, method } = JSON.parse(line)
-      const result = { initialize: {}, 'tools/list': { tools: [{ name: 'end_process' }, { name: 'system_overview' }] }, 'tools/call': { structuredContent: { cpu: { usage: 9, temperature_c: 54 } } } }[method]
-      if (result) console.log(JSON.stringify({ jsonrpc: '2.0', id, result }))
-    })`)
-  chmodSync(argus, 0o755)
-}
+if (pretend) pretendArgus(54)
 
 await start()
 const browser = await openBrowser()
@@ -154,23 +145,38 @@ try {
     await inSide('Shapes').click()
     await template('PC stats')
     await until('saving', () => saved().pages.length === 4)
-    const shown = saved().pages[3].tiles.map((t: { gauge: string }) => t.gauge)
+    const shown = saved().pages[3].tiles.flatMap((t: { gauges: string[] }) => t.gauges)
     assert.ok(['cpu', 'memory', 'download'].every((g) => shown.includes(g)), shown)
     if (!pretend) return console.log(`    this PC tells ${shown}`)
-    assert.equal(shown.length, 8)
+    assert.equal(saved().pages[3].tiles.length, 5)
     // From the pretend Argus
-    await pc.locator('[data-tile=ct]').getByText('54°C').waitFor()
+    await pc.locator('[data-tile=cp]').getByText('54°C').waitFor()
     await pc.screenshot({ path: `${pictures}/live-stats-page.png` })
     await ipad.button('PC stats').click()
     await looksRight(ipad, ['PC stats'], 'live')
   })
 
-  await step('a stat shows something else, without its graph', async () => {
+  await step('a stat shows other numbers in another design', async () => {
     await pc.locator('section.page:not([inert]) [data-tile=cp]').click()
-    await panel.getByLabel('What it shows').selectOption('Memory')
-    await panel.getByRole('button', { name: 'Only the number' }).click()
-    await until('saving', () => saved().pages[3].tiles.some((t: any) => t.id === 'cp' && t.gauge === 'memory' && t.label === 'Memory' && t.graph === false))
+    const set = (name: string) => panel.getByRole('button', { name, exact: true })
+    const tile = () => saved().pages[3].tiles.find((t: any) => t.id === 'cp')
+    await set('Memory').click()
+    await until('a third number', () => String(tile().gauges) === 'cpu,cpu-temperature,memory')
     await pc.screenshot({ path: `${pictures}/live-stat-panel.png` })
+    const wide = await panel.evaluate((p) => [p, ...p.querySelectorAll('button')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent))
+    assert.deepEqual(wide, [], 'everything fits in the panel')
+    await set('CPU usage').click()
+    await set('CPU temp').click()
+    await set('Memory').click()
+    await set('Only numbers').click()
+    await until('only the memory, as at least one stays', () => String(tile().gauges) === 'memory' && tile().label === 'Memory' && tile().tone === 'violet' && tile().graph === false)
+    await set('Rings').click()
+    await set('GPU temp').click()
+    await set('Same colour').click()
+    await until('another design', () => tile().look === 'rings' && tile().label === 'This PC' && tile().heat === false)
+    await set('Warns when hot').click()
+    await set('Duo').click()
+    await until('the way back', () => !('look' in tile()) && !('heat' in tile()))
   })
 
   await step('every colour can be chosen, and is saved', async () => {

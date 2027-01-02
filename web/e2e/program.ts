@@ -2,7 +2,7 @@
 //   RUSTYDECK_EXE=../target/debug/rustydeck npm run e2e
 // BROWSER_CHANNEL=msedge picks Edge. TEST_PORT lets two tests run at the same time.
 import { type ChildProcess, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
@@ -42,4 +42,17 @@ export const pretend = process.platform !== 'win32'
 export const done = () => {
   const log = join(folder, 'pretend.log')
   return existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []
+}
+
+/** An Argus with one tool. It answers as the real one might. */
+export function pretendArgus(degrees: number) {
+  mkdirSync(join(folder, 'pretend-programs'))
+  const argus = join(folder, 'pretend-programs', 'Argus.exe')
+  writeFileSync(argus, `#!${process.execPath}
+    require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+      const { id, method } = JSON.parse(line)
+      const result = { initialize: {}, 'tools/list': { tools: [{ name: 'end_process' }, { name: 'system_overview' }] }, 'tools/call': { structuredContent: { cpu: { usage: 9, temperature_c: ${degrees} } } } }[method]
+      if (result) console.log(JSON.stringify({ jsonrpc: '2.0', id, result }))
+    })`)
+  chmodSync(argus, 0o755)
 }

@@ -1,5 +1,5 @@
 import { type Action, clip, type Content, needsYes } from './actions.ts'
-import type { Gauge, Measured } from './gauges.ts'
+import type { Gauge, Look, Measured } from './gauges.ts'
 import { arrange, freeSpot, type Grid, type Layout, pack, type Spot, tidy } from './layout.ts'
 import type { Player } from './player.svelte.ts'
 import { tones } from './tones.ts'
@@ -36,10 +36,14 @@ export interface Tile {
   /** The ID of the action for each gesture. Only the PC knows what the action really does. */
   does: Partial<Record<Gesture, string>>
   inside?: Tile[]
-  /** What a PC stat measures */
-  gauge?: Gauge
-  /** Whether that also shows the last minute. It does, unless this is `false`. */
+  /** What a PC stat shows, the most important first */
+  gauges?: Gauge[]
+  /** How it shows that. Missing for Duo. */
+  look?: Look
+  /** Whether Duo also shows the last minute. It does, unless this is `false`. */
   graph?: boolean
+  /** Whether a warm temperature turns orange, and a hot one red. It does, unless this is `false`. */
+  heat?: boolean
 }
 
 export interface Page {
@@ -70,7 +74,7 @@ export interface Pc {
   /** The icon while a toggle is off, if it has its own. */
   iconWhenOff?(tile: Tile): string | undefined
   /** For the tiles of kind `stat` */
-  measured?(tile: Tile): Measured
+  measured?(tile: Tile): Measured[]
   /** For the tiles of kind `media` */
   readonly player?: Player
   /** Missing on the example page. An iPad uses only the pictures. */
