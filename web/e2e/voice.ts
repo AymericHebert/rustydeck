@@ -105,7 +105,7 @@ try {
     await connect()
     await until(() => discord.asking, 'Discord asks')
     discord.say(true)
-    await settings.getByText('Connected.', { exact: true }).waitFor()
+    await settings.getByText('Connected.', { exact: true }).waitFor({ timeout: 2500 })
     await look('connected', pc)
     await says('Evening squad')
     await says('Raccoon Club')
@@ -305,7 +305,7 @@ try {
 
   await step('Discord closes and opens again, and rustydeck too, without another question', async () => {
     const { questions } = discord
-    await discord.close()
+    await discord.close(true)
     await says('Discord is closed')
     await look('closed')
     await discord.open()

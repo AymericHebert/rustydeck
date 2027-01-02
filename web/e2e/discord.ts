@@ -84,9 +84,11 @@ class Discord {
     this.server = createServer((s) => this.talk(s))
     return new Promise<void>((done, failed) => this.server.once('error', failed).listen(PIPE, done))
   }
-  async close() {
+  /** With or without saying so */
+  async close(goodbye = false) {
     const closed = new Promise((done) => this.server.close(done))
-    this.socket?.destroy()
+    if (goodbye) this.write(2, { code: 1000, message: 'Goodbye' })
+    this.socket?.destroySoon()
     await closed
     if (pretend) rmSync(PIPE, { force: true })
   }

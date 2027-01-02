@@ -209,7 +209,13 @@ pub async fn run(app: Arc<App>) {
     loop {
         let mut wait = TRY_AGAIN;
         order = match order.take() {
-            Some(Order::Connect(application)) => talker.connect(application, &mut orders).await,
+            Some(Order::Connect(application)) => {
+                let next = talker.connect(application, &mut orders).await;
+                if next.is_none() && talker.keys.is_some() {
+                    continue;
+                }
+                next
+            }
             Some(Order::Forget) => {
                 talker.forget().await;
                 None
@@ -221,9 +227,9 @@ pub async fn run(app: Arc<App>) {
             None if talker.keys.is_some() => match talker.talk(&mut orders).await {
                 Ok(order) => Some(order),
                 Err(why) => {
-                    // Discord's own words could name somebody
+                    // Only the key was refused, and asking again at once won't help. Discord's own words could name somebody
                     if let Trouble::Refused { code, .. } = why {
-                        log::warn!("Discord refused the connection: {code}");
+                        log::warn!("Discord refused the key: {code}");
                         wait = AFTER_A_REFUSAL;
                     }
                     None
@@ -365,7 +371,8 @@ impl Talker {
     /// Until Discord closes, or the owner wants something else.
     async fn talk(&mut self, orders: &mut mpsc::Receiver<Order>) -> Result<Order, Trouble> {
         let pipe = platform::discord().await.ok_or(Trouble::Lost)?;
-        let mut link = Link::open(pipe, &self.saved.application).await?;
+        let over = |_| Trouble::Lost;
+        let mut link = Link::open(pipe, &self.saved.application).await.map_err(over)?;
         if self.keys_end_soon() {
             self.next_keys().await;
         }
@@ -382,7 +389,8 @@ impl Talker {
         loop {
             self.show(State::Ready);
             tokio::select! {
-                event = link.event() => self.hear(&mut link, &event?).await?,
+                // Discord may also say goodbye when it closes
+                event = link.event() => self.hear(&mut link, &event.map_err(over)?).await?,
                 Some(order) = orders.recv() => match order {
                     Order::Do(wish, done) => {
                         let _ = done.send(self.grant(&mut link, wish).await);
