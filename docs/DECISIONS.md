@@ -39,13 +39,13 @@ Nobody asked the owner about these. They can be changed.
 
 | Checked automatically | Where |
 |---|---|
-| Faders both ways, two at once, ChatMix, the wheel, the battery, moving apps, long lists, tiles, a locked PC, closing and opening, the switch, too old, too new, starting | Linux in Chromium with a **pretend rustymix**. The same steps run on real Windows in Edge (GitHub's PC) through a real Windows pipe: **not finished when this was written** |
+| Faders both ways, two at once, ChatMix, the wheel, the battery, moving apps, long lists, tiles, a locked PC, closing and opening, the switch, too old, too new, starting | Linux in Chromium with a **pretend rustymix**. The same steps run on real Windows in Edge (GitHub's PC) through a real Windows pipe, except for three: the locked PC, starting rustymix, and one that is too old |
 | No app in the log, none to an iPad that isn't paired, none to the window on the PC, nothing while no mixer is in view | The same |
 | The real rustydeck with the real rustymix, both ways | By hand, on Linux, where rustymix shows its demo sounds |
 | The mixer sideways and upright, light and dark | Pictures, looked at by eye. Also in Safari's engine on Linux |
-| rustymix's own tests | Linux, and real Windows (GitHub's PC). Its two long sound checks there: **not finished when this was written** |
+| rustymix's own tests | Linux, and real Windows (GitHub's PC). There also its sound, on two versions of Windows, and moving apps between outputs |
 
-**Never tried:** both real programs together on Windows, the real headset with its wheel and battery, moving the sound of a real app from the iPad, a real iPad, and a PC that is really locked.
+**Never tried:** both real programs together on Windows, the real headset with its wheel and battery, moving the sound of a real app from the iPad, starting rustymix from the iPad on Windows, a real iPad, and a PC that is really locked.
 
 ## Phase 4b
 

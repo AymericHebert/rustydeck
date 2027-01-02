@@ -1,7 +1,7 @@
 # Handoff
 
 **State:** Phases 0 to 4 and 4b are complete. Phase 5 is built and **waits for the owner's test**: rustydeck 0.9.0 and rustymix 0.7.0.
-`main` has 0.8.0. 0.9.0 is on the branch `claude/vigilant-cray-av8j53`, without a pull request, because the owner hasn't asked for one. rustymix 0.7.0 is on its branch `claude/rustydeck-link`. Its pull request isn't open yet. Only the owner merges it.
+`main` has 0.8.0. 0.9.0 is on the branch `claude/vigilant-cray-av8j53`, without a pull request, because the owner hasn't asked for one. rustymix 0.7.0 is in [its pull request 14](https://github.com/AymericHebert/rustymix/pull/14), which only the owner merges.
 
 ## What works
 
@@ -125,7 +125,7 @@ on the owner while they share the screen. Connected once in Settings, with the A
    offered to them, not asked for.
 5. Ideas that were only offered: a hold of its own length for each tile; the window without an address bar, through Edge's app mode.
 
-The downloads are the artifacts of GitHub's builds: `rustydeck` of [this run](https://github.com/AymericHebert/rustydeck/actions/runs/53314463432), not finished when this was written, and `rustymix-x64` of [this run](https://github.com/AymericHebert/rustymix/actions/runs/53312960344).
+rustydeck 0.9.0 is at https://github.com/AymericHebert/rustydeck/actions/runs/53314463432/artifacts/18471559667 and rustymix 0.7.0 at https://github.com/AymericHebert/rustymix/actions/runs/53312960344/artifacts/18472940186, both until 2027-04-02.
 Discord's documentation is on GitHub, in `discord/discord-api-docs`, because `docs.discord.com` is blocked by the network here. The code of the two tests is in commits `10a71f1` and `274c964`.
 
 Prompt for the next phase:
