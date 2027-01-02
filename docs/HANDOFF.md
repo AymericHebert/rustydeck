@@ -1,7 +1,7 @@
 # Handoff
 
 **State:** Phases 0 to 4 and 4b are complete. The newest version is 0.8.0. The owner tried it: “Everything works, Phase 4b is complete.” Phase 5 hasn't begun.
-It is on the branch `claude/quirky-shannon-hcb4ow`. **`main` still has 0.6.3**, until the owner agrees to bring it in.
+`main` has all of it, through [pull request 5](https://github.com/AymericHebert/rustydeck/pull/5).
 
 ## What works
 
@@ -106,12 +106,11 @@ on the owner while they share the screen. Connected once in Settings, with the A
 
 ## Exact next step
 
-1. **Bring `claude/quirky-shannon-hcb4ow` into `main`**, if the owner has said yes and it isn't there yet. It has everything from `claude/kind-brahmagupta-daxfzt` too.
-2. **Phase 5, rustymix**, when the owner asks. It also changes the project rustymix, so the session needs access to that repository. Read its current code first: what the plan says about it is from 0.5.0.
+1. **Phase 5, rustymix**, when the owner asks. It also changes the project rustymix, so the session needs access to that repository. Read its current code first: what the plan says about it is from 0.5.0.
    - Both chosen concepts are built, so `web/src/concepts/`, `concepts.html` and `vite.concepts.ts` can go.
-3. Never confirmed by the owner: whether Settings looks right since 0.7.4 in a small window, the GPU numbers beside Task Manager, and a game in full screen. The iPad's Home Screen app leaves about 33 points black at the bottom. That was
+2. Never confirmed by the owner: whether Settings looks right since 0.7.4 in a small window, the GPU numbers beside Task Manager, and a game in full screen. The iPad's Home Screen app leaves about 33 points black at the bottom. That was
    offered to them, not asked for.
-4. Ideas that were only offered: a hold of its own length for each tile; the window without an address bar, through Edge's app mode.
+3. Ideas that were only offered: a hold of its own length for each tile; the window without an address bar, through Edge's app mode.
 
 Version 0.8.0 is at https://github.com/AymericHebert/rustydeck/actions/runs/53247454629/artifacts/18444384308 until 2027-04-02.
 Discord's documentation is on GitHub, in `discord/discord-api-docs`, because `docs.discord.com` is blocked by the network here. The code of the two tests is in commits `10a71f1` and `274c964`.
