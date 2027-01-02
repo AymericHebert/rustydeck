@@ -86,7 +86,7 @@
   {/if}
 {/snippet}
 
-<div class="voice" data-look={look} bind:clientWidth={width} bind:clientHeight={height}>
+<div class={['voice', { quiet: !call }]} data-look={look} bind:clientWidth={width} bind:clientHeight={height}>
   {#if look !== 'small'}{@render heading()}{/if}
   <div class="people" bind:clientWidth={room} bind:clientHeight={below}>
     {#if look === 'small' && others.length}
@@ -167,6 +167,8 @@
   .person em { position: absolute; top: -9px; right: -7px; }
 
   [data-look='strip'] { grid-template-columns: minmax(0, 220px) 1fr auto; align-items: center; gap: 24px; padding: 0 26px; }
+  /* Nobody to show, so the words may have their place */
+  [data-look='strip'].quiet { grid-template-columns: 1fr 0 auto; }
   [data-look='strip'] .people { display: flex; justify-content: space-evenly; gap: 8px; }
 
   [data-look='tall'] { grid-template-rows: auto 1fr auto; gap: 20px; padding: 20px; }

@@ -189,6 +189,8 @@ try {
     await says('Not in a call')
     await says('Evening squad · Raccoon Club')
     assert.equal(discord.here, null)
+    // Not cut off
+    assert.ok(await page.locator('.voice .title .soft').evaluate((words) => words.scrollWidth <= words.clientWidth))
     await look('not-in-a-call')
     await tap(button('Join'))
     await says('Evening squad')
