@@ -78,6 +78,7 @@ An iPad is set up, paired and removed. It uses the deck. Pages are built only on
 ## Exact next step
 
 1. **Phase 4b:** the owner runs `rustydeck-discord-test.exe` (0.2.0) and sends back `rustydeck-streaming-test.txt`. Tell them what it means, and write it into `docs/DECISIONS.md`.
+   The program is at https://github.com/AymericHebert/rustydeck/actions/runs/53241633241/artifacts/18443340246 until 2027-04-02. It was tried only with a pretend Discord, on GitHub's Windows.
    Get a yes to the proposals there. **Only then build** the strip, for what both reports show to work. The first test's code is in commit `10a71f1`, with how to mute, change how loud somebody is, and leave.
    - The test is in `discord-test/`, a program of its own. `.github/workflows/discord-test.yml` builds it on every push that changes it. `link.rs` is the connection, and `tests.rs` has a
      pretend Discord. Both can move into rustydeck. Take the folder, the workflow and its line in `.gitignore` away afterwards.
