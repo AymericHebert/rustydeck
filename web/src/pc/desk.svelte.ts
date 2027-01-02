@@ -15,6 +15,9 @@ export interface Entry { name: string; icon: string; keys?: string; run: () => v
 
 const noRoom = 'There is no room for it here. Make another tile smaller, or choose smaller tiles for this page.'
 
+/** Only shows something. Nothing can be chosen for it to do. */
+const silent = (tile: Tile) => tile.kind === 'clock' || tile.kind === 'voice'
+
 export class Desk {
   view = $state<'deck' | 'ipads' | 'settings'>('deck')
   upright = $state(false)
@@ -56,7 +59,7 @@ export class Desk {
   /** What a double click does: opens a folder, or asks what the tile should do. */
   open(tile: Tile) {
     if (tile.kind === 'folder') this.openFolder(tile)
-    else if (tile.kind !== 'clock') this.asking = { what: 'deed', gesture: tile.kind === 'toggle' ? 'hold' : 'tap' }
+    else if (!silent(tile)) this.asking = { what: 'deed', gesture: tile.kind === 'toggle' ? 'hold' : 'tap' }
   }
   goTo(page: number) {
     this.view = 'deck'
@@ -93,11 +96,10 @@ export class Desk {
         { name: 'Redo', icon: 'arrow-u-up-right', keys: 'Ctrl+Y', off: !deck.canRedo, run: () => deck.redo() },
       ])
     }
-    const clock = tile.kind === 'clock'
     const plain = tile.kind === 'button' || tile.kind === 'folder' || tile.kind === 'toggle'
     this.show(e, [
       ...(tile.kind === 'folder' ? [{ name: 'Open the folder', icon: 'folder-open', run: () => this.openFolder(tile) }] : []),
-      ...(clock || tile.kind === 'folder' ? [] : [{ name: 'What it does…', icon: 'pencil-simple', run: () => this.open(tile) }]),
+      ...(silent(tile) || tile.kind === 'folder' ? [] : [{ name: 'What it does…', icon: 'pencil-simple', run: () => this.open(tile) }]),
       ...(plain ? [{ name: 'Change the icon…', icon: 'image', run: () => void (this.asking = { what: 'icon' }) }] : []),
       null,
       { name: 'Cut', icon: 'scissors', keys: 'Ctrl+X', run: () => this.cut() },

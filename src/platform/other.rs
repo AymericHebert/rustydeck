@@ -126,3 +126,16 @@ pub fn set_muted(muted: bool) -> Done {
     VOLUME.lock().unwrap().muted = muted;
     Ok(())
 }
+
+/// The tests play Discord here.
+pub async fn discord() -> Option<tokio::net::UnixStream> {
+    tokio::net::UnixStream::connect(folder()?.join("pretend-discord")).await.ok()
+}
+
+pub fn seal(open: &[u8]) -> Option<Vec<u8>> {
+    Some(open.iter().map(|b| !b).collect())
+}
+
+pub fn unseal(sealed: &[u8]) -> Option<Vec<u8>> {
+    seal(sealed)
+}

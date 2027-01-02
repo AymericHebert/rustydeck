@@ -13,8 +13,9 @@ use crate::actions::Action;
 use crate::pictures::PictureId;
 use crate::{starter, store};
 
-/// Version 1 had no pictures, wallpapers and tile sizes. Its files are right as they are, because all of these may be missing.
-pub const VERSION: u32 = 2;
+/// Version 1 had no pictures, wallpapers and tile sizes, and version 2 no voice tile. Their files are right as they are, because all of
+/// these may be missing.
+pub const VERSION: u32 = 3;
 
 const MOST_PAGES: usize = 20;
 /// An open folder shows three tiles beside each other, and has to fit on the iPad.
@@ -167,7 +168,7 @@ pub struct Tile {
     pub inside: Vec<Tile>,
 }
 
-/// Sliders and toggles show the PC's volume, until there is more to show.
+/// Sliders and toggles show the PC's volume, until there is more to show. Voice shows the call in Discord.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
@@ -176,6 +177,7 @@ pub enum Kind {
     Slider,
     Clock,
     Folder,
+    Voice,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -567,7 +569,7 @@ mod tests {
         assert_eq!(store.now.lock().unwrap().1.hold, 3, "as the owner wants it, also for a deck from before");
         assert_eq!(std::fs::read_to_string(folder.join("deck-version-1.json")).unwrap(), old);
         save(&store, pages(&store)).unwrap();
-        assert!(std::fs::read_to_string(folder.join("deck.json")).unwrap().contains("\"version\": 2"));
+        assert!(std::fs::read_to_string(folder.join("deck.json")).unwrap().contains("\"version\": 3"));
         std::fs::remove_dir_all(folder).unwrap();
     }
 

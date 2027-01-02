@@ -16,7 +16,7 @@ export const deck = `https://localhost:${port + 1}`
 export const pictures = 'test-results'
 mkdirSync(pictures, { recursive: true })
 export const folder = mkdtempSync(join(tmpdir(), 'rustydeck-'))
-const env = { ...process.env, RUSTYDECK_PORT: String(port), RUSTYDECK_DIR: folder }
+export const env: NodeJS.ProcessEnv = { ...process.env, RUSTYDECK_PORT: String(port), RUSTYDECK_DIR: folder }
 
 let program: ChildProcess
 export async function start() {

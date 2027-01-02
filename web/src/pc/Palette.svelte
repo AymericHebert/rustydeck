@@ -14,9 +14,15 @@
     { about: 'Folder', tile: { kind: 'folder', label: 'Folder', icon: 'folder', inside: [] } },
     { about: 'Volume slider', does: mute, tile: { kind: 'slider', label: 'Volume', icon: 'speaker-high', tone: 'teal' } },
     { about: 'Mute switch', does: mute, tile: { kind: 'toggle', label: 'Sound', icon: 'speaker-high', tone: 'teal' } },
+    { about: 'Discord call', tile: { kind: 'voice', label: 'Discord call', icon: 'discord-logo' } },
     { about: 'Clock', tile: { kind: 'clock', label: 'Clock', icon: 'clock' } },
     { about: 'Empty tile', tile: { kind: 'button' } },
   ]
+
+  function add(tile: Partial<Tile> & { kind: Kind }, does?: Content) {
+    const fits = desk.room(deck.add(tile, does && { content: does, name: suggest(does).name }))
+    if (fits && tile.kind === 'voice' && deck.pc.voice?.state === 'off') deck.say('Now connect Discord: choose Settings at the bottom left.')
+  }
 </script>
 
 <h2>{deck.folder ? `Add to “${deck.folder.label}”` : 'Add a tile'}</h2>
@@ -25,7 +31,7 @@
 {/each}
 <hr />
 {#each others.filter((o) => !deck.folder || o.tile.kind === 'button') as { about, tile, does } (about)}
-  <button type="button" class="line" title={deck.hasRoom(tile.kind) ? undefined : 'No free place of this size'} disabled={!deck.hasRoom(tile.kind)} onclick={() => desk.room(deck.add(tile, does && { content: does, name: suggest(does).name }))}>
+  <button type="button" class="line" title={deck.hasRoom(tile.kind) ? undefined : 'No free place of this size'} disabled={!deck.hasRoom(tile.kind)} onclick={() => add(tile, does)}>
     <Icon name={tile.icon ?? 'star'} />{about}
   </button>
 {/each}

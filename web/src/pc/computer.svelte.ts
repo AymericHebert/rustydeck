@@ -1,5 +1,6 @@
 // What the program says about itself and the iPads. Matches `pc` in `src/server.rs`.
 import type { Wallpaper } from '../deck/deck.svelte.ts'
+import type { Voice } from '../deck/voice.ts'
 
 interface Link { url: string; qr: string }
 export interface Device { id: string; name: string; connected: boolean; lastSeen: number }
@@ -13,6 +14,7 @@ interface Info {
   publicNetworks: string[]
   problems: string[]
   wallpaper: Wallpaper
+  discord: { state: Voice['state']; application: string; problem: string | null }
 }
 
 const EVERY = 1000
@@ -73,6 +75,12 @@ export class Computer {
   }
   remove(id: string) {
     return this.send('remove', { id })
+  }
+  connectDiscord(application: string) {
+    return this.send('discord', { application })
+  }
+  forgetDiscord() {
+    return this.send('discord', undefined, 'DELETE')
   }
   setWallpaper(wallpaper: Wallpaper) {
     return this.send('wallpaper', wallpaper)

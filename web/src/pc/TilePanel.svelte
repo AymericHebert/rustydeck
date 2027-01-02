@@ -9,7 +9,7 @@
   const { desk }: { desk: Desk } = $props()
   const deck = $derived(desk.deck)
 
-  const kinds = { button: 'Tile', toggle: 'Mute switch', slider: 'Volume slider', clock: 'Clock', folder: 'Folder' } as Record<string, string>
+  const kinds = { button: 'Tile', toggle: 'Mute switch', slider: 'Volume slider', clock: 'Clock', voice: 'Discord call', folder: 'Folder' } as Record<string, string>
   const backgrounds: [Background, string][] = [['glass', 'Glass'], ['colour', 'Colour'], ['picture', 'Picture']]
   const tile = $derived(deck.tile)
   const spot = $derived(deck.current && tile && !deck.folder ? deck.layout(deck.current)[tile.id] : undefined)
@@ -17,7 +17,7 @@
 
   /** A tap on a folder opens it, and dragging moves a slider. */
   const gestures = $derived.by((): Gesture[] => {
-    if (tile?.kind === 'clock') return []
+    if (tile?.kind === 'clock' || tile?.kind === 'voice') return []
     if (tile?.kind === 'slider') return ['tap', 'hold']
     return tile?.kind === 'folder' || tile?.kind === 'toggle' ? ['hold', 'up', 'down'] : ['tap', 'hold', 'up', 'down']
   })
@@ -78,6 +78,9 @@
     <div class="part"><button type="button" class="push" onclick={() => desk.openFolder(tile)}>Open the folder</button></div>
   {/if}
 
+  {#if tile.kind === 'voice'}
+    <div class="part"><p class="soft">Shows more when it is larger. Who talks has a green ring. Tap a face on the iPad to change how loud somebody is, only for you.</p></div>
+  {:else}
   <div class="part">
     <h3>Look</h3>
     <div class="pair">
@@ -100,6 +103,7 @@
       {/each}
     </div>
   </div>
+  {/if}
 
   <div class="part">
     {#each deck.foldersFor(tile) as folder (folder.id)}

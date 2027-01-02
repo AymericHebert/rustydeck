@@ -1,6 +1,7 @@
 //! What only Windows has. Here: the tray icon, opening the browser, message boxes and the network type.
 
 mod ask;
+mod discord;
 mod input;
 mod power;
 mod programs;
@@ -8,6 +9,7 @@ mod sound;
 mod start_menu;
 
 pub use ask::{choose_file, record_shortcut};
+pub use discord::{discord, seal, unseal};
 pub use input::{press, type_text};
 pub use power::{lock, locked, shut_down, sleep};
 pub use programs::{bring_to_front, handles, open_target};

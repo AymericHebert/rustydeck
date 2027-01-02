@@ -1,12 +1,13 @@
 import { type Action, clip, type Content, needsYes } from './actions.ts'
 import { arrange, freeSpot, type Grid, type Layout, pack, type Spot, tidy } from './layout.ts'
 import type { Tools } from './tools.svelte.ts'
+import type { Person, Voice, Wish } from './voice.ts'
 import { standard } from './wallpapers.ts'
 
 export const tones = ['plain', 'coral', 'blue', 'violet', 'green', 'pink', 'teal'] as const
 export type Tone = (typeof tones)[number]
 /** Stat, media, channel and dial exist only on the example page so far. The program doesn't know them yet. */
-export type Kind = 'button' | 'toggle' | 'slider' | 'clock' | 'folder' | 'stat' | 'media' | 'channel' | 'dial'
+export type Kind = 'button' | 'toggle' | 'slider' | 'clock' | 'folder' | 'voice' | 'stat' | 'media' | 'channel' | 'dial'
 export type Gesture = 'tap' | 'hold' | 'up' | 'down'
 /** What a tile is filled with: nothing but glass, its own colour, or its own picture. */
 export type Background = 'glass' | 'colour' | 'picture'
@@ -60,6 +61,12 @@ export interface Pc {
   setValue(tile: Tile, value: number): void
   /** The icon while a toggle is off, if it has its own. */
   iconWhenOff?(tile: Tile): string | undefined
+  /** The call in Discord, until now unknown or not there on the example page */
+  readonly voice?: Voice | null
+  wish?(wish: Wish): Promise<Outcome>
+  /** In percent */
+  loudness?(person: Person): number
+  setLoudness?(person: Person, volume: number): void
   /** Missing on the example page. An iPad uses only the pictures. */
   readonly tools?: Tools
 }
@@ -75,7 +82,10 @@ export const mostPages = 20
 export const mostInFolder = 9
 
 /** Smallest size that still makes sense. */
-export const least = (kind: Kind) => ({ w: kind === 'media' ? 2 : 1, h: kind === 'slider' || kind === 'channel' ? 2 : 1 })
+export const least = (kind: Kind) => ({ w: kind === 'media' || kind === 'voice' ? 2 : 1, h: kind === 'slider' || kind === 'channel' ? 2 : 1 })
+
+/** What a new one tries first, as wide as there is room for. */
+const wished = (kind: Kind) => (kind === 'voice' ? [6, 5, 4, 3].map((w) => ({ w, h: 1 })) : [])
 
 export const newId = () => crypto.getRandomValues(new Uint32Array(2)).reduce((id, n) => id + n.toString(36), 'n')
 
@@ -363,7 +373,7 @@ export class Deck {
   /** Adds a tile to the page or to the open folder, and chooses it. Says whether there was room. */
   add(made: Partial<Tile> & { kind: Kind }, does?: { content: Content; name: string }) {
     const tile: Tile = { icon: 'star', label: 'New tile', tone: 'plain', does: {}, ...made, id: newId() }
-    if (!this.insert(tile)) return false
+    if (![...wished(tile.kind), {}].some((size) => this.insert(tile, size))) return false
     if (does) tile.does = { tap: this.addAction(does.content, does.name) }
     this.chosen = tile.id
     return true

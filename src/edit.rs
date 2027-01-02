@@ -37,7 +37,7 @@ pub fn routes() -> Router<Arc<App>> {
 }
 
 pub fn picture_routes() -> Router<Arc<App>> {
-    Router::new().route("/api/picture/{id}", get(picture))
+    Router::new().route("/api/picture/{id}", get(picture)).route("/api/face/{*face}", get(face))
 }
 
 /// The iPad shows its key with every request.
@@ -79,6 +79,15 @@ async fn picture(State(app): State<Arc<App>>, Path(id): Path<PictureId>) -> Resp
             ([(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, "private, max-age=31536000, immutable")], bytes).into_response()
         }
         None => (StatusCode::NOT_FOUND, "There is no such picture").into_response(),
+    }
+}
+
+/// Of somebody in the call. Discord's address for a picture changes with the picture.
+async fn face(State(app): State<Arc<App>>, Path(face): Path<String>) -> Response {
+    match beside(move || app.discord.face(&face)).await {
+        Ok(Some(png)) => ([(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "private, max-age=86400")], png).into_response(),
+        Ok(None) => (StatusCode::NOT_FOUND, "There is no such picture").into_response(),
+        Err(why) => why,
     }
 }
 

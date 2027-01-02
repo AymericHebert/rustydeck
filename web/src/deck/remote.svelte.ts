@@ -4,12 +4,15 @@ import type { Action } from './actions.ts'
 import { Deck, type Outcome, type Page, type Pc, type Saved, type Theme, type Tile, type Wallpaper } from './deck.svelte.ts'
 import type { Keys } from './keys.ts'
 import { Tools } from './tools.svelte.ts'
+import type { Person, Voice, Wish } from './voice.ts'
 
 interface Volume { level: number; muted: boolean }
 
 /** While a finger moves the slider, the PC's own news about the volume is late. */
 const OWN_VOLUME_FOR = 600
 const VOLUME_EVERY = 40
+/** Discord does more for it than Windows does */
+const LOUDNESS_EVERY = 100
 
 export class Remote implements Pc {
   readonly tools: Tools
@@ -18,6 +21,10 @@ export class Remote implements Pc {
   /** Unknown until the PC has answered */
   paired = $state<boolean | null>(null)
   private volume = $state<Volume | null>(null)
+  voice = $state.raw<Voice | null>(null)
+  /** What fingers set just now, by person */
+  private loud = $state<Record<string, number>>({})
+  private loudTimers = new Map<string, { timer: ReturnType<typeof setTimeout>; sent: number }>()
 
   private readonly live: Live
   /** Of the program on the PC, when this page was opened */
@@ -90,6 +97,9 @@ export class Remote implements Pc {
       case 'volume':
         this.toldVolume = m.volume as Volume | null
         return this.showVolume()
+      case 'voice':
+        this.voice = m.voice as Voice
+        return
       case 'ran': {
         this.running.get(m.n as number)?.(m as unknown as Outcome)
         this.running.delete(m.n as number)
@@ -136,8 +146,16 @@ export class Remote implements Pc {
   // ---- actions and the volume
 
   run(action: string, confirmed: boolean): Promise<Outcome> {
+    return this.ask({ type: 'run', action, confirmed })
+  }
+
+  wish(wish: Wish) {
+    return this.ask({ type: 'voice', wish })
+  }
+
+  private ask(what: object): Promise<Outcome> {
     const n = this.nextRun++
-    if (!this.live.send({ type: 'run', n, action, confirmed })) return Promise.resolve({ ok: false, reason: 'No connection' })
+    if (!this.live.send({ ...what, n })) return Promise.resolve({ ok: false, reason: 'No connection' })
     return new Promise((done) => this.running.set(n, done))
   }
 
@@ -161,6 +179,23 @@ export class Remote implements Pc {
       this.live.send({ type: 'volume', level })
       this.volumeTimer = setTimeout(() => this.showVolume(), OWN_VOLUME_FOR)
     }, wait)
+  }
+
+  loudness(person: Person) {
+    return this.loud[person.id] ?? person.volume
+  }
+
+  /** As for the volume, for every finger on its own. */
+  setLoudness({ id }: Person, volume: number) {
+    this.loud[id] = volume
+    const { timer, sent } = this.loudTimers.get(id) ?? { sent: -Infinity }
+    clearTimeout(timer)
+    const wait = Math.max(0, LOUDNESS_EVERY - (performance.now() - sent))
+    const send = () => {
+      void this.wish({ do: 'loud', person: id, volume }).then(({ ok, reason }) => ok || this.deck.say(`${reason}.`))
+      this.loudTimers.set(id, { timer: setTimeout(() => delete this.loud[id], OWN_VOLUME_FOR), sent: performance.now() })
+    }
+    this.loudTimers.set(id, { timer: setTimeout(send, wait), sent })
   }
 
   private showVolume() {

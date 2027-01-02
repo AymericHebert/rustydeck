@@ -8,6 +8,7 @@ use tokio::sync::{Semaphore, watch};
 use crate::actions::Volume;
 use crate::cert::Certificate;
 use crate::deck::DeckStore;
+use crate::discord::Discord;
 use crate::pairing::Devices;
 use crate::pictures::Pictures;
 use crate::{net, platform};
@@ -26,6 +27,7 @@ pub struct App {
     pub devices: Devices,
     pub deck: DeckStore,
     pub pictures: Pictures,
+    pub discord: Discord,
     /// The IDs of the installed programs, since the editor last asked for them
     pub programs: Mutex<HashSet<String>>,
     pub volume: Mutex<Option<Volume>>,
@@ -43,7 +45,15 @@ pub struct Secure {
 }
 
 impl App {
-    pub fn new(port: u16, secure: Option<Secure>, devices: Devices, deck: DeckStore, pictures: Pictures, problems: Vec<String>) -> App {
+    pub fn new(
+        port: u16,
+        secure: Option<Secure>,
+        devices: Devices,
+        deck: DeckStore,
+        pictures: Pictures,
+        discord: Discord,
+        problems: Vec<String>,
+    ) -> App {
         App {
             name: net::local_name(),
             port,
@@ -51,6 +61,7 @@ impl App {
             devices,
             deck,
             pictures,
+            discord,
             programs: Mutex::default(),
             volume: Mutex::new(None),
             problems,

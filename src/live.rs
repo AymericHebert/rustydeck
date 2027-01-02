@@ -14,6 +14,7 @@ use tokio::sync::mpsc;
 
 use crate::actions::{Done, Failure, Volume, failed};
 use crate::deck::Changes;
+use crate::discord::{Voice, Wish};
 use crate::platform;
 use crate::state::App;
 
@@ -41,6 +42,11 @@ enum FromPage {
     },
     Volume {
         level: f32,
+    },
+    /// For the call in Discord
+    Voice {
+        n: u32,
+        wish: Wish,
     },
     /// Only the PC's own browser may do this
     Save(Changes),
@@ -118,6 +124,7 @@ async fn hello(app: &App, socket: &mut WebSocket) -> Option<String> {
 struct Told {
     deck: u64,
     volume: Option<Option<Volume>>,
+    voice: Option<Voice>,
 }
 
 /// Ends when the iPad leaves, is removed, goes silent or sends nonsense. The page then connects again by itself.
@@ -156,6 +163,12 @@ async fn talk(app: &Arc<App>, socket: &mut WebSocket, who: &Who) {
             Ok(FromPage::Run { n, action, confirmed }) => {
                 if let Who::Ipad(_) = who {
                     start(app, n, action, confirmed, &ran);
+                }
+                continue;
+            }
+            Ok(FromPage::Voice { n, wish }) => {
+                if let Who::Ipad(_) = who {
+                    call(app, n, wish, &ran);
                 }
                 continue;
             }
@@ -222,6 +235,19 @@ fn start(app: &Arc<App>, n: u32, id: String, confirmed: bool, results: &mpsc::Se
     });
 }
 
+/// The same for what an iPad asks of Discord.
+fn call(app: &Arc<App>, n: u32, wish: Wish, results: &mpsc::Sender<Ran>) {
+    let Ok(place) = results.clone().try_reserve_owned() else { return };
+    let app = app.clone();
+    tokio::spawn(async move {
+        let done = match platform::locked() {
+            Some(why) => failed(why),
+            None => app.discord.wish(wish).await,
+        };
+        place.send(Ran { r#type: "ran", n, ok: done.is_ok(), failure: done.err() });
+    });
+}
+
 async fn run(app: &Arc<App>, action: crate::actions::Action) -> Done {
     let app = app.clone();
     let work = move || {
@@ -246,6 +272,11 @@ async fn news(app: &App, socket: &mut WebSocket, who: &Who, told: &mut Told) -> 
     if told.volume != Some(volume) {
         say(socket, &json!({ "type": "volume", "volume": volume })).await?;
         told.volume = Some(volume);
+    }
+    let voice = app.discord.voice();
+    if told.voice.as_ref() != Some(&voice) {
+        say(socket, &json!({ "type": "voice", "voice": voice })).await?;
+        told.voice = Some(voice);
     }
     Some(())
 }

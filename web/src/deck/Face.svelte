@@ -4,6 +4,7 @@
   import type { Deck, Tile } from './deck.svelte.ts'
   import { clock, day, percent } from './format.ts'
   import Icon from './Icon.svelte'
+  import Voice from './Voice.svelte'
 
   interface Props { deck: Deck; tile: Tile; /** Draws the kinds of tile that this file doesn't know */ extra?: Snippet<[Tile]> }
   const { deck, tile, extra }: Props = $props()
@@ -49,6 +50,8 @@
     <span class="label">{shown.text}</span>
     {#if tile.does.up || tile.does.down}<span class="more"><Icon name="caret-up" /><Icon name="caret-down" /></span>{/if}
   </div>
+{:else if tile.kind === 'voice'}
+  <Voice {deck} />
 {:else}
   {@render extra?.(tile)}
 {/if}

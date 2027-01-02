@@ -3,6 +3,7 @@
   import { holds, mostPages, type Page, type Theme, themes } from '../deck/deck.svelte.ts'
   import type { Computer } from './computer.svelte.ts'
   import type { Desk } from './desk.svelte.ts'
+  import DiscordSettings from './DiscordSettings.svelte'
   import WallpaperPicker from './WallpaperPicker.svelte'
 
   const { desk, computer }: { desk: Desk; computer: Computer } = $props()
@@ -35,6 +36,7 @@
   <div><h2>Background of this window</h2><p class="soft">Shines through softly behind everything here.</p></div>
   <div><WallpaperPicker {tools} value={computer.info?.wallpaper} choose={(w) => void computer.setWallpaper(w)} /></div>
 </section>
+<DiscordSettings {computer} />
 <section class="group">
   <div><h2>Pages in a file</h2><p class="soft">For keeping a copy, or for another PC. One page alone: right-click it on the left.</p></div>
   <div class="row">
