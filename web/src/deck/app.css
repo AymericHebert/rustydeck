@@ -4,7 +4,8 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 body { position: fixed; inset: 0; -webkit-text-size-adjust: 100%; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 button { border: 0; padding: 0; color: inherit; font: inherit; background: none; cursor: pointer; touch-action: manipulation; }
 button:disabled { opacity: 0.3; cursor: default; }
-input { -webkit-user-select: text; user-select: text; }
+input, textarea { -webkit-user-select: text; user-select: text; }
+[hidden] { display: none !important; }
 svg, img { display: block; }
 img { -webkit-user-drag: none; pointer-events: none; }
 :focus-visible { outline: 3px solid var(--coral); outline-offset: 3px; }
@@ -19,12 +20,7 @@ img { -webkit-user-drag: none; pointer-events: none; }
 .tile { position: relative; display: block; width: 100%; height: 100%; container-type: size; text-align: left; overflow: hidden; }
 .tile, .mixer [role='slider'] { outline-offset: -3px; }
 .one-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.editor .row { display: flex; flex-wrap: wrap; gap: 8px; }
-.editor h3, .editor label, .editor dt { font-size: 14px; font-weight: 500; color: var(--soft); }
-.editor dd { margin: 0; }
-.editor .soft { color: var(--soft); }
-.editor .size i { display: block; border: 2px solid currentColor; border-radius: 3px; }
-.editor input { font-size: 17px; }
+.app .soft { color: var(--soft); }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }

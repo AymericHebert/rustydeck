@@ -53,15 +53,18 @@ try {
   })
 
   await step('plain http has nothing but the setup page, and the PC page only on the PC', async () => {
-    for (const path of ['/pc', '/api/pc']) assert.equal((await fetch(network + path)).status, 403)
-    for (const path of ['code', 'remove', 'editing']) {
+    for (const path of ['/pc', '/api/pc', '/editor', '/api/pc/live']) assert.equal((await fetch(network + path)).status, 403)
+    for (const path of ['code', 'remove', 'wallpaper']) {
       const reply = await fetch(`${network}/api/pc/${path}`, { method: 'POST', headers: { origin: network, 'content-type': 'application/json' }, body: '{}' })
       assert.equal(reply.status, 403, path)
     }
     for (const path of ['/live', '/example', '/index.html', '/pc.html', '/test']) assert.equal((await fetch(network + path)).status, 404, path)
     assert.equal((await fetch(`${network}/api/pair`, { method: 'POST', headers: { origin: network }, body: '{}' })).status, 404)
     const own = { host: `localhost:${port + 1}` }
-    for (const path of ['/pc', '/api/pc', '/pc.html', '/setup.html']) assert.equal(await status(true, path, own), 404, path)
+    for (const path of ['/pc', '/api/pc', '/pc.html', '/setup.html', '/editor', '/api/pc/live', '/api/edit/programs', '/api/edit/import']) assert.equal(await status(true, path, own), 404, path)
+    // Where the editor was before
+    const moved = await fetch(`${home}/editor`, { redirect: 'manual' })
+    assert.equal(moved.headers.get('location'), '/pc')
   })
 
   await step('the setup page gives the certificate, and notices when the iPad trusts it', async () => {
@@ -87,7 +90,7 @@ try {
     await needsCode()
     await ipad.getByLabel('Code from the PC').fill('123456')
     await ipad.getByText('There is no code to use right now').waitFor()
-    for (const first of [{ type: 'run', n: 1, action: 'copy', confirmed: true }, { type: 'hello', key: '' }, { type: 'hello', key: 'x'.repeat(64) }, { type: 'save', pages: [] }]) {
+    for (const first of [{ type: 'run', n: 1, action: 'copy', confirmed: true }, { type: 'hello', key: '' }, { type: 'hello', key: 'x'.repeat(64) }, { type: 'save', pages: [], wallpaper: { ready: 'hills' }, theme: 'system', hold: 3, actions: {} }]) {
       const { answers, closed } = await talk(ipad, [first, { type: 'run', n: 2, action: 'copy', confirmed: true }])
       assert.ok(closed)
       assert.ok(answers.every((a) => a.type === 'unpaired'), JSON.stringify(answers))
@@ -113,7 +116,7 @@ try {
   await step('the right code pairs, and the key is in the address for the Home Screen', async () => {
     await pair(pc, ipad)
     assert.match(new URL(ipad.url()).hash, /^#key=[0-9a-f]{64}$/)
-    await pc.getByText('Connected').waitFor()
+    await pc.locator('.device', { hasText: 'Connected' }).waitFor()
     const saved = readFileSync(join(folder, 'devices.json'), 'utf8')
     assert.ok(!saved.includes(new URL(ipad.url()).hash.slice(5)), 'the PC keeps only a hash')
   })

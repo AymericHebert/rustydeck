@@ -65,7 +65,7 @@ Icon colours: charcoal `#3A3940` to `#242429`, white `#FFFFFF`, coral `#FF8B66` 
 ### Not in version 1
 
 - Native iPad app, App Store release, or access from outside the home network
-- Plugin store, OBS, Discord or RGB controls
+- Plugin store, OBS or RGB controls. Discord was on this list too, until the owner asked for it: see Phase 4b
 - Apple Pencil pressure
 
 ---
@@ -113,7 +113,7 @@ rustydeck can start programs and press keys, so treat it as sensitive.
 - Each iPad gets its own long random key. The PC stores only a hash and can remove a device.
 - Check the `Host` and `Origin` headers so that a website can't talk to rustydeck.
 - The iPad sends the **ID of a saved action**, never a raw command.
-- Editing must be allowed on the PC, once per session: "Allow editing from this iPad" lasts 15 minutes. This covers every kind of action, because shortcuts and macros can start programs too.
+- Only the PC changes the deck. Its window opens only on the PC itself. An iPad can't edit, and nothing for editing answers there. It hears only the names of actions, never what they do.
 - Accept local-network connections only. The firewall rule covers **Private** networks only.
 - While Windows is locked, the deck can only change the volume or put the PC to sleep.
 - No telemetry. Never log keys, typed text or macro contents.
@@ -130,8 +130,8 @@ Existing decks look like grids of identical icons. This one should feel like a c
 - **Tile types:** button, toggle, slider, dial, stat graph, now playing, clock, mixer channel, folder.
 - **Swiping:** sideways always changes the page, also when the finger starts on a tile. A tile can have its own actions for swiping up and down.
 - **Customize each tile:** icon, emoji or own image; label; colour; background; size; what tap, hold, swipe up and swipe down do.
-- **Customize each page:** grid density, wallpaper, accent colour, linked apps.
-- **Edit on the iPad:** tap an Edit button, or hold an empty space, to enter edit mode. Holding a tile stays free for the tile's own action. Then drag to move, pull a corner to resize, tap to change. Include undo.
+- **Customize each page:** tile size (large, normal, small), wallpaper, linked apps. No accent colour: Glass uses colour only where it means something.
+- **Edit only on the PC** (the owner's choice after trying 0.5.0): one window that feels like a Windows program, with the pages and new tiles on the left, the iPad in the middle and what is chosen on the right. Drag to move, pull a corner to resize, right-click for a menu, and the usual keys. Undo and redo.
 - **Feedback:** every touch reacts at once. Show whether an action succeeded, failed or is running.
 - Touch targets of at least 44 pt. Works in landscape and portrait. Readable from arm's length.
 
@@ -198,20 +198,22 @@ Existing decks look like grids of identical icons. This one should feel like a c
 
 **Goal:** full customization without touching a file.
 
-- Edit mode as described in section 5: move, resize, duplicate, delete, undo.
+- The window for editing as described in section 5: move, resize, copy, paste, duplicate, delete, undo and redo.
 - App picker that lists installed programs with their real icons.
-- Shortcut recorder on the PC.
-- Make and change actions on the iPad: what tap, hold, swipe up and swipe down do on each tile, also on tiles in a folder.
+- Shortcut recorder on the PC: a small window that takes the next keys, never a hook that sees all keys. Shortcuts with the Windows key are chosen with buttons, because Windows keeps those for itself.
+- Make and change actions: what tap, hold, swipe up and swipe down do on each tile, also on tiles in a folder.
 - Icon library, emoji, and image upload (resized, with a size limit).
-- **Wallpaper** (asked for by the owner): choose a ready-made one or an own picture, for the deck on the iPad and for the page on the PC, each with its own.
+- **Wallpaper** (asked for by the owner): choose a ready-made one or an own picture, for the deck on the iPad and for the window on the PC, each with its own.
+  A page of the deck can have a different one, which fades over when you swipe there.
 - Page templates, and import and export. Imported layouts must show which programs they run and ask before enabling them.
-- The same editor in the PC's browser.
+- **A Desktop Deck and a Gaming Deck** (asked for by the owner) to start from, with the owner's programs and useful shortcuts.
 
 **You test**
-1. Build a page from nothing on the iPad in under five minutes.
+1. Build a page from nothing in the PC's window in under five minutes.
 2. Use your own picture on a tile.
 3. Export the layout, delete a page, and import it again.
-4. Change the wallpaper on the iPad, and the one on the PC page.
+4. Change the wallpaper of the deck, and the one behind the PC's window.
+5. Add the Desktop Deck and the Gaming Deck, do the steps in Discord once, and use them for an evening.
 
 **Done when** the owner can build a page without help.
 
@@ -220,6 +222,7 @@ Existing decks look like grids of identical icons. This one should feel like a c
 **Goal:** the deck reacts to what the PC is doing.
 
 - **Media:** title, artist, cover, progress, play, pause, skip and seek, using Windows' media session API. Works with Spotify and browsers.
+  The owner chose the concept **Card** for it, in three sizes: wide, square and strip. See `web/src/concepts/`.
 - **Stats:** CPU, GPU, memory, network, GPU temperature and video memory, as numbers or small graphs. Update only while visible.
 - **Automatic pages:** link pages to programs, and switch when that program comes to the front.
 - Swiping by hand pauses automatic switching until the active program changes. Add a lock button to stay on a page.
@@ -231,6 +234,27 @@ Existing decks look like grids of identical icons. This one should feel like a c
 4. Lock a page and check that it stays.
 
 **Done when** the list passes and rustydeck uses under about 1% CPU while idle.
+
+### Phase 4b: Discord
+
+Added after Phase 3, because the owner asked for it.
+
+**Goal:** see and control the voice call from the deck, with the concept **List** in `web/src/concepts/`, also as a square.
+
+1. **Check first, with a small test on the owner's PC.** They talk in servers and in private calls, so try both. Through Discord's local connection: does it work without Discord's approval? Does it give the
+   people in the call, who talks, the own mute and deafen, and how loud a person is? Does it show who streams? Tell the owner the result before building more.
+2. Build what works: the people with their status, mute, deafen and leave, and how loud each person is. Leave out what Discord doesn't give. Don't guess it.
+3. The Mute mic and Deafen tiles then also show whether they are on.
+
+- The owner registers an application at Discord once. Give exact steps. Its secret stays on the PC, is never logged, and never goes to the iPad.
+- Never use the owner's own account key, and never change Discord's program. Discord forbids both.
+
+**You test**
+1. Join a call in a server, then a private one. The list shows the right people.
+2. Mute and deafen on the iPad, then in Discord. Both always show the same.
+3. Make one person quieter. Close Discord and open it again: the list recovers.
+
+**Done when** the list passes, or the test in step 1 shows that Discord doesn't allow it and the owner knows why.
 
 ### Phase 5: rustymix on the deck
 
@@ -310,7 +334,8 @@ Before starting, study these open-source projects for ideas, and respect their l
 ## 7. Ideas for later
 
 - Cable connection, with a USB-C to Ethernet adapter on the iPad. A plain USB-C cable most likely can't work from Safari on a Wi-Fi only iPad. See `docs/DECISIONS.md`
-- Discord mute and deafen, OBS scenes, and lights through OpenRGB
+- Playlists, likes and what comes next from Spotify (the concept Library). The owner has Premium. It needs a one-time setup at Spotify
+- OBS scenes, and lights through OpenRGB
 - Android tablets and phones
 - Plugins
 - rustyfiles add-on version
@@ -354,8 +379,9 @@ Until Phase 6 is done, EternalMonitor can cover the monitor side.
 | 0 Setup and risk checks | **Complete** | Tested on the owner's PC and iPad. Results in `docs/DECISIONS.md` |
 | 1 Design prototype | **Complete** | The owner chose Glass. It is recorded in `docs/DESIGN.md` |
 | 2 Pairing and deck | **Complete** | Tested by the owner with version 0.4.0. Results are in `docs/DECISIONS.md` |
-| 3 Editor | Not started | |
+| 3 Editor | **Complete** | The owner tried 0.5.0 to 0.6.3: “Ok it works great.” Results are in `docs/DECISIONS.md` |
 | 4 Media, stats, auto pages | Not started | |
+| 4b Discord | Not started | Concept List chosen. Starts with a test of what Discord allows |
 | 5 rustymix | Not started | |
 | 6 Monitor mode | Not started | |
 | 7 Release | Not started | |

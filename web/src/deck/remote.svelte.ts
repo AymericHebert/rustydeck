@@ -1,42 +1,43 @@
 // The real PC, over the live connection. Matches `src/live.rs`.
 import { Live, type LiveState, type Message } from '../live.ts'
-import { type Action, Deck, type Outcome, type Page, type Pc, type Tile } from './deck.svelte.ts'
+import type { Action } from './actions.ts'
+import { Deck, type Outcome, type Page, type Pc, type Saved, type Theme, type Tile, type Wallpaper } from './deck.svelte.ts'
 import type { Keys } from './keys.ts'
+import { Tools } from './tools.svelte.ts'
 
 interface Volume { level: number; muted: boolean }
 
 /** While a finger moves the slider, the PC's own news about the volume is late. */
 const OWN_VOLUME_FOR = 600
 const VOLUME_EVERY = 40
-/** Stop a little early, so that the last change is still saved. */
-const EARLY = 3000
 
 export class Remote implements Pc {
-  readonly deck: Deck = new Deck(this)
+  readonly tools: Tools
+  readonly deck: Deck
   state = $state<LiveState>('connecting')
   /** Unknown until the PC has answered */
   paired = $state<boolean | null>(null)
-  mayEdit = $state(false)
   private volume = $state<Volume | null>(null)
 
   private readonly live: Live
+  /** Of the program on the PC, when this page was opened */
+  private version: unknown
   private nextRun = 0
   private running = new Map<number, (outcome: Outcome) => void>()
-  private editingEnds: ReturnType<typeof setTimeout> | undefined
 
-  // Pages as text, because that is easy to compare. `saved` is what the PC has, `sent` may still be on its way.
-  private saved: string | null = null
+  // As text, because that is easy to compare. `saved` is what the PC has, `sent` may still be on its way.
+  private saved = $state.raw<string | null>(null)
   private sent: string | null = null
-  private justConnected = false
-  /** Pages from another iPad, kept until editing ends here */
-  private later: Page[] | null = null
 
   private toldVolume: Volume | null = null
   private movedAt = -Infinity
   private volumeTimer: ReturnType<typeof setTimeout> | undefined
   private volumeSent = -Infinity
 
-  constructor(address: string, private readonly keys: Keys) {
+  /** `editing` is for the PC's own window. The PC accepts changes from nowhere else. */
+  constructor(address: string, private readonly keys: Pick<Keys, 'current' | 'works' | 'wrong'>, editing = false) {
+    this.deck = new Deck(this, { editing })
+    this.tools = new Tools(() => keys.current)
     this.live = new Live(address, {
       hello: () => ({ type: 'hello', key: keys.current }),
       message: (m) => this.receive(m),
@@ -70,8 +71,11 @@ export class Remote implements Pc {
   private receive(m: Message) {
     switch (m.type) {
       case 'welcome':
+        // The program was replaced meanwhile. This page is still the old one, and nobody would notice
+        if (this.version !== undefined && m.version !== this.version) return location.reload()
+        this.version = m.version
         this.paired = true
-        this.justConnected = true
+        // What was still on its way may be lost
         this.sent = this.saved
         return this.keys.works()
       case 'unpaired':
@@ -80,13 +84,12 @@ export class Remote implements Pc {
         this.paired = false
         return
       case 'deck':
-        this.deck.actions = m.actions as Record<string, Action>
-        return this.receivePages(m.pages as Page[])
+        // Also those of changes that aren't saved yet
+        this.deck.actions = { ...this.deck.actions, ...(m.actions as Record<string, Action>) }
+        return this.receiveDeck({ pages: m.pages as Page[], wallpaper: m.wallpaper as Wallpaper, theme: m.theme as Theme, hold: m.hold as number })
       case 'volume':
         this.toldVolume = m.volume as Volume | null
         return this.showVolume()
-      case 'editing':
-        return this.allowEditing(m.seconds as number)
       case 'ran': {
         this.running.get(m.n as number)?.(m as unknown as Outcome)
         this.running.delete(m.n as number)
@@ -95,59 +98,39 @@ export class Remote implements Pc {
       case 'saved':
         if (m.ok) this.saved = this.sent
         else {
-          // The PC's own pages follow right after this
-          this.sent = this.saved
-          this.later = null
-          this.deck.edit(false)
+          // The PC's own pages follow right after this, and take the place of these
+          this.sent = this.saved = null
           this.deck.say(m.reason as string)
         }
     }
   }
 
-  // ---- pages
+  // ---- what is saved
 
-  private receivePages(pages: Page[]) {
-    const now = JSON.stringify(this.deck.pages)
-    const unsaved = this.justConnected && this.saved !== null && now !== this.saved
-    this.justConnected = false
-    // The connection was lost before the last changes arrived. Send them again.
-    if (unsaved) this.save(now)
-    else if (this.deck.editing) this.later = pages
-    else if (JSON.stringify(pages) !== now) this.adopt(pages)
+  private receiveDeck(saved: Saved) {
+    const now = JSON.stringify(this.deck.saved)
+    // Changes that the PC doesn't have yet, such as those made without a connection, are not lost for the changes of another window
+    if (this.saved !== null && now !== this.saved) return this.save(now)
+    if (JSON.stringify(saved) !== now) this.deck.load(saved)
+    this.saved = this.sent = JSON.stringify(this.deck.saved)
   }
 
-  private adopt(pages: Page[]) {
-    this.later = null
-    this.deck.load(pages)
-    this.saved = this.sent = JSON.stringify(this.deck.pages)
-  }
-
-  /** Call when the pages have changed, and when editing ends. */
+  /** Call when something has changed. */
   save(now: string) {
-    if (this.saved === null) return
-    if (now === this.sent) {
-      if (!this.deck.editing && this.later) this.adopt(this.later)
-    } else if (this.live.send({ type: 'save', pages: JSON.parse(now) })) {
-      this.sent = now
-      this.later = null
-    }
+    if (this.saved === null || now === this.sent) return
+    if (this.live.send({ type: 'save', ...this.withActions(JSON.parse(now)) })) this.sent = now
   }
 
-  askToEdit() {
-    this.live.send({ type: 'edit' })
+  /** The PC has most of these actions already, but one that Undo brought back may be gone there. */
+  private withActions(saved: Saved) {
+    const tiles = saved.pages.flatMap((p) => p.tiles).flatMap((t) => [t, ...(t.inside ?? [])])
+    const used = new Set(tiles.flatMap((t) => Object.values(t.does)))
+    return { ...saved, actions: Object.fromEntries(Object.entries(this.deck.actions).filter(([id, a]) => used.has(id) && a.do)) }
   }
 
-  private allowEditing(seconds: number) {
-    clearTimeout(this.editingEnds)
-    const ms = seconds * 1000 - EARLY
-    this.mayEdit = ms > 0
-    if (this.mayEdit) {
-      if (this.deck.waiting) this.deck.edit(true)
-      this.editingEnds = setTimeout(() => this.allowEditing(0), ms)
-    } else if (this.deck.editing) {
-      this.deck.edit(false)
-      this.deck.say('The time for editing is over. To go on, press Edit and allow it again on the PC.')
-    }
+  /** True once the PC has everything. */
+  get allSaved() {
+    return this.saved === JSON.stringify(this.deck.saved)
   }
 
   // ---- actions and the volume

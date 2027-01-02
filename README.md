@@ -4,8 +4,8 @@
 
 Turns an iPad into a control deck for a Windows PC. One Windows program serves a web app that the iPad opens in Safari.
 
-**Early days.** So far: pairing, and pages with buttons that open things, press shortcuts, run macros and change the volume. Choosing your own
-programs comes next. See [PLAN.md](PLAN.md) for where this is going.
+**Early days.** So far: pairing, and pages that you build yourself in a window on the PC. Tiles open programs and websites, press shortcuts,
+type texts, run macros and change the volume. Music and PC stats come next. See [PLAN.md](PLAN.md) for where this is going.
 
 ## Build
 

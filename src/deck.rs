@@ -1,4 +1,6 @@
-//! The deck as it is saved: pages, tiles, and the actions behind them. The iPad may change pages, never actions.
+//! The deck as it is saved: pages, tiles, and the actions behind them.
+//!
+//! An action never changes. A tile that should do something else gets a new one, and those that no tile uses are forgotten.
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
@@ -8,16 +10,21 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::actions::Action;
+use crate::pictures::PictureId;
 use crate::{starter, store};
 
-const VERSION: u32 = 1;
-pub const WIDE: Grid = Grid { cols: 8, rows: 5 };
-pub const TALL: Grid = Grid { cols: 6, rows: 7 };
+/// Version 1 had no pictures, wallpapers and tile sizes. Its files are right as they are, because all of these may be missing.
+pub const VERSION: u32 = 2;
 
 const MOST_PAGES: usize = 20;
 /// An open folder shows three tiles beside each other, and has to fit on the iPad.
 const MOST_IN_FOLDER: usize = 9;
 const LONGEST_NAME: usize = 40;
+/// How long a tile can be held until it counts, in seconds. The same as in `web/src/deck/deck.svelte.ts`.
+const HOLDS: [u8; 4] = [1, 3, 5, 10];
+fn usual_hold() -> u8 {
+    3
+}
 
 #[derive(Clone, Copy)]
 pub struct Grid {
@@ -29,6 +36,17 @@ pub struct Grid {
 pub struct Deck {
     version: u32,
     pub pages: Vec<Page>,
+    #[serde(default)]
+    pub wallpaper: Wallpaper,
+    /// Light or dark, on the iPad and in the window on the PC
+    #[serde(default)]
+    pub theme: Theme,
+    /// In seconds, one of `HOLDS`
+    #[serde(default = "usual_hold")]
+    pub hold: u8,
+    /// Behind the window on the PC
+    #[serde(default)]
+    pub pc_wallpaper: Wallpaper,
     pub actions: BTreeMap<String, Saved>,
 }
 
@@ -45,10 +63,78 @@ pub struct Page {
     pub id: String,
     pub name: String,
     pub icon: String,
+    #[serde(default)]
+    pub size: Size,
+    /// Missing if it is the same as the deck's
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wallpaper: Option<Wallpaper>,
     pub tiles: Vec<Tile>,
     /// Where the tiles are when the iPad lies sideways, and when it stands upright
     pub wide: Layout,
     pub tall: Layout,
+}
+
+/// What is behind the glass.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Wallpaper {
+    /// The name of one that comes with rustydeck. The pages draw it, and show Hills for a name that they don't know.
+    Ready(String),
+    Picture(PictureId),
+}
+
+impl Default for Wallpaper {
+    fn default() -> Wallpaper {
+        Wallpaper::Ready("hills".into())
+    }
+}
+
+impl Wallpaper {
+    fn check(&self) -> Result<(), String> {
+        match self {
+            Wallpaper::Ready(name) => named(name),
+            Wallpaper::Picture(_) => Ok(()),
+        }
+    }
+
+    fn picture(&self) -> Option<&PictureId> {
+        match self {
+            Wallpaper::Ready(_) => None,
+            Wallpaper::Picture(id) => Some(id),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Theme {
+    /// As each device has it
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+/// How large the tiles of a page are. Smaller ones leave room for more.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Size {
+    Large,
+    #[default]
+    Normal,
+    Small,
+}
+
+impl Size {
+    /// Sideways and upright. The same as in `deck.svelte.ts`.
+    fn grids(self) -> [Grid; 2] {
+        let grid = |cols, rows| Grid { cols, rows };
+        match self {
+            Size::Large => [grid(6, 4), grid(4, 6)],
+            Size::Normal => [grid(8, 5), grid(6, 7)],
+            Size::Small => [grid(9, 6), grid(7, 8)],
+        }
+    }
 }
 
 pub type Layout = BTreeMap<String, Spot>;
@@ -67,7 +153,12 @@ pub struct Tile {
     pub kind: Kind,
     pub label: String,
     pub icon: String,
+    /// The owner's own, in place of the icon
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub picture: Option<PictureId>,
     pub tone: Tone,
+    #[serde(default)]
+    pub background: Background,
     /// The ID of the action for each gesture
     #[serde(default)]
     pub does: BTreeMap<Gesture, String>,
@@ -99,6 +190,17 @@ pub enum Tone {
     Teal,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Background {
+    #[default]
+    Glass,
+    /// Filled with the tile's colour
+    Colour,
+    /// Filled with the tile's picture
+    Picture,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Gesture {
@@ -110,12 +212,53 @@ pub enum Gesture {
 
 impl Deck {
     pub fn new(pages: Vec<Page>, actions: BTreeMap<String, Saved>) -> Deck {
-        Deck { version: VERSION, pages, actions }
+        Deck {
+            version: VERSION,
+            pages,
+            wallpaper: Wallpaper::default(),
+            theme: Theme::default(),
+            hold: usual_hold(),
+            pc_wallpaper: Wallpaper::default(),
+            actions,
+        }
+    }
+
+    fn tiles(&self) -> impl Iterator<Item = &Tile> {
+        self.pages.iter().flat_map(|p| &p.tiles).flat_map(|t| std::iter::once(t).chain(&t.inside))
+    }
+
+    fn forget_unused_actions(&mut self) {
+        let used: HashSet<String> = self.tiles().flat_map(|t| t.does.values().cloned()).collect();
+        self.actions.retain(|id, _| used.contains(id));
+    }
+
+    /// For pages from somewhere else: nothing of them may be mistaken for what is here already.
+    pub fn new_ids(&mut self) {
+        let new = || format!("{:016x}", rand::random::<u64>());
+        let ids: BTreeMap<String, String> = self.actions.keys().map(|old| (old.clone(), new())).collect();
+        self.actions = std::mem::take(&mut self.actions).into_iter().map(|(old, action)| (ids[&old].clone(), action)).collect();
+        for page in &mut self.pages {
+            page.id = new();
+            for tile in page.tiles.iter_mut().flat_map(|t| std::iter::once(&mut t.does).chain(t.inside.iter_mut().map(|t| &mut t.does))) {
+                tile.values_mut().for_each(|id| *id = ids[id].clone());
+            }
+        }
+    }
+
+    pub fn pictures(&self) -> HashSet<PictureId> {
+        let pages = self.pages.iter().filter_map(|p| p.wallpaper.as_ref());
+        let behind = pages.chain([&self.wallpaper, &self.pc_wallpaper]).filter_map(Wallpaper::picture);
+        behind.chain(self.tiles().filter_map(|t| t.picture.as_ref())).cloned().collect()
     }
 
     pub fn check(&self) -> Result<(), String> {
-        if self.version != VERSION {
+        if !(1..=VERSION).contains(&self.version) {
             return Err(format!("version {} is not known", self.version));
+        }
+        self.wallpaper.check()?;
+        self.pc_wallpaper.check()?;
+        if !HOLDS.contains(&self.hold) {
+            return Err(format!("a hold can't take {} seconds", self.hold));
         }
         for (id, saved) in &self.actions {
             named(id)?;
@@ -139,7 +282,10 @@ impl Deck {
     }
 
     fn check_page(&self, page: &Page) -> Result<(), String> {
-        for (layout, grid) in [(&page.wide, WIDE), (&page.tall, TALL)] {
+        if let Some(wallpaper) = &page.wallpaper {
+            wallpaper.check()?;
+        }
+        for (layout, grid) in [&page.wide, &page.tall].into_iter().zip(page.size.grids()) {
             if layout.len() != page.tiles.len() || page.tiles.iter().any(|t| !layout.contains_key(&t.id)) {
                 return Err("every tile needs one place".into());
             }
@@ -167,11 +313,27 @@ impl Deck {
         Ok(())
     }
 
-    /// What the iPad gets: the names of the actions, without what they start or type.
-    pub fn for_ipad(&self) -> serde_json::Value {
-        let names = self.actions.iter().map(|(id, a)| (id.clone(), json!({ "name": a.name, "confirm": a.action.needs_a_yes() })));
-        json!({ "type": "deck", "pages": self.pages, "actions": names.collect::<serde_json::Map<_, _>>() })
+    /// What a page gets. Only the editor sees what the actions start and type. An iPad gets their names.
+    pub fn shown(&self, to_editor: bool) -> serde_json::Value {
+        let shown = self.actions.iter().map(|(id, saved)| {
+            let mut shown = if to_editor { json!(saved) } else { json!({ "name": saved.name }) };
+            shown["confirm"] = saved.action.needs_a_yes().into();
+            (id.clone(), shown)
+        });
+        let actions = shown.collect::<serde_json::Map<_, _>>();
+        json!({ "type": "deck", "pages": self.pages, "wallpaper": self.wallpaper, "theme": self.theme, "hold": self.hold, "actions": actions })
     }
+}
+
+/// What the editor changed.
+#[derive(Deserialize)]
+pub struct Changes {
+    pub pages: Vec<Page>,
+    pub wallpaper: Wallpaper,
+    pub theme: Theme,
+    pub hold: u8,
+    /// Those that are new. The PC has the others already.
+    pub actions: BTreeMap<String, Saved>,
 }
 
 fn named(text: &str) -> Result<(), String> {
@@ -207,7 +369,14 @@ impl DeckStore {
         let read = store::read(&file, Deck::check);
         let problem = read.as_ref().err().map(|why| format!("{why} You see the starter pages instead."));
         let deck = match read {
-            Ok(Some(deck)) => deck,
+            Ok(Some(mut deck)) => {
+                if deck.version < VERSION {
+                    // For going back to an older rustydeck
+                    let _ = std::fs::copy(&file, file.with_file_name(format!("deck-version-{}.json", deck.version)));
+                    deck.version = VERSION;
+                }
+                deck
+            }
             _ => {
                 let deck = starter::deck();
                 if let Err(e) = store::write(&file, &deck) {
@@ -219,23 +388,47 @@ impl DeckStore {
         (DeckStore { file, now: Mutex::new((1, deck)) }, problem)
     }
 
-    /// The deck for the iPad if it is newer than what that iPad has seen.
-    pub fn newer_than(&self, seen: u64) -> Option<(u64, serde_json::Value)> {
+    /// The deck if it is newer than what this page has seen.
+    pub fn newer_than(&self, seen: u64, to_editor: bool) -> Option<(u64, serde_json::Value)> {
         let now = self.now.lock().unwrap();
-        (now.0 != seen).then(|| (now.0, now.1.for_ipad()))
+        (now.0 != seen).then(|| (now.0, now.1.shown(to_editor)))
+    }
+
+    pub fn pictures(&self) -> HashSet<PictureId> {
+        self.now.lock().unwrap().1.pictures()
+    }
+
+    pub fn pc_wallpaper(&self) -> Wallpaper {
+        self.now.lock().unwrap().1.pc_wallpaper.clone()
     }
 
     pub fn action(&self, id: &str) -> Option<Action> {
         self.now.lock().unwrap().1.actions.get(id).map(|saved| saved.action.clone())
     }
 
-    /// Takes new pages from an iPad. The actions stay as they are. Gives the number of this change.
-    pub fn save(&self, pages: Vec<Page>) -> Result<u64, String> {
+    /// Takes changes from the editor. Gives the number of this change.
+    pub fn save(&self, new: Changes) -> Result<u64, String> {
+        self.change(|deck| {
+            deck.pages = new.pages;
+            deck.wallpaper = new.wallpaper;
+            deck.theme = new.theme;
+            deck.hold = new.hold;
+            deck.actions.extend(new.actions);
+            deck.forget_unused_actions();
+        })
+    }
+
+    pub fn set_pc_wallpaper(&self, wallpaper: Wallpaper) -> Result<u64, String> {
+        self.change(|deck| deck.pc_wallpaper = wallpaper)
+    }
+
+    fn change(&self, change: impl FnOnce(&mut Deck)) -> Result<u64, String> {
         let mut now = self.now.lock().unwrap();
-        let deck = Deck { pages, ..now.1.clone() };
+        let mut deck = now.1.clone();
+        change(&mut deck);
         deck.check()?;
         store::write(&self.file, &deck).map_err(|e| {
-            log::error!("saving the pages: {e}");
+            log::error!("saving the deck: {e}");
             "the PC could not write the file".to_string()
         })?;
         *now = (now.0 + 1, deck);
@@ -247,6 +440,10 @@ impl DeckStore {
 mod tests {
     use super::*;
     use crate::store::test_folder;
+
+    fn save(store: &DeckStore, pages: Vec<Page>) -> Result<u64, String> {
+        store.save(Changes { pages, wallpaper: Wallpaper::default(), theme: Theme::Dark, hold: 1, actions: BTreeMap::new() })
+    }
 
     fn pages(store: &DeckStore) -> Vec<Page> {
         store.now.lock().unwrap().1.pages.clone()
@@ -260,7 +457,7 @@ mod tests {
         assert_eq!(problem, None);
         let mut changed = pages(&store);
         changed[0].tiles[0].label = "Renamed é 🎮".into();
-        assert_eq!(store.save(changed.clone()), Ok(2));
+        assert_eq!(save(&store, changed.clone()), Ok(2));
         let (again, problem) = DeckStore::load(file);
         assert_eq!(problem, None);
         assert_eq!(pages(&again), changed);
@@ -272,7 +469,7 @@ mod tests {
     fn a_broken_file_is_kept_and_the_deck_still_works() {
         let folder = test_folder("broken-deck");
         let file = folder.join("deck.json");
-        let newer = serde_json::to_string(&Deck { version: 2, ..starter::deck() }).unwrap();
+        let newer = serde_json::to_string(&Deck { version: VERSION + 1, ..starter::deck() }).unwrap();
         for (n, text) in ["{ not json", newer.as_str()].into_iter().enumerate() {
             std::fs::write(&file, text).unwrap();
             let (store, problem) = DeckStore::load(file.clone());
@@ -308,19 +505,93 @@ mod tests {
         for (name, change) in wrong {
             let mut pages = good.clone();
             change(&mut pages);
-            assert!(store.save(pages).is_err(), "{name} should be refused");
+            assert!(save(&store, pages).is_err(), "{name} should be refused");
         }
         assert_eq!(pages(&store), good);
-        assert!(store.save(good).is_ok());
+        assert!(save(&store, good).is_ok());
         std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
-    fn the_ipad_never_sees_what_an_action_contains() {
+    fn an_ipad_never_sees_what_an_action_contains() {
         let secret = Saved { name: "Greeting".into(), action: Action::Text { text: "my secret".into() } };
         let mut deck = starter::deck();
         deck.actions.insert("greeting".into(), secret);
-        let sent = deck.for_ipad().to_string();
+        let sent = deck.shown(false).to_string();
         assert!(sent.contains("Greeting") && !sent.contains("my secret"));
+        assert!(deck.shown(true).to_string().contains("my secret"));
+    }
+
+    #[test]
+    fn new_actions_are_kept_and_unused_ones_are_forgotten() {
+        let folder = test_folder("new-actions");
+        let (store, _) = DeckStore::load(folder.join("deck.json"));
+        let with = |keys: &str| {
+            let mut pages = pages(&store);
+            pages[0].tiles[1].does = BTreeMap::from([(Gesture::Tap, "new".to_string())]);
+            let action = Saved { name: "New".into(), action: Action::Keys { keys: keys.into() } };
+            Changes {
+                pages,
+                wallpaper: Wallpaper::Ready("waves".into()),
+                theme: Theme::Light,
+                hold: 10,
+                actions: BTreeMap::from([("new".into(), action)]),
+            }
+        };
+        assert!(store.action("downloads").is_some());
+        assert!(store.save(with("Ctrl+Nothing")).unwrap_err().contains("no key is called"));
+        assert!(store.action("new").is_none(), "nothing of a refused change stays");
+        store.save(with("Ctrl+K")).unwrap();
+        assert!(store.action("new").is_some());
+        assert!(store.action("downloads").is_none(), "its tile does something else now");
+        assert!(store.action("youtube").is_some());
+        let (again, _) = DeckStore::load(folder.join("deck.json"));
+        assert_eq!(again.now.lock().unwrap().1, store.now.lock().unwrap().1);
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_deck_from_before_the_editor_comes_along() {
+        let folder = test_folder("version-1");
+        let file = folder.join("deck.json");
+        // As 0.4.1 wrote it
+        let old = r#"{"version":1,"pages":[{"id":"p","name":"Mine","icon":"star","tiles":[{"id":"t","kind":"button","label":"Copy","icon":"copy",
+            "tone":"coral","does":{"tap":"copy"}}],"wide":{"t":{"x":7,"y":4,"w":1,"h":1}},"tall":{"t":{"x":5,"y":6,"w":1,"h":1}}}],
+            "actions":{"copy":{"name":"Copy","do":"keys","keys":"Ctrl+C"}}}"#;
+        std::fs::write(&file, old).unwrap();
+        let (store, problem) = DeckStore::load(file);
+        assert_eq!(problem, None);
+        assert_eq!(pages(&store)[0].name, "Mine");
+        assert!(store.action("copy").is_some());
+        assert_eq!(store.now.lock().unwrap().1.theme, Theme::System);
+        assert_eq!(store.now.lock().unwrap().1.hold, 3, "as the owner wants it, also for a deck from before");
+        assert_eq!(std::fs::read_to_string(folder.join("deck-version-1.json")).unwrap(), old);
+        save(&store, pages(&store)).unwrap();
+        assert!(std::fs::read_to_string(folder.join("deck.json")).unwrap().contains("\"version\": 2"));
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_hold_takes_one_of_four_times() {
+        let mut deck = starter::deck();
+        for hold in HOLDS {
+            deck.hold = hold;
+            assert_eq!(deck.check(), Ok(()));
+        }
+        deck.hold = 0;
+        assert!(deck.check().unwrap_err().contains("hold"));
+    }
+
+    #[test]
+    fn every_picture_in_use_is_known() {
+        let id = |c: &str| PictureId::try_from(c.repeat(32)).unwrap();
+        let mut deck = starter::deck();
+        assert!(deck.pictures().is_empty());
+        deck.wallpaper = Wallpaper::Picture(id("a"));
+        deck.pc_wallpaper = Wallpaper::Picture(id("b"));
+        deck.pages[1].wallpaper = Some(Wallpaper::Picture(id("c")));
+        deck.pages[0].tiles[0].picture = Some(id("d"));
+        deck.pages[0].tiles.iter_mut().find(|t| t.kind == Kind::Folder).unwrap().inside[0].picture = Some(id("e"));
+        assert_eq!(deck.pictures(), ["a", "b", "c", "d", "e"].map(id).into());
     }
 }

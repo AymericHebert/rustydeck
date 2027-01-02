@@ -1,5 +1,6 @@
 //! Everything the web server shares between its connections.
 
+use std::collections::HashSet;
 use std::sync::Mutex;
 
 use tokio::sync::{Semaphore, watch};
@@ -8,7 +9,8 @@ use crate::actions::Volume;
 use crate::cert::Certificate;
 use crate::deck::DeckStore;
 use crate::pairing::Devices;
-use crate::platform;
+use crate::pictures::Pictures;
+use crate::{net, platform};
 
 /// Few at a time may wait to be let in, so that strangers can't take the places of paired iPads.
 const MOST_WAITING: usize = 8;
@@ -23,6 +25,9 @@ pub struct App {
     pub secure: Option<Secure>,
     pub devices: Devices,
     pub deck: DeckStore,
+    pub pictures: Pictures,
+    /// The IDs of the installed programs, since the editor last asked for them
+    pub programs: Mutex<HashSet<String>>,
     pub volume: Mutex<Option<Volume>>,
     /// What went wrong at the start, in words for the owner
     pub problems: Vec<String>,
@@ -38,13 +43,15 @@ pub struct Secure {
 }
 
 impl App {
-    pub fn new(name: Option<String>, port: u16, secure: Option<Secure>, devices: Devices, deck: DeckStore, problems: Vec<String>) -> App {
+    pub fn new(port: u16, secure: Option<Secure>, devices: Devices, deck: DeckStore, pictures: Pictures, problems: Vec<String>) -> App {
         App {
-            name,
+            name: net::local_name(),
             port,
             secure,
             devices,
             deck,
+            pictures,
+            programs: Mutex::default(),
             volume: Mutex::new(None),
             problems,
             changed: watch::Sender::new(()),

@@ -1,5 +1,92 @@
 # Decisions and test results
 
+## Phase 3
+
+### After the owner tried 0.5.0
+
+They said: “Ok it works.” They didn't go through the test list point by point. They asked for three changes, which are in 0.6.0:
+
+- **The PC's part looked like a mobile app.** It is now one window in three columns, which the owner chose from drawings. `docs/DESIGN.md` describes it. The page on the PC
+  and its editor are one page now, `/pc`.
+- **Only the PC edits.** The Edit button, the permission for 15 minutes and everything for editing on `https` are gone. An iPad never hears what an action does. This changed
+  sections 4 and 5 of the plan.
+- **A Desktop Deck and a Gaming Deck.** The owner uses Zen, Spotify, Discord, Steam and Battle.net, has two screens, and has no program for clips yet.
+
+Decided for these:
+
+- **Discord is muted with F13 and deafened with F14**, because no keyboard has them and no game uses them. Discord has to be told once; the window shows how after adding the page.
+  Discord doesn't tell other programs whether the microphone is off, so the tile can't show it.
+- **Clips use the Game Bar of Windows** (Win+Alt+G, Win+Alt+R). “Save last 30 s” works only after turning on “Record what happened” in Windows.
+- **The programs are looked up in the Start menu when the page is added**, with their own icons. Those that aren't there are left out, and a message says so.
+- **“New tab”, “Close tab” and “Reopen tab” go to Zen first**, so that they never hit another window.
+- **“Close game” needs a hold**, because a tap could lose a game.
+- **Left out, because they weren't certain:** shortcuts that only Zen has, and restarting the graphics driver.
+- **Light or dark is now one choice for the iPad and the window**, in Settings on the PC, because the iPad has no place for it any more.
+- **Changes from another window are taken over at once.** Before, an open editor didn't see them.
+
+### After the owner tried 0.6.0
+
+They asked for an animation while holding, which is in 0.6.1. **They didn't see the animation at first, because the iPad still had the page of the older version open.** After closing rustydeck on the iPad completely, it worked. Since 0.6.2, an open page
+opens itself again when the program on the PC has another version: `welcome` carries it. Reduce Motion had hidden the line, too. It now shows a still one.
+
+They then asked for a setting for how long a hold takes: 1, 3, 5 or 10 seconds, and 3 if nothing is chosen. It is in 0.6.3, for the whole deck. Before, it was always 0.45 seconds.
+The owner tried 0.6.3: “Ok it works great.” They didn't say which lengths they tried.
+Decided while building: whoever lets go after 0.45 seconds and before the hold counts has changed their mind, so the tap doesn't run either.
+
+They also asked when widgets for Discord and Spotify would fit best, and wanted to work on concepts first.
+
+They chose from six concepts (`web/src/concepts/`), on a page with made-up data:
+
+- **Music: Card.** Cover, song, progress and buttons, through Windows, without a login. Part of Phase 4. Not chosen: Poster, Library.
+- **Discord: List.** Everybody with a name and status, and how loud each person is. A phase of its own after Phase 4, called 4b. Not chosen: Strip, Stage.
+- They have Spotify Premium, so Library stays possible later.
+- They talk in servers and in private calls about equally. Both have to be tested.
+- Nobody has checked yet what Discord's local connection really gives, or whether it needs Discord's approval.
+
+### Decided by the owner before building
+
+- **An iPad sees what actions do only while it may edit.** Since 0.6.0: never.
+- **The editor in the PC's browser needs no permission**, because it opens only on the PC itself.
+- **One wallpaper for the deck, and a page can have its own.** The page on the PC has another one.
+- **No accent colour for a page.** Glass uses colour only where it means something.
+
+### Decided while building
+
+- **An action never changes.** Choosing something else makes a new action, and the PC throws away those that no tile uses. So Undo only has to look at the tiles,
+  and an iPad with old pages can't run something that its tile doesn't say.
+- **The shortcut recorder is a window that has to be in front**, and closes after 30 seconds. It sees only the keys pressed in it. Nothing watches the keyboard.
+- **The list of programs is the Start menu**, read from Windows with names and icons. It also has Store apps. A program that isn't there can be chosen as a file.
+- **“If it is open already, go to its window”** is offered for programs where Windows tells the file name.
+- **Pictures are drawn anew in the browser** before they are sent: at most 640 pixels for a tile and 2732 for a wallpaper. That also removes where a photo was
+  taken. The PC takes only PNG, JPEG and WebP up to 6 MB, and names each file after its contents. It removes those that nothing uses when it starts.
+- **Importing:** the PC checks the whole file first. Then the window shows every step of every tile in its own words, never in words from the file, and nothing is
+  saved until the owner agrees. “Only how they look” adds the pages without any actions. Everything gets new IDs, so an import can't replace something.
+- **An exported file also holds the texts that tiles type.** The window for exporting says so.
+- **The PC's editor can't run actions.** It only changes them.
+- **Old decks are brought along.** `deck.json` has version 2. The file from version 0.4 is kept as `deck-version-1.json`.
+- **All 1,512 icons of Phosphor** are in the program. They are loaded only when somebody looks for an icon.
+
+### Results
+
+The owner tried 0.6.0 and said: “Ok it works.” They didn't go through the test list point by point, so what is listed below as not tried is not confirmed one by one.
+
+| Checked automatically | Where |
+|---|---|
+| Building a page from nothing with the mouse: every kind of tile and action, icons, emoji, an own picture, folders, sizes, wallpapers, Undo and Redo | Linux in Chromium, and real Windows in Edge (GitHub's PC) |
+| Exporting, deleting and importing a page; what it shows first; damaged files are refused | The same |
+| Right-click menus, keys, copying to another page, sorting pages; windows from 1100 to 2000 points wide. The iPad follows. The window can't run anything | The same |
+| An iPad can't change the deck, nothing for editing answers it, and it never hears what actions do. The log holds none of it | The same |
+| Dragging a tile, Undo, the right-click menu, sorting pages and adding the Gaming Deck, in Firefox 162 | Linux, by hand with a script that isn't part of the tests |
+| The Desktop Deck and the Gaming Deck fit, with and without the programs, and send the right keys | Linux, with pretend programs. GitHub's PC has none of these programs, so there only the rest of the pages was checked |
+| The list of programs, and their icons | Real Windows, with its 126 programs |
+| Opening a program from that list | Real Windows |
+| The window that records a shortcut, and the windows for choosing a file or folder | Real Windows, with real keys. In the browser test, a pretend PC answers |
+| A deck from version 0.4 comes along | Linux and Windows, with a test file. Not with the owner's own deck |
+
+**Not tried anywhere, so the owner's test is the first time:** Zen, Spotify, Discord, Steam and Battle.net themselves; F13 and F14 in Discord, also while a game runs; the keys of the
+Game Bar in a game; sending a window to the second screen; the window in Zen itself. Some games and anti-cheat systems ignore
+simulated keys. rustydeck doesn't try to get around that.
+
 ## Phase 2
 
 ### Decided by the owner before building

@@ -88,7 +88,7 @@ const TO_SETTLE: Duration = Duration::from_millis(400);
 impl Action {
     pub fn check(&self) -> Result<(), String> {
         let short = |text: &str, most: usize| {
-            let good = !text.trim().is_empty() && text.len() <= most;
+            let good = !text.trim().is_empty() && text.chars().count() <= most;
             good.then_some(()).ok_or("something is empty or too long".to_string())
         };
         match self {

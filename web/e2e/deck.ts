@@ -1,9 +1,9 @@
-// The paired deck with the real program: actions, the volume, editing and saving.
+// The paired deck with the real program: actions, the volume, and changes that come from the PC.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { Ipad, looksRight, pair, sideways, talk } from './ipad.ts'
+import { Ipad, looksRight, pair, side, sideways, talk } from './ipad.ts'
 import { done, folder, openBrowser, pictures, pretend, start, step, stop } from './program.ts'
 
 await start()
@@ -144,70 +144,81 @@ try {
   })
 
   const file = () => JSON.parse(readFileSync(join(folder, 'deck.json'), 'utf8'))
-  await step('without permission from the PC, nothing can be changed', async () => {
+  await step('an iPad can use the deck, but never change it', async () => {
+    assert.equal(await page.getByRole('button', { name: /Edit/ }).count(), 0)
+    // Where a long press started editing before
+    await ipad.press(await ipad.emptyPlace(), 700)
+    assert.equal(await page.locator('.editing, dialog, .corner').count(), 0)
     const before = file()
     const pages = structuredClone(before.pages)
     pages[0].name = 'Hacked'
-    const { answers } = await talk(page, [{ type: 'hello', key }, { type: 'save', pages }])
+    const { answers } = await talk(page, [{ type: 'hello', key }, { type: 'save', pages, wallpaper: before.wallpaper, theme: 'dark', hold: 3, actions: {} }])
     const saved = answers.find((a) => a.type === 'saved')!
     assert.equal(saved.ok, false)
-    assert.match(saved.reason, /not allowed/)
+    assert.match(saved.reason, /only be changed on the PC/)
     assert.deepEqual(file(), before)
+    // And it hears only what the actions are called
+    const deck = answers.find((a) => a.type === 'deck')!
+    assert.ok(Object.values<Record<string, unknown>>(deck.actions).every((a) => a.name && !('do' in a)), 'only names')
   })
 
-  await step('editing starts when the PC allows it, and every change is saved', async () => {
-    await ipad.press(await ipad.emptyPlace(), 600)
-    await page.getByRole('dialog', { name: 'Allow editing on the PC' }).waitFor()
-    await ipad.settled()
-    await page.screenshot({ path: `${pictures}/deck-ask.png` })
-    await pc.getByText('Wants to edit the deck').waitFor()
-    await pc.getByRole('button', { name: 'Allow editing' }).click()
-    await ipad.button('Done').waitFor()
-    await pc.getByText(/May edit for 14:5/).waitFor()
-
-    const from = await ipad.middle(ipad.tile('ca'))
-    const to = await ipad.emptyPlace()
-    await ipad.drag([from], to.x - from.x, to.y - from.y)
-    await ipad.press(await ipad.middle(ipad.tile('ca')))
-    await page.getByLabel('Name').fill('Sums ÷')
-    await ipad.settled()
-    await page.screenshot({ path: `${pictures}/deck-edit.png` })
-    await ipad.button('Done').click()
-    await page.waitForTimeout(300)
-    const tile = file().pages[0].tiles.find((t: { id: string }) => t.id === 'ca')
-    assert.equal(tile.label, 'Sums ÷')
-    assert.equal(tile.does.tap, 'calculator')
-  })
-
-  await step('a second iPad sees the change, and everything is still there after a restart', async () => {
+  await step('a change on the PC shows on every iPad, and is still there after a restart', async () => {
     const other = await open()
     await pair(pc, other.page)
-    await other.tile('ca').getByText('Sums ÷').waitFor()
-    await ipad.button('Edit').click()
-    await ipad.press(await ipad.middle(ipad.tile('no')))
-    await page.getByLabel('Name').fill('Notes')
-    await other.tile('no').getByText('Notes', { exact: true }).waitFor()
-    await ipad.button('Done').click()
+    await side(pc).getByRole('button', { name: 'Start' }).click()
+    await pc.locator('section[aria-label=Start] [data-tile=ca]').click()
+    await pc.getByLabel('Name').fill('Sums ÷')
+    for (const one of [ipad, other]) await one.tile('ca').getByText('Sums ÷').waitFor()
     await other.page.context().close()
+    const tile = file().pages[0].tiles.find((t: { id: string }) => t.id === 'ca')
+    assert.equal(tile.does.tap, 'calculator')
 
     const before = { place: await ipad.box(ipad.tile('ca')), file: file() }
     await stop()
     await start()
     await page.reload()
     await ipad.tile('ca').getByText('Sums ÷').waitFor()
-    await ipad.tile('no').getByText('Notes', { exact: true }).waitFor()
     assert.deepEqual(await ipad.box(ipad.tile('ca')), before.place)
     assert.deepEqual(file(), before.file)
   })
 
-  await step('the PC can end editing', async () => {
-    await ipad.button('Edit').click()
-    const mine = pc.locator('.device', { hasText: 'Wants to edit' })
-    await mine.getByRole('button', { name: 'Allow editing' }).click()
-    await ipad.button('Done').waitFor()
-    await pc.getByRole('button', { name: 'Stop editing' }).click()
-    await ipad.button('Edit').waitFor()
-    await page.getByText('The time for editing is over').waitFor()
+  await step('an open page notices that the program was replaced', async () => {
+    const context = await browser.newContext({ viewport: sideways, hasTouch: true, ignoreHTTPSErrors: true })
+    let version: string | undefined
+    await context.routeWebSocket(/\/live$/, (ws) => {
+      const real = ws.connectToServer()
+      real.onMessage((m) => ws.send(version ? String(m).replace(/("version":")[^"]+/, `$1${version}`) : m))
+    })
+    const old = await context.newPage()
+    await old.goto(page.url())
+    await old.locator('.tile').first().waitFor()
+    await old.evaluate(() => Object.assign(window, { old: true }))
+    version = '99.0.0'
+    await stop()
+    await start()
+    await old.waitForFunction(() => !('old' in window), undefined, { timeout: 15_000 })
+    await old.locator('.tile').first().waitFor()
+    await context.close()
+    await page.locator('.app:not(.away)').waitFor({ timeout: 15_000 })
+  })
+
+  await step('light or dark comes from the PC', async () => {
+    const background = (on = page) => on.locator('.app > .wallpaper .sky').first().evaluate((sky) => getComputedStyle(sky).color)
+    await side(pc).getByRole('button', { name: 'Settings' }).click()
+    const choose = async (name: string) => {
+      await pc.getByRole('button', { name, exact: true }).click()
+      await page.locator(`:root[data-theme=${name.toLowerCase()}]`).waitFor()
+    }
+    await page.emulateMedia({ colorScheme: 'light' })
+    await choose('Dark')
+    const dark = await background()
+    await choose('Light')
+    const light = await background()
+    assert.notEqual(light, dark)
+    await page.emulateMedia({ colorScheme: 'dark' })
+    assert.equal(await background(), light, 'light, though the iPad is dark')
+    await choose('System')
+    assert.equal(await background(), dark)
   })
   assert.deepEqual(errors, [])
 } finally {

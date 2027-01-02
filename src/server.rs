@@ -10,7 +10,7 @@ use axum::body::Body;
 use axum::extract::{ConnectInfo, DefaultBodyLimit, Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri, header};
 use axum::middleware::{self, Next};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use rust_embed::RustEmbed;
@@ -18,8 +18,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use socket2::{Domain, Protocol, Socket, Type};
 
-use crate::net;
+use crate::deck::Wallpaper;
 use crate::state::App;
+use crate::{edit, live, net};
 
 /// The pages, built by Vite into `web/dist`.
 #[derive(RustEmbed)]
@@ -61,7 +62,12 @@ pub fn setup_router(app: Arc<App>) -> Router {
         .route("/api/pc", get(pc))
         .route("/api/pc/code", post(make_code).delete(forget_code))
         .route("/api/pc/remove", post(remove))
-        .route("/api/pc/editing", post(allow_editing))
+        .route("/api/pc/wallpaper", post(set_wallpaper))
+        // Where the editor was before 0.6.0
+        .route("/editor", get(|| async { Redirect::permanent("/pc") }))
+        .route("/api/pc/live", get(live::on_the_pc))
+        .merge(edit::routes())
+        .merge(edit::picture_routes())
         .route_layer(middleware::from_fn(only_on_the_pc));
     let router = Router::new()
         .route("/", get(|| file("setup.html")))
@@ -71,13 +77,14 @@ pub fn setup_router(app: Arc<App>) -> Router {
     finish(router, app)
 }
 
-/// `https`. Without pairing there is only the pairing itself, and an example that controls nothing.
+/// `https`. Without pairing there is only the pairing itself, and an example that controls nothing. Nothing here can change the deck.
 pub fn deck_router(app: Arc<App>) -> Router {
     let router = Router::new()
         .route("/", get(|| file("index.html")))
         .route("/example", get(|| file("example.html")))
         .route("/api/pair", post(pair))
-        .route("/live", get(crate::live::live));
+        .route("/live", get(live::live))
+        .merge(edit::picture_routes().route_layer(middleware::from_fn_with_state(app.clone(), edit::only_paired)));
     finish(router, app)
 }
 
@@ -113,7 +120,7 @@ async fn guard(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<Socke
     // The page about the certificate looks whether a picture loads over https
     let secure = app.secure.as_ref().map(|s| format!("https://{}:{}", s.certificate.name, s.port)).unwrap_or_default();
     let policy = format!(
-        "default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data: {secure}; object-src 'none'; base-uri 'none'; \
+        "default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data: blob: {secure}; object-src 'none'; base-uri 'none'; \
          form-action 'none'; frame-ancestors 'none'"
     );
     if let Ok(policy) = HeaderValue::from_str(&policy) {
@@ -232,7 +239,7 @@ async fn pc(State(app): State<Arc<App>>) -> Response {
     let pair =
         code.as_ref().and_then(|c| c.digits.as_ref()).zip(secure_address(&app)).map(|(digits, a)| Link::new(format!("{a}#pair={digits}")));
     let made = app.secure.as_ref().map_or(0, |s| s.certificate.made());
-    let devices = app.devices.list(now);
+    let devices = app.devices.list();
     let body = json!({
         "version": env!("CARGO_PKG_VERSION"),
         "setup": app.name.as_ref().map(|name| Link::new(format!("http://{name}:{}/", app.port))),
@@ -242,6 +249,7 @@ async fn pc(State(app): State<Arc<App>>) -> Response {
         "devices": devices,
         "publicNetworks": crate::platform::public_networks(),
         "problems": app.problems,
+        "wallpaper": app.deck.pc_wallpaper(),
     });
     ([(header::CACHE_CONTROL, "no-store")], Json(body)).into_response()
 }
@@ -270,16 +278,11 @@ async fn remove(State(app): State<Arc<App>>, Json(what): Json<Remove>) -> Respon
     }
 }
 
-#[derive(Deserialize)]
-struct AllowEditing {
-    id: String,
-    allow: bool,
-}
-
-async fn allow_editing(State(app): State<Arc<App>>, Json(what): Json<AllowEditing>) -> StatusCode {
-    app.devices.allow_editing(&what.id, what.allow, Instant::now());
-    app.tell_everyone();
-    StatusCode::NO_CONTENT
+async fn set_wallpaper(State(app): State<Arc<App>>, Json(wallpaper): Json<Wallpaper>) -> Response {
+    match app.deck.set_pc_wallpaper(wallpaper) {
+        Ok(_) => StatusCode::NO_CONTENT.into_response(),
+        Err(why) => refused(format!("This could not be saved: {why}.")),
+    }
 }
 
 #[cfg(test)]

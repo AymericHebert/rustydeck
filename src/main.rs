@@ -3,10 +3,12 @@
 mod actions;
 mod cert;
 mod deck;
+mod edit;
 mod keys;
 mod live;
 mod net;
 mod pairing;
+mod pictures;
 mod platform;
 mod server;
 mod starter;
@@ -22,6 +24,7 @@ use axum_server::tls_rustls::RustlsConfig;
 use cert::Certificate;
 use deck::DeckStore;
 use pairing::Devices;
+use pictures::Pictures;
 use state::{App, Secure};
 
 /// Plain `http`. The deck uses `https` on the next one. The iPad's Home Screen icon remembers it, so it stays the same.
@@ -63,7 +66,12 @@ fn main() {
     problems.extend(problem);
     let (deck, problem) = DeckStore::load(folder.join("deck.json"));
     problems.extend(problem);
-    let app = Arc::new(App::new(net::local_name(), port, secure, devices, deck, problems));
+    let pictures = Pictures::new(folder.join("pictures"));
+    // A deck that was set aside may still get repaired, and then needs its pictures
+    if !store::has_set_aside(&folder, "deck.json") {
+        pictures.sweep(&deck.pictures());
+    }
+    let app = Arc::new(App::new(port, secure, devices, deck, pictures, problems));
     app.look_at_volume();
     watch_volume(app.clone());
 

@@ -4,14 +4,15 @@
   import App from '../deck/App.svelte'
   import Control from '../deck/Control.svelte'
   import { Deck, type Tile } from '../deck/deck.svelte.ts'
+  import { standard } from '../deck/wallpapers.ts'
   import { minutes, percent } from '../deck/format.ts'
   import Icon from '../deck/Icon.svelte'
   import { actions, type Example, pages } from './plan.ts'
   import { graph, pc } from './pretend.svelte.ts'
 
-  const deck = new Deck(pc, true)
+  const deck = new Deck(pc, { mixer: true })
   deck.actions = actions
-  deck.load(pages)
+  deck.load({ pages, wallpaper: standard, theme: 'system', hold: 1 })
   onMount(() => pc.start())
 
   /** Three quarters of a circle with radius 42. */

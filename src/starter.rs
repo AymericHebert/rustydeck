@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use crate::actions::{Action, System};
-use crate::deck::{Deck, Gesture, Kind, Layout, Page, Saved, Spot, Tile, Tone};
+use crate::deck::{Background, Deck, Gesture, Kind, Layout, Page, Saved, Size, Spot, Tile, Tone};
 use crate::platform;
 
 /// One page as a drawing: every pair of letters is a tile, and a tile covers all the places with its letters.
@@ -127,7 +127,17 @@ fn new_note() -> Action {
 }
 
 fn tile(id: &str, kind: Kind, label: &str, icon: &str, tone: Tone) -> Tile {
-    Tile { id: id.into(), kind, label: label.into(), icon: icon.into(), tone, does: BTreeMap::new(), inside: Vec::new() }
+    Tile {
+        id: id.into(),
+        kind,
+        label: label.into(),
+        icon: icon.into(),
+        picture: None,
+        tone,
+        background: Background::Glass,
+        does: BTreeMap::new(),
+        inside: Vec::new(),
+    }
 }
 
 fn page(id: &str, name: &str, icon: &str, tiles: Vec<Tile>, wide: &Drawing, tall: &Drawing) -> Page {
@@ -136,7 +146,16 @@ fn page(id: &str, name: &str, icon: &str, tiles: Vec<Tile>, wide: &Drawing, tall
         layout.retain(|id, _| tiles.iter().any(|t| t.id == *id));
         layout
     };
-    Page { id: id.into(), name: name.into(), icon: icon.into(), wide: place(wide), tall: place(tall), tiles }
+    Page {
+        id: id.into(),
+        name: name.into(),
+        icon: icon.into(),
+        size: Size::Normal,
+        wallpaper: None,
+        wide: place(wide),
+        tall: place(tall),
+        tiles,
+    }
 }
 
 fn draw(rows: &Drawing) -> Layout {
