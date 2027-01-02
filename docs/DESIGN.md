@@ -49,7 +49,7 @@ another one. A new one fades in over the old one.
 
 ## Tiles
 
-Stat, dial, now playing and mixer channel are only on the example page so far, at `/example`.
+Dial and mixer channel are only on the example page so far, at `/example`.
 
 | Kind | Look |
 |---|---|
@@ -57,10 +57,20 @@ Stat, dial, now playing and mixer channel are only on the example page so far, a
 | Toggle | A button with a switch. The icon turns grey when off |
 | Slider, mixer channel | rustymix's slider: number, thin rail, white pill, label. Grey and "Off" when muted |
 | Dial | Three quarters of a ring, with the number in the middle |
-| Stat | Name, number with a small unit, and a line with a light fill below it |
-| Now playing | The cover, with a blurred copy of it tinting the whole tile. Cover on the left, or on top when the tile is tall |
+| Stat | Name, number with a small unit, and the last minute as a line with a light fill below it. The newest is on the right. The line can be left out. A dash while there is no number |
+| Now playing | The concept **Card**: the cover, with a blurred copy of it tinting the whole tile. See below |
 | Clock | Thin digits and the date |
 | Folder | Small pictures of what is inside. Opens as a pane in the middle while the page behind it fades |
+
+**Now playing** fits itself to its tile. The owner chose these three:
+
+| Shape | What is on it |
+|---|---|
+| Wide (4 by 2) | Cover on the left; song, seek bar with times, and the buttons on the right |
+| Square (2 by 2) | Cover on top, song and buttons below. A taller one has the seek bar too |
+| Strip (2 by 1) | Small cover, song, play and next. A longer one has “previous” too |
+
+“Nothing is playing” stands there otherwise. Without a length, such as for a live stream, there is no seek bar. What a program doesn't allow is pale.
 
 **Background:** glass is the normal one. A tile can also be filled with its colour, and then everything on it is in `--ink-inverse`, or with its own picture,
 and then the label is white on a shadow. Both are for a few tiles that matter most, such as the microphone in the Gaming Deck.
@@ -77,6 +87,10 @@ A failure also shakes the tile once and stays longer.
   size while the contents change, and they scroll between the title and the buttons.
 - **A sentence below the pages**, when a reason doesn't fit on a tile. It leaves by itself.
 - **No connection:** the tiles turn paler, and the bar says “Looking for your PC…”.
+
+## The dock
+
+The pages, and at the end a **lock**, only if a page comes up by itself with a program. Open: pages change by themselves. Closed and pale behind: this page stays. A sentence says so after each tap.
 
 ## Other pages
 

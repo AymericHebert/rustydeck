@@ -1,5 +1,49 @@
 # Decisions and test results
 
+## Phase 4
+
+Version 0.7.0. The owner hasn't tried it yet.
+
+### Decided by the owner before building
+
+- **After leaving a linked program for one without a page, the deck goes back** to the page from before.
+- **The lock stops only automatic changes.** Swiping and the dock still work.
+- **The music can be controlled while Windows is locked.** This changed section 4 of the plan.
+- **CPU temperature:** “I have argus which as a MCP, use that, and LibreHardwareMonitor as a second option, if nothing is found for the temp we leave it out.”
+
+They were also told, and didn't object: music buttons are fixed commands and not saved actions; games are linked by choosing from the programs that are open; the GPU's load comes
+from Windows, as in Task Manager, and only its temperature from NVIDIA.
+
+### Decided while building
+
+- **Argus is asked only while it is open.** rustydeck never starts it by itself. It starts a second `Argus.exe --mcp` without a window, which ends again when no page shows the temperature.
+  **Nobody here has seen a real answer of Argus**: its website was blocked by the network, and its repository wasn't allowed to be added. So rustydeck reads the list of tools that Argus gives,
+  uses only one that reads and needs nothing, and looks for a number that is clearly the processor's temperature. If that fails, the log names the tools and the fields, without their values.
+- **The PC measures only what somebody sees.** The page tells the PC which stats and whether the music is in view. Hidden pages and a dark iPad cost nothing.
+- **What is in front is looked at only if an iPad is connected and a page is linked.** An iPad hears which page to show, never the name of the program.
+- **A program brings up one page.** Linking it to another page takes it from the first. An imported page doesn't take a program from a page that is there already.
+- **Nothing moves under a finger or a question.** The page changes as soon as the finger lets go.
+- **Each iPad remembers its own lock**, also after it is closed.
+- **The music moves at once on the iPad**, and waits 1.5 seconds for the PC to agree. A song moves only when the finger lets go of the seek bar.
+- **Spotify gives Windows a cover with empty sides and its logo below.** rustydeck cuts them off, and only if the sides are really empty.
+- **`deck.json` has version 3.** Older files are brought along, and the old file is kept beside it. Exported files have the same number.
+- **The ready-made page Music shows the song now**, and there is a new one, PC stats. It leaves out what the PC doesn't tell. The Desktop Deck and the Gaming Deck stay as they were.
+
+### Results
+
+| Checked automatically | Where |
+|---|---|
+| CPU, memory, GPU, download and upload are measured and arrive on the iPad's page | Real Windows (GitHub's PC) |
+| A song is read from Windows, and paused, skipped and moved | Real Windows, with a made-up song of the test itself |
+| The program in front is noticed, and its page comes up by itself, with Notepad | Real Windows, in Edge |
+| Everything on the Card in six shapes, its seek bar, long titles, silence, and music while the PC is locked | Linux in Chromium, with pretend songs |
+| The CPU temperature from Argus and from LibreHardwareMonitor | Linux, with **a made-up Argus** and made-up answers |
+| The page goes back, a swipe wins, the lock holds, also after opening the deck again | Linux in Chromium |
+| A stranger hears nothing of all this, and no program or song is in the log | Linux in Chromium |
+
+**Not tried anywhere, so the owner's test is the first time:** Argus and LibreHardwareMonitor themselves; the temperature and the memory of a real graphics card; Spotify, Zen and their covers; a game in
+full screen, or one that protects itself; the stats beside Task Manager; how much CPU rustydeck uses on the owner's PC; all of it on the iPad itself, in Safari.
+
 ## Phase 3
 
 ### After the owner tried 0.5.0
