@@ -239,7 +239,8 @@ Existing decks look like grids of identical icons. This one should feel like a c
 
 Added after Phase 3, because the owner asked for it.
 
-**Goal:** see and control the voice call from the deck, with the concept **List** in `web/src/concepts/`, also as a square.
+**Goal:** see and control the voice call from the deck, with the concept **Strip** in `web/src/concepts/`, also in its small size.
+Tapping a face opens a slider for how loud that person is. Strip replaced List before building, because the owner prefers it.
 
 1. **Check first, with a small test on the owner's PC.** They talk in servers and in private calls, so try both. Through Discord's local connection: does it work without Discord's approval? Does it give the
    people in the call, who talks, the own mute and deafen, and how loud a person is? Does it show who streams? Tell the owner the result before building more.
@@ -250,9 +251,9 @@ Added after Phase 3, because the owner asked for it.
 - Never use the owner's own account key, and never change Discord's program. Discord forbids both.
 
 **You test**
-1. Join a call in a server, then a private one. The list shows the right people.
+1. Join a call in a server, then a private one. The strip shows the right people.
 2. Mute and deafen on the iPad, then in Discord. Both always show the same.
-3. Make one person quieter. Close Discord and open it again: the list recovers.
+3. Make one person quieter. Close Discord and open it again: the strip recovers.
 
 **Done when** the list passes, or the test in step 1 shows that Discord doesn't allow it and the owner knows why.
 
@@ -381,7 +382,7 @@ Until Phase 6 is done, EternalMonitor can cover the monitor side.
 | 2 Pairing and deck | **Complete** | Tested by the owner with version 0.4.0. Results are in `docs/DECISIONS.md` |
 | 3 Editor | **Complete** | The owner tried 0.5.0 to 0.6.3: “Ok it works great.” Results are in `docs/DECISIONS.md` |
 | 4 Media, stats, auto pages | Not started | |
-| 4b Discord | Not started | Concept List chosen. Starts with a test of what Discord allows |
+| 4b Discord | **Step 1 of 3** | Concept Strip chosen. First the small test on the owner's PC, in `discord-test/` |
 | 5 rustymix | Not started | |
 | 6 Monitor mode | Not started | |
 | 7 Release | Not started | |

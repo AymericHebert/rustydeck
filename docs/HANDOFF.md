@@ -1,6 +1,7 @@
 # Handoff
 
-**State:** Phase 3 is complete. The owner tried 0.6.3: “Ok it works great.” Phase 4 has not started.
+**State:** Phase 4b has begun, before Phase 4, because the owner asked for it. Only its step 1 exists: a small test of what Discord allows. **It waits for the owner's result.**
+rustydeck itself is unchanged since 0.6.3, with which the owner completed Phase 3.
 
 ## What works
 
@@ -75,10 +76,13 @@ An iPad is set up, paired and removed. It uses the deck. Pages are built only on
 
 ## Exact next step
 
-1. Start Phase 4 when the owner asks. Flag plan changes first. The tiles for music and stats are already designed, on the example page.
-2. The owner chose the widgets: **Card** for music, in Phase 4, and **List** for Discord, in the new Phase 4b. Both are in `PLAN.md` and `docs/DECISIONS.md`.
+1. **Phase 4b:** the owner runs `rustydeck-discord-test.exe` and sends back `rustydeck-discord-test.txt`. Tell them what it means, and write it into `docs/DECISIONS.md`.
+   Get a yes to the proposals there. **Only then build** steps 2 and 3, for what the report shows to work.
+   - The test is in `discord-test/`, a program of its own. `.github/workflows/discord-test.yml` builds it on every push that changes it. `link.rs` is the connection, and `tests.rs` has a
+     pretend Discord. Both can move into rustydeck. Take the folder, the workflow and its line in `.gitignore` away afterwards.
+   - Phase 4 comes after that, when the owner asks. The tiles for music and stats are already designed, on the example page.
+2. The owner chose the widgets: **Card** for music, in Phase 4, and **Strip** for Discord, in Phase 4b, where tapping a face opens a slider for that person. Both are in `PLAN.md` and `docs/DECISIONS.md`.
    - The concepts are in `web/src/concepts/`. They are not part of the program. `npx vite build -c vite.concepts.ts --outDir <folder>` in `web` makes one file to look at. Take the folder,
      `concepts.html` and `vite.concepts.ts` away once both widgets are built.
-   - Found so far, from search results only, because `docs.discord.com` and `developer.spotify.com` were blocked by the network here: Discord's local connection (RPC) has the voice channel, its
-     people, who talks, and mute and deafen. It may need Discord's approval. No source says that it shows who streams. Read the official page before Phase 4b.
+   - What Discord's documentation says is in `docs/DECISIONS.md`. `docs.discord.com` is blocked by the network here, but the same text is on GitHub, in `discord/discord-api-docs`.
 3. Ideas that were only offered: a hold of its own length for each tile; the window without an address bar, through Edge's app mode.

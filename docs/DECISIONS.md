@@ -1,5 +1,34 @@
 # Decisions and test results
 
+## Phase 4b
+
+Started before Phase 4, because the owner asked for it.
+
+### Decided by the owner before building
+
+- **Strip, not List.** The whole call in one row: faces with names, a green ring for who talks, and Mute, Deafen and Leave.
+- **Tapping a face opens a slider** for how loud that person is, if the test shows that Discord allows it.
+
+### What Discord's documentation says
+
+Read on 2027-01-02 in Discord's own repository, `discord/discord-api-docs`, at commit `391bea7`, in `developers/topics/rpc.mdx` and `oauth2.mdx`. `docs.discord.com` is blocked by the network here.
+**None of it has been tried on the owner's PC yet.**
+
+- Access needs Discord's approval, except for people on the application's list of testers, at most 50.
+- It has the people in a call, who talks, the own mute and deafen, leaving, and how loud a person is (0 to 200). It also names private calls and groups.
+- **Who streams isn't in it.** The test looks for it anyway.
+- Only one program at a time can change the voice settings. Others are locked out until it disconnects.
+- A key lasts a week, and can be renewed. With “Public Client” turned on at Discord, this should work without the application's secret.
+
+From other people's projects, also not checked: [one](https://github.com/ver-1000000/discord-rpc-mcp/issues/1) got a key without a secret, but only for an accepted tester (otherwise
+`invalid_scope`). [Another](https://github.com/DasCarstel/streamdeck-whispaste-discord) could not. Private calls [often come back empty](https://github.com/devcode90/Dynamic-Island-for-Windows/pull/119), and
+have no name.
+
+### Proposed, and waiting for the test and the owner's yes
+
+- **No secret at all**, if the test gets a key without one. The plan says that the secret stays on the PC. Having none is safer.
+- **No “Live” label**, if the test doesn't find who streams.
+
 ## Phase 3
 
 ### After the owner tried 0.5.0
@@ -38,7 +67,7 @@ They also asked when widgets for Discord and Spotify would fit best, and wanted 
 They chose from six concepts (`web/src/concepts/`), on a page with made-up data:
 
 - **Music: Card.** Cover, song, progress and buttons, through Windows, without a login. Part of Phase 4. Not chosen: Poster, Library.
-- **Discord: List.** Everybody with a name and status, and how loud each person is. A phase of its own after Phase 4, called 4b. Not chosen: Strip, Stage.
+- **Discord: Strip**, which the owner said before Phase 4b was built: “for discord I prefered strip not list”. Until then, these files said List. Not chosen: List, Stage.
 - They have Spotify Premium, so Library stays possible later.
 - They talk in servers and in private calls about equally. Both have to be tested.
 - Nobody has checked yet what Discord's local connection really gives, or whether it needs Discord's approval.
