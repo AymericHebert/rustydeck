@@ -23,7 +23,9 @@
   $effect(() => void (document.documentElement.dataset.theme = deck.theme))
 
   const fingers = new Set<number>()
-  function finger({ type, pointerId }: PointerEvent) {
+  function finger({ type, pointerId, isPrimary }: PointerEvent) {
+    // The first finger of a new touch. Whatever is still counted was never told to have gone
+    if (type === 'pointerdown' && isPrimary) fingers.clear()
     if (type === 'pointerdown') fingers.add(pointerId)
     else fingers.delete(pointerId)
     deck.touching = fingers.size
