@@ -1,6 +1,6 @@
 [package]
 name = "rustydeck"
-version = "0.6.3"
+version = "0.8.0"
 edition = "2024"
 license = "MIT"
 description = "Turns an iPad into a control deck for a Windows PC"
@@ -27,29 +27,44 @@ sha2 = "0.11.3"
 simplelog = { version = "0.12.2", default-features = false }
 socket2 = "0.6.7"
 time = "0.3.55"
-tokio = { version = "1.55.1", features = ["rt-multi-thread", "macros", "net", "time", "sync"] }
+tokio = { version = "1.55.1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync"] }
+ureq = { version = "3.6.1", default-features = false }
 
 [target."cfg(windows)".dependencies]
 png = "0.18"
 tray-icon = "0.29.0"
+ureq = { version = "3.6.1", default-features = false, features = ["native-tls-no-default"] }
 windows = { version = "0.101.0", features = [
+    "Foundation",
+    "Foundation_Collections",
+    "Media",
+    "Media_Control",
+    "Storage_Streams",
     "Win32_Foundation",
     "Win32_Graphics_Dwm",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
     "Win32_Graphics_Gdi",
     "Win32_Media_Audio",
     "Win32_Media_Audio_Endpoints",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
     "Win32_Networking_NetworkListManager",
     "Win32_Security",
+    "Win32_Security_Cryptography",
     "Win32_Storage_EnhancedStorage",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
+    "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_LibraryLoader",
     "Win32_System_Ole",
+    "Win32_System_Performance",
     "Win32_System_Power",
     "Win32_System_Registry",
     "Win32_System_RemoteDesktop",
     "Win32_System_Shutdown",
     "Win32_System_StationsAndDesktops",
+    "Win32_System_SystemInformation",
     "Win32_System_Threading",
     "Win32_System_Variant",
     "Win32_UI_HiDpi",
@@ -60,6 +75,9 @@ windows = { version = "0.101.0", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 windows-registry = "0.101.0"
+
+[target."cfg(windows)".dev-dependencies]
+windows = { version = "0.101.0", features = ["Win32_System_WinRT"] }
 
 [target."cfg(windows)".build-dependencies]
 embed-resource = "3.0.12"

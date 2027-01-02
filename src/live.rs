@@ -14,8 +14,11 @@ use tokio::sync::mpsc;
 
 use crate::actions::{Done, Failure, Volume, failed};
 use crate::deck::Changes;
+use crate::discord::{Voice, Wish};
+use crate::media::Command;
 use crate::platform;
 use crate::state::App;
+use crate::watching::{Wanted, Watcher};
 
 /// Close a connection that has been silent for this long. The pages say something every second.
 const SILENCE: Duration = Duration::from_secs(15);
@@ -41,6 +44,18 @@ enum FromPage {
     },
     Volume {
         level: f32,
+    },
+    /// For the call in Discord
+    Voice {
+        n: u32,
+        wish: Wish,
+    },
+    /// What the page shows right now
+    Watch(Wanted),
+    Media {
+        n: u32,
+        #[serde(flatten)]
+        command: Command,
     },
     /// Only the PC's own browser may do this
     Save(Changes),
@@ -118,12 +133,19 @@ async fn hello(app: &App, socket: &mut WebSocket) -> Option<String> {
 struct Told {
     deck: u64,
     volume: Option<Option<Volume>>,
+    voice: Option<Voice>,
+    wanted: Wanted,
+    stats: u64,
+    media: u64,
+    /// The number of the program in front, and its page
+    front: Option<(u64, Option<String>)>,
 }
 
 /// Ends when the iPad leaves, is removed, goes silent or sends nonsense. The page then connects again by itself.
 async fn talk(app: &Arc<App>, socket: &mut WebSocket, who: &Who) {
     let mut changed = app.changed.subscribe();
     let mut told = Told::default();
+    let watcher: Watcher = app.watching.new_watcher();
     let (ran, mut results) = mpsc::channel::<Ran>(MOST_RUNNING);
     let mut heard = tokio::time::Instant::now();
     let welcome = json!({ "type": "welcome", "version": env!("CARGO_PKG_VERSION") });
@@ -159,9 +181,32 @@ async fn talk(app: &Arc<App>, socket: &mut WebSocket, who: &Who) {
                 }
                 continue;
             }
+            Ok(FromPage::Voice { n, wish }) => {
+                if let Who::Ipad(_) = who {
+                    call(app, n, wish, &ran);
+                }
+                continue;
+            }
             Ok(FromPage::Volume { level }) => {
                 if level.is_finite() {
                     let _ = tokio::task::spawn_blocking(move || platform::set_volume(level.clamp(0.0, 1.0))).await;
+                }
+                continue;
+            }
+            Ok(FromPage::Watch(wanted)) => {
+                // What others look at is known already, so this page gets it now
+                told.stats = 0;
+                told.media = if wanted.media && told.wanted.media { told.media } else { 0 };
+                told.wanted = wanted.clone();
+                watcher.wants(wanted);
+                if news(app, socket, who, &mut told).await.is_none() {
+                    return;
+                }
+                continue;
+            }
+            Ok(FromPage::Media { n, command }) => {
+                if let Who::Ipad(_) = who {
+                    play(app, n, command, &ran);
                 }
                 continue;
             }
@@ -222,6 +267,34 @@ fn start(app: &Arc<App>, n: u32, id: String, confirmed: bool, results: &mpsc::Se
     });
 }
 
+/// The same for what an iPad asks of Discord.
+fn call(app: &Arc<App>, n: u32, wish: Wish, results: &mpsc::Sender<Ran>) {
+    let Ok(place) = results.clone().try_reserve_owned() else { return };
+    let app = app.clone();
+    tokio::spawn(async move {
+        let done = match platform::locked() {
+            Some(why) => failed(why),
+            None => app.discord.wish(wish).await,
+        };
+        place.send(Ran { r#type: "ran", n, ok: done.is_ok(), failure: done.err() });
+    });
+}
+
+/// Works while Windows is locked too: these can do nothing but move the music.
+fn play(app: &Arc<App>, n: u32, command: Command, results: &mpsc::Sender<Ran>) {
+    let Ok(place) = results.clone().try_reserve_owned() else { return };
+    let app = app.clone();
+    tokio::spawn(async move {
+        let done = tokio::task::spawn_blocking(move || {
+            let done = platform::play(command);
+            app.watching.nudge();
+            done
+        });
+        let done = done.await.unwrap_or_else(|_| failed("rustydeck made a mistake"));
+        place.send(Ran { r#type: "ran", n, ok: done.is_ok(), failure: done.err() });
+    });
+}
+
 async fn run(app: &Arc<App>, action: crate::actions::Action) -> Done {
     let app = app.clone();
     let work = move || {
@@ -247,7 +320,48 @@ async fn news(app: &App, socket: &mut WebSocket, who: &Who, told: &mut Told) -> 
         say(socket, &json!({ "type": "volume", "volume": volume })).await?;
         told.volume = Some(volume);
     }
+    let voice = app.discord.voice();
+    if told.voice.as_ref() != Some(&voice) {
+        say(socket, &json!({ "type": "voice", "voice": voice })).await?;
+        told.voice = Some(voice);
+    }
+    if !told.wanted.gauges.is_empty() {
+        let found = {
+            let stats = app.stats.lock().unwrap();
+            (stats.number != told.stats).then(|| stats.of(&told.wanted.gauges).map(|readings| (stats.number, readings))).flatten()
+        };
+        if let Some((number, readings)) = found {
+            say(socket, &json!({ "type": "stats", "stats": readings })).await?;
+            told.stats = number;
+        }
+    }
+    if told.wanted.media {
+        let found = app.media.lock().unwrap().newer_than(told.media);
+        if let Some((number, song)) = found {
+            say(socket, &json!({ "type": "media", "song": song })).await?;
+            told.media = number;
+        }
+    }
+    if let Who::Ipad(_) = who {
+        let front = in_front(app);
+        if let Some((n, page)) = front.as_ref().filter(|_| told.front != front) {
+            say(socket, &json!({ "type": "front", "n": n, "page": page })).await?;
+        }
+        told.front = front;
+    }
     Some(())
+}
+
+/// The number of the program in front, and the page that belongs to it.
+fn in_front(app: &App) -> Option<(u64, Option<String>)> {
+    if !app.deck.is_automatic() {
+        return None;
+    }
+    let (number, program) = {
+        let front = app.front.lock().unwrap();
+        (front.number, front.program.clone()?)
+    };
+    Some((number, app.deck.page_for(&program)))
 }
 
 async fn say(socket: &mut WebSocket, what: &impl Serialize) -> Option<()> {

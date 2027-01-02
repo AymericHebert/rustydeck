@@ -63,6 +63,7 @@ pub fn setup_router(app: Arc<App>) -> Router {
         .route("/api/pc/code", post(make_code).delete(forget_code))
         .route("/api/pc/remove", post(remove))
         .route("/api/pc/wallpaper", post(set_wallpaper))
+        .route("/api/pc/discord", post(connect_discord).delete(forget_discord))
         // Where the editor was before 0.6.0
         .route("/editor", get(|| async { Redirect::permanent("/pc") }))
         .route("/api/pc/live", get(live::on_the_pc))
@@ -250,6 +251,7 @@ async fn pc(State(app): State<Arc<App>>) -> Response {
         "publicNetworks": crate::platform::public_networks(),
         "problems": app.problems,
         "wallpaper": app.deck.pc_wallpaper(),
+        "discord": app.discord.setup(),
     });
     ([(header::CACHE_CONTROL, "no-store")], Json(body)).into_response()
 }
@@ -283,6 +285,24 @@ async fn set_wallpaper(State(app): State<Arc<App>>, Json(wallpaper): Json<Wallpa
         Ok(_) => StatusCode::NO_CONTENT.into_response(),
         Err(why) => refused(format!("This could not be saved: {why}.")),
     }
+}
+
+#[derive(Deserialize)]
+struct Connect {
+    application: String,
+}
+
+/// The owner says yes or no in Discord. The page asks `pc` how it goes.
+async fn connect_discord(State(app): State<Arc<App>>, Json(what): Json<Connect>) -> Response {
+    done(app.discord.connect(what.application.trim()))
+}
+
+async fn forget_discord(State(app): State<Arc<App>>) -> Response {
+    done(app.discord.forget())
+}
+
+fn done(how: Result<(), String>) -> Response {
+    how.map_or_else(refused, |()| StatusCode::NO_CONTENT.into_response())
 }
 
 #[cfg(test)]

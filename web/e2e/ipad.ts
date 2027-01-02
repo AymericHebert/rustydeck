@@ -103,18 +103,46 @@ export async function looksRight(ipad: Ipad, pages: string[], name: string) {
           const boxes = [...section.querySelectorAll('[data-tile]')].map((t) => t.getBoundingClientRect())
           const crossing = boxes.some((a, i) =>
             boxes.some((b, j) => i < j && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1))
-          const texts = [...section.querySelectorAll('strong, .label, .number, b, .one-line')].filter((t) => {
+          // A song may be longer than any tile, and ends in dots
+          const texts = [...section.querySelectorAll('strong, .label, .number, b, .one-line')].filter((t) => !t.closest('.song')).filter((t) => {
             const tile = (t.closest('.tile, .channel, .column') ?? section).getBoundingClientRect()
             const box = t.getBoundingClientRect()
             return box.width && (box.right > tile.right + 1 || box.left < tile.left - 1 || t.scrollWidth > t.clientWidth + 2)
           })
+          const buttons = [...section.querySelectorAll('.transport button')].filter((b) => {
+            const [tile, box] = [b.closest('.tile')!.getBoundingClientRect(), b.getBoundingClientRect()]
+            return box.width && (box.right > tile.right || box.left < tile.left || box.bottom > tile.bottom)
+          })
+          // The picture of a song stays above or beside its name
+          const overlap = (a: DOMRect, b: DOMRect) => a.width && b.width && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1
+          const box = (e: Element) => e.getBoundingClientRect()
+          const covered = [...section.querySelectorAll('.music')].filter((m) => {
+            const [a, b] = ['.cover img', '.song'].map((c) => m.querySelector(c))
+            return a && b && overlap(box(a), box(b))
+          }).map(() => 'the song')
+          // Nothing in a PC stat covers anything else, or leaves its tile
+          for (const stat of section.querySelectorAll('.stat')) {
+            const name = `${stat.closest('[data-tile]')!.getAttribute('data-tile')} ${stat.className}`
+            const parts = [...stat.querySelectorAll('.stat-title, .stat-main strong, .stat-chip, .stat-ring, .stat-rows > div, .stat-lanes > div')].map(box).filter((b) => b.width)
+            if (!parts.length) covered.push(`${name} is empty`)
+            if (parts.some((a, i) => parts.some((b, j) => i < j && overlap(a, b)))) covered.push(name)
+            const tile = box(stat.closest('.tile')!)
+            if (parts.some((b) => b.left < tile.left || b.right > tile.right || b.top < tile.top || b.bottom > tile.bottom)) covered.push(`${name} leaves its tile`)
+            // A lane or row is as high as it can be, but its text may still be higher
+            for (const lane of stat.querySelectorAll('.stat-lanes > div, .stat-ring')) {
+              const inside = [...lane.querySelectorAll('.stat-what, strong, b, .stat-part')].map(box).filter((b) => b.width)
+              if (inside.some((b) => b.top < box(lane).top - 1 || b.bottom > box(lane).bottom + 1)) covered.push(`${name} is too low for its text`)
+            }
+            if ([...stat.querySelectorAll('.stat-ring')].some((ring) => overlap(box(ring.querySelector('div')!), box(ring.querySelector('.stat-part')!)))) covered.push(`${name} has a name over its number`)
+          }
           return {
+            covered,
             outside: boxes.some((b) => b.right > outer.right + 1 || b.bottom > outer.bottom + 1),
             crossing,
-            cut: texts.map((t) => t.textContent),
+            cut: [...texts.map((t) => t.textContent), ...buttons.map((b) => b.ariaLabel)],
           }
         })
-        assert.deepEqual(wrong, { outside: false, crossing: false, cut: [] }, `${where}, ${view}, ${theme}`)
+        assert.deepEqual(wrong, { covered: [], outside: false, crossing: false, cut: [] }, `${where}, ${view}, ${theme}`)
       }
     }
   }

@@ -5,11 +5,11 @@ import { draw, pack } from '../deck/layout.ts'
 
 /** A line of a note: whether it should work, or still has to be tried. */
 export interface Line { sure: boolean; text: string }
-export interface Concept extends Tile { look?: string; says?: string; lines?: Line[] }
+export interface Concept extends Omit<Tile, 'look'> { design?: string; says?: string; lines?: Line[] }
 
 const button = (id: string, label: string, icon: string, tone: Tone = 'plain', more: Partial<Tile['does']> = {}): Concept =>
   ({ id, kind: 'button', label, icon, tone, does: { tap: `Open ${label}`, ...more } })
-const widget = (id: string, look: string, label: string): Concept => ({ id, kind: 'media', look, label, icon: '', tone: 'plain', does: {} })
+const widget = (id: string, design: string, label: string): Concept => ({ id, kind: 'media', design, label, icon: '', tone: 'plain', does: {} })
 const note = (label: string, says: string, lines: Line[]): Concept => ({ ...widget('note', 'note', label), says, lines })
 
 const usual: Record<string, Concept> = {

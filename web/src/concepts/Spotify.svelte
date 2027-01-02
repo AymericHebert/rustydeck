@@ -23,7 +23,7 @@
 {#snippet seek()}
   <div class="w-seek">
     <Control class="seek" label="Position" value={pc.position / pc.song.length} axis="sideways" set={(v) => (pc.position = v * pc.song.length)}>
-      <i class="line" data-track></i>
+      <i class="groove" data-track></i>
     </Control>
     <div class="times"><span>{minutes(pc.position)}</span><span>{minutes(pc.song.length)}</span></div>
   </div>

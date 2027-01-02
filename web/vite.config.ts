@@ -12,5 +12,7 @@ export default defineConfig({
     assetsInlineLimit: 0,
     rollupOptions: { input: ['index', 'setup', 'pc', 'example'].map((page) => here(`${page}.html`)) },
   },
-  test: { include: ['src/**/*.test.ts'] },
+  // The tests get the Svelte for browsers. In the one for servers, effects never run
+  resolve: process.env.VITEST ? { conditions: ['browser'] } : {},
+  test: { include: ['src/**/*.test.ts'], environment: './src/test-environment.ts', server: { deps: { inline: ['svelte'] } } },
 })

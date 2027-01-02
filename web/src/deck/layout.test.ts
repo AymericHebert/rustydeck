@@ -3,6 +3,7 @@ import { pages } from '../example/plan.ts'
 import { pc } from '../example/pretend.svelte.ts'
 import { Deck, tall, wide } from './deck.svelte.ts'
 import { arrange, freeSpot, tidy } from './layout.ts'
+import { usual } from './gauges.ts'
 import { standard } from './wallpapers.ts'
 
 const grid = { cols: 4, rows: 2 }
@@ -34,7 +35,7 @@ describe('the example pages', () => {
 describe('editing', () => {
   it('undoes one change at a time', () => {
     const deck = new Deck(pc)
-    deck.load({ pages: structuredClone(pages), wallpaper: standard, theme: 'system', hold: 3 })
+    deck.load({ pages: structuredClone(pages), wallpaper: standard, theme: 'system', hold: 3, limits: usual })
     const before = JSON.stringify(deck.saved)
     expect(deck.resize('discord', 2, 2)).toBe(true)
     expect(deck.duplicate(deck.pages[0]!.tiles[0]!)).toBe(false)

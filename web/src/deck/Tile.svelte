@@ -79,5 +79,5 @@
     {@render ring()}
   </button>
 {:else}
-  <div {...look}>{@render children()}</div>
+  <div {...look} role="group" aria-label={tile.label}>{@render children()}</div>
 {/if}

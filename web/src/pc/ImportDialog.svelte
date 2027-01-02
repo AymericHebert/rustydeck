@@ -31,6 +31,7 @@
     <p>Tiles can open programs and press keys on your PC. Add these only if you know what every line does, or trust where the file comes from.</p>
     {#each found.pages as page (page.id)}
       <h3>{page.name}</h3>
+      {#if page.programs}<p>Comes up by itself with {page.programs.join(', ')}</p>{/if}
       <ul>
         {#each inspect(page, found.actions) as tile (tile.id)}
           <li>

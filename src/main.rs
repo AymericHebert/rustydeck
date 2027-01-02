@@ -3,9 +3,12 @@
 mod actions;
 mod cert;
 mod deck;
+mod discord;
 mod edit;
+mod front;
 mod keys;
 mod live;
+mod media;
 mod net;
 mod pairing;
 mod pictures;
@@ -13,7 +16,10 @@ mod platform;
 mod server;
 mod starter;
 mod state;
+mod stats;
 mod store;
+mod temperature;
+mod watching;
 
 use std::net::{SocketAddr, TcpListener};
 use std::path::{Path, PathBuf};
@@ -23,6 +29,7 @@ use std::time::Duration;
 use axum_server::tls_rustls::RustlsConfig;
 use cert::Certificate;
 use deck::DeckStore;
+use discord::Discord;
 use pairing::Devices;
 use pictures::Pictures;
 use state::{App, Secure};
@@ -66,16 +73,23 @@ fn main() {
     problems.extend(problem);
     let (deck, problem) = DeckStore::load(folder.join("deck.json"));
     problems.extend(problem);
+    let (discord, problem) = Discord::load(folder.join("discord.json"));
+    problems.extend(problem);
     let pictures = Pictures::new(folder.join("pictures"));
     // A deck that was set aside may still get repaired, and then needs its pictures
     if !store::has_set_aside(&folder, "deck.json") {
         pictures.sweep(&deck.pictures());
     }
-    let app = Arc::new(App::new(port, secure, devices, deck, pictures, problems));
+    let app = Arc::new(App::new(port, secure, devices, deck, pictures, discord, problems));
     app.look_at_volume();
     watch_volume(app.clone());
+    stats::watch(&app);
+    temperature::watch(&app);
+    media::watch(&app);
+    front::watch(&app);
 
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().expect("the async runtime starts");
+    runtime.spawn(discord::run(app.clone()));
     if let Some((listener, tls)) = secure_server {
         let service = server::deck_router(app.clone()).into_make_service_with_connect_info::<SocketAddr>();
         runtime.spawn(async move {
@@ -139,7 +153,8 @@ fn settings_folder() -> PathBuf {
     folder
 }
 
-/// Starts a fresh log each time, so that it never grows large. It must never contain keys, typed text or macros.
+/// Starts a fresh log each time, so that it never grows large. It must never contain keys, typed text, macros, or what the owner
+/// listens to and uses.
 fn start_log(folder: &Path) {
     use simplelog::{ConfigBuilder, LevelFilter, WriteLogger};
     let config = ConfigBuilder::new().add_filter_allow_str("rustydeck").build();

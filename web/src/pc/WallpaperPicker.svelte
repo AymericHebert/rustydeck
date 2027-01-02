@@ -12,8 +12,10 @@
     choose: (wallpaper: Choice) => void
     /** Without these, there are only the ready-made ones */
     tools?: Tools
+    /** All beside each other, where there is room */
+    row?: boolean
   }
-  const { value, choose, tools }: Props = $props()
+  const { value, choose, tools, row = false }: Props = $props()
 
   let busy = $state(false)
   let problem = $state('')
@@ -34,7 +36,7 @@
   }
 </script>
 
-<div class="choices">
+<div class={['choices', { row }]}>
   {#each Object.entries(ready) as [id, { name }] (id)}
     <button type="button" class="choice" aria-label={name} aria-pressed={value !== undefined && 'ready' in value && value.ready === id} onclick={() => choose({ ready: id })}>
       <Wallpaper wallpaper={{ ready: id }} />
@@ -54,6 +56,7 @@
 
 <style>
   .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px; }
+  .row { grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); }
   .choice { position: relative; min-height: 0; width: 100%; aspect-ratio: 4 / 3; padding: 0; border: 0; border-radius: var(--round-small); overflow: hidden; }
   .choice:hover { filter: brightness(1.08); }
   .choice[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--ink); }

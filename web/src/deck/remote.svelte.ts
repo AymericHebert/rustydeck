@@ -1,15 +1,29 @@
 // The real PC, over the live connection. Matches `src/live.rs`.
+import { untrack } from 'svelte'
 import { Live, type LiveState, type Message } from '../live.ts'
 import type { Action } from './actions.ts'
 import { Deck, type Outcome, type Page, type Pc, type Saved, type Theme, type Tile, type Wallpaper } from './deck.svelte.ts'
+import { unframed } from './cover.ts'
+import { Follow } from './follow.ts'
+import type { Gauge, Limits, Reading } from './gauges.ts'
 import type { Keys } from './keys.ts'
+import { type Command, RemotePlayer } from './player.svelte.ts'
+import { Stats } from './stats.svelte.ts'
 import { Tools } from './tools.svelte.ts'
+import type { Person, Voice, Wish } from './voice.ts'
 
 interface Volume { level: number; muted: boolean }
 
 /** While a finger moves the slider, the PC's own news about the volume is late. */
 const OWN_VOLUME_FOR = 600
 const VOLUME_EVERY = 40
+/** Discord does more for it than Windows does */
+const LOUDNESS_EVERY = 100
+
+/** Where this iPad remembers its lock */
+const LOCKED = 'locked'
+const storage = () => (typeof localStorage === 'undefined' ? undefined : localStorage)
+const NOTHING = JSON.stringify({ gauges: [], media: false })
 
 export class Remote implements Pc {
   readonly tools: Tools
@@ -17,7 +31,20 @@ export class Remote implements Pc {
   state = $state<LiveState>('connecting')
   /** Unknown until the PC has answered */
   paired = $state<boolean | null>(null)
+  readonly player: RemotePlayer
+  readonly stats = new Stats()
+  /** Measured too, although no tile in view shows it: for choosing in the PC's window */
+  alsoWatched = $state.raw<Gauge[]>([])
   private volume = $state<Volume | null>(null)
+  private visible = $state(true)
+
+  private readonly follow = new Follow()
+  /** Goes up with news that may bring up another page */
+  private news = $state(0)
+  voice = $state.raw<Voice | null>(null)
+  /** What fingers set just now, by person */
+  private loud = $state<Record<string, number>>({})
+  private loudTimers = new Map<string, { timer: ReturnType<typeof setTimeout>; sent: number }>()
 
   private readonly live: Live
   /** Of the program on the PC, when this page was opened */
@@ -38,6 +65,19 @@ export class Remote implements Pc {
   constructor(address: string, private readonly keys: Pick<Keys, 'current' | 'works' | 'wrong'>, editing = false) {
     this.deck = new Deck(this, { editing })
     this.tools = new Tools(() => keys.current)
+    this.player = new RemotePlayer((command) => this.play(command), async (id, framed) => {
+      try {
+        const cover = await this.tools.cover(id)
+        return URL.createObjectURL(framed ? await unframed(cover).catch(() => cover) : cover)
+      } catch {
+        // The next song comes with the next one
+        return undefined
+      }
+    })
+    if (!editing) {
+      this.deck.locked = this.follow.locked = storage()?.getItem(LOCKED) === 'yes'
+      this.deck.turned = () => this.follow.turned()
+    }
     this.live = new Live(address, {
       hello: () => ({ type: 'hello', key: keys.current }),
       message: (m) => this.receive(m),
@@ -51,10 +91,18 @@ export class Remote implements Pc {
       return () => {}
     }
     this.live.start()
-    const hurry = () => document.visibilityState === 'visible' && this.live.hurry()
+    const hurry = () => {
+      this.visible = document.visibilityState === 'visible'
+      if (this.visible) this.live.hurry()
+    }
+    const stop = $effect.root(() => {
+      $effect(() => this.watch())
+      if (!this.deck.editing) $effect(() => this.goAlong())
+    })
     document.addEventListener('visibilitychange', hurry)
     addEventListener('online', hurry)
     return () => {
+      stop()
       this.live.stop()
       document.removeEventListener('visibilitychange', hurry)
       removeEventListener('online', hurry)
@@ -64,6 +112,8 @@ export class Remote implements Pc {
   private changed() {
     this.state = this.live.state
     if (this.state === 'connected') return
+    // After it, the PC has forgotten what this page wanted
+    this.watched = NOTHING
     for (const done of this.running.values()) done({ ok: false, reason: 'No connection' })
     this.running.clear()
   }
@@ -85,11 +135,23 @@ export class Remote implements Pc {
         return
       case 'deck':
         // Also those of changes that aren't saved yet
+        this.deck.automatic = Boolean(m.automatic)
         this.deck.actions = { ...this.deck.actions, ...(m.actions as Record<string, Action>) }
-        return this.receiveDeck({ pages: m.pages as Page[], wallpaper: m.wallpaper as Wallpaper, theme: m.theme as Theme, hold: m.hold as number })
+        return this.receiveDeck({ pages: m.pages as Page[], wallpaper: m.wallpaper as Wallpaper, theme: m.theme as Theme, hold: m.hold as number, limits: m.limits as Limits })
       case 'volume':
         this.toldVolume = m.volume as Volume | null
         return this.showVolume()
+      case 'voice':
+        this.voice = m.voice as Voice
+        return
+      case 'stats':
+        return this.stats.receive(m.stats as Partial<Record<Gauge, Reading | null>>)
+      case 'media':
+        return this.player.receive(m.song as Parameters<RemotePlayer['receive']>[0])
+      case 'front':
+        this.follow.told(m.n as number, m.page as string | null)
+        this.news++
+        return
       case 'ran': {
         this.running.get(m.n as number)?.(m as unknown as Outcome)
         this.running.delete(m.n as number)
@@ -103,6 +165,39 @@ export class Remote implements Pc {
           this.deck.say(m.reason as string)
         }
     }
+  }
+
+  // ---- what the page in view shows
+
+  /** The PC measures and reads only what somebody sees. */
+  private watch() {
+    const tiles = this.visible ? (this.deck.current?.tiles ?? []) : []
+    const gauges = [...new Set([...tiles.flatMap((t) => (t.kind === 'stat' && t.gauges) || []), ...this.alsoWatched])].sort()
+    const media = tiles.some((t) => t.kind === 'media')
+    const wanted = JSON.stringify({ gauges, media })
+    if (this.state === 'connected' && wanted !== this.watched && this.live.send({ type: 'watch', gauges, media })) this.watched = wanted
+  }
+  private watched = NOTHING
+
+  /** Goes to the page of the program in front, but never under a finger or a question. */
+  private goAlong() {
+    const { automatic, locked, touching, question, pages } = this.deck
+    void this.news
+    untrack(() => {
+      if (locked !== this.follow.locked) {
+        this.follow.lock(locked)
+        storage()?.setItem(LOCKED, locked ? 'yes' : 'no')
+      }
+      const now = this.deck.current?.id
+      if (!automatic || touching || question || now === undefined) return
+      const next = this.follow.next(now)
+      const page = next === null ? -1 : pages.findIndex((p) => p.id === next)
+      if (page >= 0) this.deck.go(page)
+    })
+  }
+
+  measured(tile: Tile) {
+    return this.stats.of(tile, this.deck.limits)
   }
 
   // ---- what is saved
@@ -135,9 +230,21 @@ export class Remote implements Pc {
 
   // ---- actions and the volume
 
-  run(action: string, confirmed: boolean): Promise<Outcome> {
+  run(action: string, confirmed: boolean) {
+    return this.ask({ type: 'run', action, confirmed })
+  }
+
+  wish(wish: Wish) {
+    return this.ask({ type: 'voice', wish })
+  }
+
+  private play(command: Command) {
+    return this.ask({ type: 'media', ...command })
+  }
+
+  private ask(message: object): Promise<Outcome> {
     const n = this.nextRun++
-    if (!this.live.send({ type: 'run', n, action, confirmed })) return Promise.resolve({ ok: false, reason: 'No connection' })
+    if (!this.live.send({ ...message, n })) return Promise.resolve({ ok: false, reason: 'No connection' })
     return new Promise((done) => this.running.set(n, done))
   }
 
@@ -161,6 +268,23 @@ export class Remote implements Pc {
       this.live.send({ type: 'volume', level })
       this.volumeTimer = setTimeout(() => this.showVolume(), OWN_VOLUME_FOR)
     }, wait)
+  }
+
+  loudness(person: Person) {
+    return this.loud[person.id] ?? person.volume
+  }
+
+  /** As for the volume, for every finger on its own. */
+  setLoudness({ id }: Person, volume: number) {
+    this.loud[id] = volume
+    const { timer, sent } = this.loudTimers.get(id) ?? { sent: -Infinity }
+    clearTimeout(timer)
+    const wait = Math.max(0, LOUDNESS_EVERY - (performance.now() - sent))
+    const send = () => {
+      void this.wish({ do: 'loud', person: id, volume }).then(({ ok, reason }) => ok || this.deck.say(`${reason}.`))
+      this.loudTimers.set(id, { timer: setTimeout(() => delete this.loud[id], OWN_VOLUME_FOR), sent: performance.now() })
+    }
+    this.loudTimers.set(id, { timer: setTimeout(send, wait), sent })
   }
 
   private showVolume() {

@@ -35,40 +35,54 @@ export class Tools {
 
   /** Where a picture can be shown from. Nothing until it has arrived. */
   url(id: string) {
-    const url = this.pictures.get(id)?.url
-    if (!url && !this.asked.has(id)) {
-      this.asked.add(id)
-      void this.load(id)
+    return this.from(`/api/picture/${id}`)
+  }
+  /** The picture of somebody in the call. */
+  face(face: string) {
+    return this.from(`/api/face/${face}`)
+  }
+
+  private from(path: string) {
+    const url = this.pictures.get(path)?.url
+    if (!url && !this.asked.has(path)) {
+      this.asked.add(path)
+      void this.load(path)
     }
     return url
   }
 
-  private async load(id: string) {
+  private async load(path: string) {
     let reply
     try {
       const key = this.key()
-      reply = await fetch(`/api/picture/${id}`, { headers: key ? { authorization: `Bearer ${key}` } : {} })
-      if (reply.ok) this.keep(id, await reply.blob())
+      reply = await fetch(path, { headers: key ? { authorization: `Bearer ${key}` } : {} })
+      if (reply.ok) this.keep(path, await reply.blob())
     } catch {
       // No connection just now. A picture that isn't there any more is another matter
-      setTimeout(() => this.load(id), AGAIN)
+      setTimeout(() => this.load(path), AGAIN)
     }
   }
 
-  private keep(id: string, blob: Blob) {
-    this.asked.add(id)
-    if (!this.pictures.has(id)) this.pictures.set(id, { url: URL.createObjectURL(blob), blob })
+  /** The cover of a song. It isn't kept: the next song has another one. */
+  async cover(id: string): Promise<Blob> {
+    return (await this.ask(`/api/cover/${id}`)).blob()
+  }
+
+  private keep(path: string, blob: Blob) {
+    this.asked.add(path)
+    if (!this.pictures.has(path)) this.pictures.set(path, { url: URL.createObjectURL(blob), blob })
   }
 
   async addPicture(blob: Blob): Promise<string> {
     const { id } = await (await this.ask('/api/edit/picture', { method: 'POST', body: blob })).json()
-    this.keep(id, blob)
+    this.keep(`/api/picture/${id}`, blob)
     return id
   }
 
   /** For exporting. Nothing if the PC has lost it. */
   async picture(id: string): Promise<Blob | undefined> {
-    return this.pictures.get(id)?.blob ?? this.ask(`/api/picture/${id}`).then((r) => r.blob(), () => undefined)
+    const path = `/api/picture/${id}`
+    return this.pictures.get(path)?.blob ?? this.ask(path).then((r) => r.blob(), () => undefined)
   }
 
   // ---- programs
@@ -81,6 +95,10 @@ export class Tools {
   /** Looks again, for a program that was installed just now. */
   forgetPrograms() {
     this.known = undefined
+  }
+  /** The programs that have a window just now. */
+  async openPrograms(): Promise<{ file: string; title: string }[]> {
+    return (await this.ask('/api/edit/open-programs')).json()
   }
   async programPicture(id: string) {
     return (await this.ask(`/api/edit/program-picture?id=${encodeURIComponent(id)}`)).blob()

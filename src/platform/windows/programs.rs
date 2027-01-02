@@ -1,6 +1,6 @@
 //! Opening things, and finding the windows of programs.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{
@@ -10,18 +10,24 @@ use windows::Win32::Foundation::{
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize};
+use windows::Win32::System::Diagnostics::ToolHelp::{
+    CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
+};
 use windows::Win32::System::Threading::{
-    GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+    CREATE_NO_WINDOW, GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+    QueryFullProcessImageNameW,
 };
 use windows::Win32::UI::Shell::{SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, ShellExecuteExW};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GW_OWNER, GWL_EXSTYLE, GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowTextLengthW, GetWindowThreadProcessId,
-    IsIconic, IsWindowVisible, SW_RESTORE, SW_SHOWNORMAL, SetForegroundWindow, ShowWindow, WS_EX_TOOLWINDOW,
+    EnumChildWindows, EnumWindows, GW_OWNER, GWL_EXSTYLE, GetClassNameW, GetForegroundWindow, GetWindow, GetWindowLongW,
+    GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, SW_RESTORE, SW_SHOWNORMAL,
+    SetForegroundWindow, ShowWindow, WS_EX_TOOLWINDOW,
 };
 use windows::core::{BOOL, HSTRING, PCWSTR, PWSTR, w};
 
 use super::input::claim_the_front;
 use crate::actions::{Done, Failure, explained, failed};
+use crate::edit::OpenProgram;
 
 /// Whether an installed program opens addresses such as `steam:`.
 pub fn handles(scheme: &str) -> bool {
@@ -139,12 +145,101 @@ fn process_of(window: HWND) -> Option<Handle> {
 
 /// The program's file name, such as `notepad.exe`.
 fn program_of(window: HWND) -> Option<String> {
-    let process = process_of(window)?;
+    path_of(&process_of(window)?)?.rsplit('\\').next().map(str::to_owned)
+}
+
+fn path_of(process: &Handle) -> Option<String> {
     let mut path = [0u16; 1024];
     let mut length = path.len() as u32;
     unsafe { QueryFullProcessImageNameW(process.0, PROCESS_NAME_WIN32, PWSTR(path.as_mut_ptr()), &mut length) }.ok()?;
-    let path = String::from_utf16_lossy(&path[..length as usize]);
-    path.rsplit('\\').next().map(str::to_owned)
+    Some(String::from_utf16_lossy(&path[..length as usize]))
+}
+
+/// Every process, with its number and file name. Windows gives these also for programs that it doesn't let us look at.
+fn processes() -> Vec<(u32, String)> {
+    let mut all = Vec::new();
+    let Ok(list) = (unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }).map(Handle) else { return all };
+    let mut one = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+    let mut more = unsafe { Process32FirstW(list.0, &mut one) };
+    while more.is_ok() {
+        let length = one.szExeFile.iter().position(|c| *c == 0).unwrap_or(one.szExeFile.len());
+        all.push((one.th32ProcessID, String::from_utf16_lossy(&one.szExeFile[..length])));
+        more = unsafe { Process32NextW(list.0, &mut one) };
+    }
+    all
+}
+
+/// Where a program runs from, if it is open.
+pub fn running(program: &str) -> Option<PathBuf> {
+    processes().into_iter().filter(|(_, name)| name.eq_ignore_ascii_case(program)).find_map(|(id, _)| {
+        let process = Handle(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, id) }.ok()?);
+        path_of(&process).map(PathBuf::from)
+    })
+}
+
+pub fn without_a_window(command: &mut std::process::Command) {
+    use std::os::windows::process::CommandExt;
+    command.creation_flags(CREATE_NO_WINDOW.0);
+}
+
+/// The file name of the program behind a window, also for one that runs as administrator, and for Store apps inside their frame.
+fn owner_of(window: HWND) -> Option<String> {
+    let name = program_of(window).or_else(|| {
+        let mut id = 0;
+        unsafe { GetWindowThreadProcessId(window, Some(&mut id)) };
+        processes().into_iter().find(|(known, _)| *known == id).map(|(_, name)| name)
+    })?;
+    if !name.eq_ignore_ascii_case("ApplicationFrameHost.exe") {
+        return Some(name);
+    }
+    unsafe extern "system" fn look(window: HWND, found: LPARAM) -> BOOL {
+        let found = unsafe { &mut *(found.0 as *mut Option<String>) };
+        *found = program_of(window).filter(|name| !name.eq_ignore_ascii_case("ApplicationFrameHost.exe"));
+        found.is_none().into()
+    }
+    let mut found: Option<String> = None;
+    let _ = unsafe { EnumChildWindows(Some(window), Some(look), LPARAM(&raw mut found as isize)) };
+    found
+}
+
+fn class_of(window: HWND) -> String {
+    let mut name = [0u16; 128];
+    let length = unsafe { GetClassNameW(window, &mut name) };
+    String::from_utf16_lossy(&name[..length.max(0) as usize])
+}
+
+/// The program that the owner uses now. `None` for what only lies over it: the taskbar, the Start menu, search, Alt+Tab and the lock screen.
+pub fn program_in_front() -> Option<String> {
+    const OVER_IT: [&str; 7] = [
+        "Shell_TrayWnd",
+        "Shell_SecondaryTrayWnd",
+        "XamlExplorerHostIslandWindow",
+        "MultitaskingViewFrame",
+        "ForegroundStaging",
+        "TaskListThumbnailWnd",
+        "NotifyIconOverflowWindow",
+    ];
+    const SHELL: [&str; 6] =
+        ["StartMenuExperienceHost.exe", "SearchHost.exe", "SearchApp.exe", "ShellExperienceHost.exe", "LockApp.exe", "LogonUI.exe"];
+    let window = unsafe { GetForegroundWindow() };
+    if window.is_invalid() || OVER_IT.contains(&class_of(window).as_str()) {
+        return None;
+    }
+    owner_of(window).filter(|name| !SHELL.iter().any(|s| name.eq_ignore_ascii_case(s)))
+}
+
+/// The programs with a window, the last used first, each once.
+pub fn open_programs() -> Vec<OpenProgram> {
+    let mut all: Vec<OpenProgram> = Vec::new();
+    for window in windows() {
+        let Some(file) = owner_of(window) else { continue };
+        if !all.iter().any(|known| known.file.eq_ignore_ascii_case(&file)) {
+            let mut title = [0u16; 200];
+            let length = unsafe { GetWindowTextW(window, &mut title) };
+            all.push(OpenProgram { file, title: String::from_utf16_lossy(&title[..length.max(0) as usize]) });
+        }
+    }
+    all
 }
 
 /// The program in front, if it runs as administrator and rustydeck doesn't.

@@ -1,18 +1,24 @@
 //! What only Windows has. Here: the tray icon, opening the browser, message boxes and the network type.
 
 mod ask;
+mod discord;
 mod input;
+mod media;
 mod power;
 mod programs;
 mod sound;
 mod start_menu;
+mod stats;
 
 pub use ask::{choose_file, record_shortcut};
+pub use discord::{discord, seal, unseal};
 pub use input::{press, type_text};
+pub use media::{Player, play};
 pub use power::{lock, locked, shut_down, sleep};
-pub use programs::{bring_to_front, handles, open_target};
+pub use programs::{bring_to_front, handles, open_programs, open_target, program_in_front, running, without_a_window};
 pub use sound::{set_muted, set_volume, volume};
 pub use start_menu::{program_picture, programs};
+pub use stats::Meter;
 
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
