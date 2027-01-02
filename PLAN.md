@@ -82,7 +82,7 @@ Icon colours: charcoal `#3A3940` to `#242429`, white `#FFFFFF`, coral `#FF8B66` 
 | Server | `axum` + `tokio`, with a WebSocket for live updates | Mature and small |
 | Windows features | Microsoft's `windows` crate | Covers audio, media, input and screen capture |
 | Web UI | TypeScript + Vite, with Svelte | Small and fast on iPad, with dragging and animation built in |
-| Settings | JSON files with a version number in `%APPDATA%\rustydeck\`: `deck.json` for the pages, `devices.json` for paired iPads | Easy to back up and migrate. Sharing your pages never shares your iPads |
+| Settings | JSON files with a version number in `%APPDATA%\rustydeck\`: `deck.json` for the pages, `devices.json` for paired iPads, `discord.json` for the connection with Discord | Easy to back up and migrate. Sharing your pages never shares your iPads |
 | Builds | GitHub Actions on `windows-latest` | The owner needs no build tools |
 
 ```
@@ -112,7 +112,7 @@ rustydeck can start programs and press keys, so treat it as sensitive.
 - Nothing works before pairing. The PC shows a QR code, plus a short code that expires and locks after a few wrong tries.
 - Each iPad gets its own long random key. The PC stores only a hash and can remove a device.
 - Check the `Host` and `Origin` headers so that a website can't talk to rustydeck.
-- The iPad sends the **ID of a saved action**, never a raw command.
+- The iPad sends the **ID of a saved action**, never a raw command. For the call in Discord it can send five fixed wishes, and nothing else: mute, deafen, leave, join the last channel, and how loud somebody in the call is.
 - Only the PC changes the deck. Its window opens only on the PC itself. An iPad can't edit, and nothing for editing answers there. It hears only the names of actions, never what they do.
 - Accept local-network connections only. The firewall rule covers **Private** networks only.
 - While Windows is locked, the deck can only change the volume or put the PC to sleep.
@@ -127,7 +127,7 @@ Existing decks look like grids of identical icons. This one should feel like a c
 
 - **Look:** related to rustymix through its colours, with System, Light and Dark themes. Read `src/look.rs` in rustymix for its palette, and start from the icon in `assets/icon/`. **The owner chose the design Glass in Phase 1. Follow `docs/DESIGN.md` for everything that is shown.**
 - **Tiles in different sizes:** 1x1, 2x1, 1x2, 2x2 and wide. Not only buttons.
-- **Tile types:** button, toggle, slider, dial, stat graph, now playing, clock, mixer channel, folder.
+- **Tile types:** button, toggle, slider, dial, stat graph, now playing, clock, mixer channel, folder, and the call in Discord.
 - **Swiping:** sideways always changes the page, also when the finger starts on a tile. A tile can have its own actions for swiping up and down.
 - **Customize each tile:** icon, emoji or own image; label; colour; background; size; what tap, hold, swipe up and swipe down do.
 - **Customize each page:** tile size (large, normal, small), wallpaper, linked apps. No accent colour: Glass uses colour only where it means something.
@@ -242,12 +242,11 @@ Added after Phase 3, because the owner asked for it.
 **Goal:** see and control the voice call from the deck, with the concept **Strip** in `web/src/concepts/`, also in its small size.
 Tapping a face opens a slider for how loud that person is. Strip replaced List before building, because the owner prefers it.
 
-1. **Check first, with a small test on the owner's PC.** They talk in servers and in private calls, so try both. Through Discord's local connection: does it work without Discord's approval? Does it give the
-   people in the call, who talks, the own mute and deafen, and how loud a person is? Does it show who streams? Tell the owner the result before building more.
-2. Build what works: the people with their status, mute, deafen and leave, and how loud each person is. Leave out what Discord doesn't give. Don't guess it.
-3. While in no call, a Join button for the last channel of a server. The Mute mic and Deafen tiles stay as they are, because the strip has both.
+1. **Checked first, with two small tests on the owner's PC**, in servers and in private calls. Discord's local connection works without its approval, and gives everything but one thing: who else streams.
+2. Built: the people with their status, mute, deafen and leave, and how loud each person is. A Live label only for the owner, because Discord tells nothing about the others. It isn't guessed.
+3. While in no call, a Join button for the last channel of a server. Never for a private call, which could ring. The Mute mic and Deafen tiles stay as they are, because the strip has both.
 
-- The owner registers an application at Discord once. Give exact steps. Its secret stays on the PC, is never logged, and never goes to the iPad.
+- The owner registers an application at Discord once. Give exact steps. **rustydeck never asks for its secret**, because the tests worked without it. The keys that Discord gives stay on the PC, locked by Windows, are never logged, and never go to the iPad.
 - Never use the owner's own account key, and never change Discord's program. Discord forbids both.
 
 **You test**
@@ -255,7 +254,7 @@ Tapping a face opens a slider for how loud that person is. Strip replaced List b
 2. Mute and deafen on the iPad, then in Discord. Both always show the same.
 3. Make one person quieter. Close Discord and open it again: the strip recovers.
 
-**Done when** the list passes, or the test in step 1 shows that Discord doesn't allow it and the owner knows why.
+**Done when** the list passes.
 
 ### Phase 5: rustymix on the deck
 
@@ -382,7 +381,7 @@ Until Phase 6 is done, EternalMonitor can cover the monitor side.
 | 2 Pairing and deck | **Complete** | Tested by the owner with version 0.4.0. Results are in `docs/DECISIONS.md` |
 | 3 Editor | **Complete** | The owner tried 0.5.0 to 0.6.3: “Ok it works great.” Results are in `docs/DECISIONS.md` |
 | 4 Media, stats, auto pages | Not started | |
-| 4b Discord | **Step 1 of 3** | Concept Strip chosen. The first test on the owner's PC went well. A second one, about streaming, is in `discord-test/` |
+| 4b Discord | **Built, waits for the owner's test** | Version 0.7.0, with the concept Strip. Both tests on the owner's PC went well. Results are in `docs/DECISIONS.md` |
 | 5 rustymix | Not started | |
 | 6 Monitor mode | Not started | |
 | 7 Release | Not started | |

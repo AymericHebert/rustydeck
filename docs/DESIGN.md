@@ -60,6 +60,7 @@ Stat, dial, now playing and mixer channel are only on the example page so far, a
 | Stat | Name, number with a small unit, and a line with a light fill below it |
 | Now playing | The cover, with a blurred copy of it tinting the whole tile. Cover on the left, or on top when the tile is tall |
 | Clock | Thin digits and the date |
+| Discord call | **Strip**: the channel and the server, faces with names, then Mute, Deafen and Leave. Shows what fits: one wide row, a small stack of faces with Mute only, or faces in rows when it is two or more high. People who don't fit are behind “+5” |
 | Folder | Small pictures of what is inside. Opens as a pane in the middle while the page behind it fades |
 
 **Background:** glass is the normal one. A tile can also be filled with its colour, and then everything on it is in `--ink-inverse`, or with its own picture,
@@ -69,6 +70,10 @@ and then the label is white on a shadow. Both are for a few tiles that matter mo
 A failure also shakes the tile once and stays longer.
 
 **The tile with a slider or a switch** shows by itself that it worked, so it has no check. It still shakes when it fails.
+
+**The Discord call:** who talks has a ring in `--green`. A face without a picture has the first letter of the name, in a colour that stays the same for that person. What is off is `--danger` on a face and
+filled with `--pink` on a key, as for the microphone in rustymix. Live is a label in `--danger`, and only ever on the owner. Loudness opens in a dialog, which a tap beside it also closes. While there is no call, two lines
+say why and what to do. The tile has no colour or background to choose, because its colours already mean something.
 
 ## Messages
 

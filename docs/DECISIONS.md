@@ -56,10 +56,55 @@ The owner ran the first test on their PC, with one other person, in a server and
 [Other people's notes](https://github.com/discord-userdoccers/discord-userdoccers) name a report that isn't in Discord's documentation: `SCREENSHARE_STATE_UPDATE`. It says whether “the user” shares a
 screen, without saying who, so it is probably only for the owner's own stream. It may need the permission `rpc.screenshare.read`.
 
-### Proposed, and waiting for the owner's yes
+### Results of the second test
 
-- **No secret at all.** The plan says that the secret stays on the PC. The test worked without one, which is safer.
-- **No “Live” label**, if the second test doesn't find who streams.
+Again on the owner's PC, with one other person.
+
+| Question | A server | A private call |
+|---|---|---|
+| The owner starts and stops streaming | **Yes**, through `SCREENSHARE_STATE_UPDATE` | **Yes** |
+| The other person streams | **No.** Nothing that could be used | **No** |
+
+- The report needs the permission `rpc.screenshare.read`. With the others alone, Discord refuses it (4006). It gives neither the program nor anything else about the stream.
+- In the server, the start came as true, false, true, and the same call was “chosen” again. rustydeck ignores the second, because it is the same call.
+- `VIDEO_STATE_UPDATE`, for cameras, was refused. What Discord says about people never changed when they streamed.
+
+### Decided by the owner after the second test
+
+- **Live only on the owner's own face.** It rests on something that isn't in Discord's documentation, so it may stop one day. Everything else keeps working then.
+- **No secret at all.** The plan had one that stays on the PC.
+- **Build Strip**, in the wide and the small size.
+
+### Decided while building
+
+Nobody asked the owner about these. They can be changed.
+
+- **Discord is connected in Settings, in the window on the PC**, with the Application ID. The keys are in `discord.json`, locked by Windows for this account (DPAPI). They are renewed when less than 4 of their 7 days are left.
+- **People's pictures come from Discord's website** (`cdn.discordapp.com`), fetched by the PC, only for who is in the call. The iPad gets them from the PC. They stay in memory only. Besides that, rustydeck uses the internet only for
+  Discord's keys.
+- **Who is in the call goes to every paired iPad, also while Windows is locked.** Changing anything is refused then, as for everything but the volume and sleep.
+- **Joining remembers the last channel of a server** in `discord.json`, with its name.
+- **The time in the call** shows only if rustydeck saw the owner join. Discord doesn't tell it.
+- **While deafened, both keys are on.** Mute then turns both off, as in Discord.
+- **More than fits:** the last face becomes “+5”, and opens everybody's loudness. In the small size, a tap on the faces does that, because they are too close together.
+- **`deck.json` and exported files have version 3.** Nothing else in them changed. The file from before is kept as `deck-version-2.json`.
+- **A new tile takes the widest place that is free**, from 6 places down to 2.
+
+**To know:** Discord's documentation says that it takes back what a program changed when that program disconnects. So whoever mutes with the strip and then quits rustydeck may be heard again. Settings says so. It also says that only
+one program at a time can change the voice settings, so the strip can fail beside another such program.
+
+### Results
+
+| Checked automatically | Where |
+|---|---|
+| Connecting, with everything that can go wrong; people coming, going and talking; mute, deafen, loudness, leaving and joining; private and full calls; Live | Linux in Chromium, and real Windows in Edge (GitHub's PC) through a real Windows pipe. **Always with a pretend Discord**, which answers as the real one did in the two tests |
+| Closing and opening Discord and rustydeck; renewing the keys; Discord taking the access away; disconnecting | The same |
+| An iPad that isn't paired hears nothing. No key goes to an iPad. The log has no names and no keys, and `discord.json` no readable key | The same |
+| Locking the keys | Real Windows |
+| The strip in five sizes, light and dark, sideways and upright | The same pictures, looked at by eye on Linux |
+
+**Not tried anywhere, so the owner's test is the first time:** rustydeck 0.7.0 with the real Discord; people's real pictures; groups; more than two people in a real call; closing the real Discord;
+what happens to the mute when rustydeck quits; the strip on a real iPad.
 
 ## Phase 3
 
