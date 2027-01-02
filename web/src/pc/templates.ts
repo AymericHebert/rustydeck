@@ -41,6 +41,8 @@ export interface Template {
   about: string
   rows: string[]
   tiles: Record<string, Plan>
+  /** rustymix's mixer, which needs no tiles */
+  mixer?: boolean
   /** Made for everything the owner does, and not for one thing */
   whole?: boolean
   /** What has to be done once in Discord or Windows */
@@ -180,6 +182,7 @@ export const templates: Template[] = [
     },
   },
   { name: 'Empty', icon: 'star', about: 'Nothing yet', rows: [], tiles: {} },
+  { name: 'Mixer', icon: 'sliders-horizontal', about: 'rustymix: volumes, ChatMix, headset and apps', rows: [], tiles: {}, mixer: true },
   {
     name: 'Music',
     icon: 'music-notes',
@@ -352,7 +355,7 @@ function fill(content: Content, found: Found): Content | null {
 }
 
 /** `without` are the stats that this PC doesn't tell. */
-export function build({ name, icon, rows, tiles }: Template, found: Found = {}, without: Gauge[] = []): { page: Page; actions: Record<string, Action> } {
+export function build({ name, icon, rows, tiles, mixer }: Template, found: Found = {}, without: Gauge[] = []): { page: Page; actions: Record<string, Action> } {
   const actions: Record<string, Action> = {}
   const told = (shown: Gauge[]) => shown.filter((g) => !without.includes(g))
   const here = ({ app, needs, gauges: shown }: Plan) => [app, needs].every((a) => !a || found[a]) && (!shown || told(shown).length > 0)
@@ -384,7 +387,7 @@ export function build({ name, icon, rows, tiles }: Template, found: Found = {}, 
   const kept = Object.entries(tiles).filter(([, plan]) => here(plan))
   const wide = Object.fromEntries(Object.entries(draw(rows, Object.fromEntries(Object.keys(tiles).map((id) => [id, id])))).filter(([id]) => kept.some(([k]) => k === id)))
   return {
-    page: { id: newId(), name: name === 'Empty' ? 'New page' : name, icon, tiles: kept.map(([id, plan]) => make(id, plan)), wide, tall: pack(wide, tall)! },
+    page: { id: newId(), name: name === 'Empty' ? 'New page' : name, icon, ...(mixer && { mixer }), tiles: kept.map(([id, plan]) => make(id, plan)), wide, tall: pack(wide, tall)! },
     actions,
   }
 }

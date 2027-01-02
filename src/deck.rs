@@ -10,13 +10,14 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::json;
 
 use crate::actions::Action;
+use crate::mixer::Channel;
 use crate::pictures::PictureId;
 use crate::stats::Gauge;
 use crate::{starter, store};
 
 /// Version 1 had no pictures, wallpapers and tile sizes. Version 2 had no music, no PC stats and no linked programs. Version 4 had no call
-/// in Discord. Older files are right as they are, because all of these may be missing.
-pub const VERSION: u32 = 5;
+/// in Discord, and version 5 no rustymix. Older files are right as they are, because all of these may be missing.
+pub const VERSION: u32 = 6;
 
 const MOST_PAGES: usize = 20;
 /// An open folder shows three tiles beside each other, and has to fit on the iPad.
@@ -102,6 +103,9 @@ pub struct Page {
     /// The page comes up by itself when one of these is in front. File names, such as `game.exe`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub programs: Vec<String>,
+    /// The whole page is rustymix's mixer, and has no tiles
+    #[serde(default, skip_serializing_if = "is_no")]
+    pub mixer: bool,
     pub tiles: Vec<Tile>,
     /// Where the tiles are when the iPad lies sideways, and when it stands upright
     pub wide: Layout,
@@ -202,6 +206,9 @@ pub struct Tile {
     /// What a tile with PC stats shows, the most important first. Before version 4, it was one, named `gauge`.
     #[serde(default, alias = "gauge", deserialize_with = "one_or_several", skip_serializing_if = "Vec::is_empty")]
     pub gauges: Vec<Gauge>,
+    /// Whose volume in rustymix a tile of the kind `channel` shows
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channel: Option<Channel>,
     /// How it shows them. Missing for Duo.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub look: Option<Look>,
@@ -244,6 +251,10 @@ fn is_yes(what: &bool) -> bool {
     *what
 }
 
+fn is_no(what: &bool) -> bool {
+    !*what
+}
+
 /// Sliders and toggles show the PC's volume.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -258,6 +269,8 @@ pub enum Kind {
     Media,
     /// The call in Discord
     Voice,
+    /// One volume in rustymix
+    Channel,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -383,6 +396,9 @@ impl Deck {
         if !page.programs.iter().all(|name| is_program_file(name)) {
             return Err("a linked program is not the name of a file".into());
         }
+        if page.mixer && !page.tiles.is_empty() {
+            return Err("a page with the mixer has no room for tiles".into());
+        }
         for (layout, grid) in [&page.wide, &page.tall].into_iter().zip(page.size.grids()) {
             if layout.len() != page.tiles.len() || page.tiles.iter().any(|t| !layout.contains_key(&t.id)) {
                 return Err("every tile needs one place".into());
@@ -408,6 +424,9 @@ impl Deck {
             }
             if tile.gauges.iter().collect::<HashSet<_>>().len() != tile.gauges.len() {
                 return Err("a PC stat measures something twice".into());
+            }
+            if tile.channel.is_some() != (tile.kind == Kind::Channel) {
+                return Err("a volume from rustymix needs to know which one, and nothing else has that".into());
             }
             let folder = tile.kind == Kind::Folder;
             if tile.inside.len() > if folder { MOST_IN_FOLDER } else { 0 } || tile.inside.iter().any(|t| t.kind != Kind::Button) {
@@ -667,6 +686,9 @@ mod tests {
                     p[0].tiles[0].gauges = vec![Gauge::Cpu, Gauge::Gpu, Gauge::Cpu];
                 }),
             ),
+            ("a volume of nothing", Box::new(|p| p[0].tiles[0].kind = Kind::Channel)),
+            ("a button with a volume", Box::new(|p| p[0].tiles[1].channel = Some(Channel::Chat))),
+            ("a mixer with tiles on it", Box::new(|p| p[0].mixer = true)),
             ("a clock with tiles inside", Box::new(|p| p[0].tiles[0].inside = vec![p[0].tiles[1].clone()])),
         ];
         for (name, change) in wrong {
@@ -747,13 +769,13 @@ mod tests {
         assert_eq!(store.now.lock().unwrap().1.limits, Limits { cpu: [75, 90], gpu: [75, 85] });
         assert_eq!(std::fs::read_to_string(folder.join("deck-version-1.json")).unwrap(), old);
         save(&store, pages(&store)).unwrap();
-        assert!(std::fs::read_to_string(folder.join("deck.json")).unwrap().contains("\"version\": 5"));
+        assert!(std::fs::read_to_string(folder.join("deck.json")).unwrap().contains("\"version\": 6"));
         std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
     fn a_deck_from_every_version_before_comes_along() {
-        for version in [2, 3, 4] {
+        for version in [2, 3, 4, 5] {
             let folder = test_folder(&format!("version-{version}"));
             let file = folder.join("deck.json");
             let mut old = json!(starter::deck());

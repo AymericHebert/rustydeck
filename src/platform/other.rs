@@ -137,6 +137,12 @@ pub async fn discord() -> Option<tokio::net::UnixStream> {
     tokio::net::UnixStream::connect(folder()?.join("pretend-discord")).await.ok()
 }
 
+/// And rustymix here. `rustymix.exe` in the settings folder is where it runs from.
+pub async fn rustymix() -> Option<(tokio::net::UnixStream, Option<PathBuf>)> {
+    let pipe = tokio::net::UnixStream::connect(folder()?.join("pretend-rustymix")).await.ok()?;
+    Some((pipe, folder().map(|f| f.join("rustymix.exe")).filter(|f| f.exists())))
+}
+
 pub fn seal(open: &[u8]) -> Option<Vec<u8>> {
     Some(open.iter().map(|b| !b).collect())
 }

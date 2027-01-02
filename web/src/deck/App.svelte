@@ -16,9 +16,8 @@
     /** No connection to the PC just now */
     away?: boolean
     extra?: Snippet<[Tile]>
-    mixer?: Snippet
   }
-  const { deck, away = false, extra, mixer }: Props = $props()
+  const { deck, away = false, extra }: Props = $props()
 
   $effect(() => void (document.documentElement.dataset.theme = deck.theme))
 
@@ -38,7 +37,7 @@
 
 <div class={['app', { away }]}>
   <Wallpaper wallpaper={deck.current?.wallpaper ?? deck.wallpaper} url={(id) => deck.pc.tools?.url(id)} />
-  <Pages {deck} {face} {mixer} />
+  <Pages {deck} {face} />
   {#if deck.message}<p class="message" role="status">{deck.message}</p>{/if}
   <Dock {deck}>{#if away}<span class="hint" role="status"><Icon name="wifi-slash" />Looking for your PC…</span>{/if}</Dock>
   {#if deck.question}

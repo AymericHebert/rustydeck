@@ -3,6 +3,7 @@
   import { type Snippet, untrack } from 'svelte'
   import { least, type Deck, type Page, type Tile as TileData } from './deck.svelte.ts'
   import Icon from './Icon.svelte'
+  import Mixer from './Mixer.svelte'
   import type { Grid, Layout, Spot } from './layout.ts'
   import Tile from './Tile.svelte'
   import { direction, touch } from './touch.ts'
@@ -10,13 +11,12 @@
   interface Props {
     deck: Deck
     face: Snippet<[TileData]>
-    mixer?: Snippet
     /** A right click on a tile, or beside them, in the PC's window */
     menu?: (e: MouseEvent, tile?: TileData) => void
     /** A double click on a tile there */
     open?: (tile: TileData) => void
   }
-  const { deck, face, mixer, menu, open }: Props = $props()
+  const { deck, face, menu, open }: Props = $props()
 
   // The same as in the CSS, in points
   const token = (name: string) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name))
@@ -55,7 +55,7 @@
       if (way !== 'x' || !drag) return
       drag.going = true
     }
-    const edge = (deck.page === 0 && dx > 0) || (deck.page === deck.names.length - 1 && dx < 0)
+    const edge = (deck.page === 0 && dx > 0) || (deck.page === deck.pages.length - 1 && dx < 0)
     const by = edge ? dx / 4 : dx
     const speed = (by - drag.by) / Math.max(1, e.timeStamp - drag.at)
     drag = { ...drag, by, at: e.timeStamp, speed: drag.speed * 0.4 + speed * 0.6 }
@@ -163,7 +163,9 @@
       {const places = $derived(measure(deck.gridOf(page)))}
       <section class="page" data-tiles={page.size ?? 'normal'} aria-label={page.name} inert={n !== deck.page || undefined}>
         <div class="floor" {@attach touch(() => ({ tap: () => deck.choose(null) }))} oncontextmenu={menu}></div>
-        {#if width}
+        {#if page.mixer}
+          <div class="hold" inert={deck.editing || undefined}><Mixer {deck} /></div>
+        {:else if width}
           {#if deck.editing}
             {#each { length: places.cols * places.rows }, i}
               <div
@@ -199,12 +201,12 @@
                       tap: () => deck.choose(tile.id),
                       slide: (dx, dy) => pull(page, tile, false, dx, dy),
                       end: () => drop(page),
-                      allWays: true,
+                      ways: 'all',
                     }))}
                   ></button>
                   <div
                     class="corner"
-                    {@attach touch(() => ({ slide: (dx, dy) => pull(page, tile, true, dx, dy), end: () => drop(page), allWays: true }))}
+                    {@attach touch(() => ({ slide: (dx, dy) => pull(page, tile, true, dx, dy), end: () => drop(page), ways: 'all' }))}
                   ></div>
                 {/if}
               </div>
@@ -213,7 +215,6 @@
         {/if}
       </section>
     {/each}
-    {#if mixer}<section class="page" aria-label="Mixer" inert={!deck.onMixer || undefined}>{@render mixer()}</section>{/if}
   </div>
 
   {#if deck.folder}
@@ -234,7 +235,7 @@
                 aria-label="Change {tile.label}"
                 oncontextmenu={menu && ((e) => menu(e, tile))}
                 ondblclick={open && (() => open(tile))}
-                {@attach touch(() => ({ tap: () => deck.choose(tile.id), slide: (dx, dy) => carry(tile, dx, dy), end: putDown, allWays: true }))}
+                {@attach touch(() => ({ tap: () => deck.choose(tile.id), slide: (dx, dy) => carry(tile, dx, dy), end: putDown, ways: 'all' }))}
               ></button>
             {/if}
           </div>
@@ -247,7 +248,8 @@
 </div>
 
 <style>
-  .pages { position: relative; overflow: hidden; touch-action: none; }
+  /* Not `hidden`: then the browser could still scroll to a button on another page, and everything would stay shifted */
+  .pages { position: relative; overflow: clip; touch-action: none; }
   .strip { display: flex; width: 100%; height: 100%; transition: translate var(--time-page) var(--ease), opacity 0.3s; }
   .pages:has(.folder) .strip { opacity: 0.35; }
   .strip.still { transition: none; }
@@ -258,7 +260,7 @@
   .spot { transition: translate var(--time-move) var(--ease), width var(--time-move) var(--ease), height var(--time-move) var(--ease); }
   .lifted { z-index: 3; transition: none; }
   .chosen { z-index: 2; }
-  .hold { width: 100%; height: 100%; }
+  .hold { position: relative; width: 100%; height: 100%; }
   .grip { position: absolute; inset: 0; width: 100%; height: 100%; background: none; cursor: grab; }
   .lifted .grip { cursor: grabbing; }
   .corner { position: absolute; right: -10px; bottom: -10px; width: 48px; height: 48px; cursor: nwse-resize; }

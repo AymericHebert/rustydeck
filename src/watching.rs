@@ -5,6 +5,7 @@ use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
+use tokio::sync::Notify;
 
 use crate::stats::Gauge;
 
@@ -13,6 +14,12 @@ use crate::stats::Gauge;
 pub struct Wanted {
     pub gauges: BTreeSet<Gauge>,
     pub media: bool,
+    /// How loud everything in rustymix is
+    #[serde(default)]
+    pub mixer: bool,
+    /// And the apps that play there
+    #[serde(default)]
+    pub apps: bool,
 }
 
 #[derive(Default)]
@@ -27,6 +34,8 @@ struct Inside {
 pub struct Watching {
     inside: Mutex<Inside>,
     moved: Condvar,
+    /// The same for the connection with rustymix, which is no thread
+    pub mixer_moved: Notify,
 }
 
 impl Watching {
@@ -44,10 +53,17 @@ impl Watching {
         self.inside.lock().unwrap().wanted.values().any(|w| w.media)
     }
 
+    /// Whether anybody looks at rustymix's volumes, and at its apps.
+    pub fn mixer(&self) -> (bool, bool) {
+        let inside = self.inside.lock().unwrap();
+        (inside.wanted.values().any(|w| w.mixer), inside.wanted.values().any(|w| w.apps))
+    }
+
     /// Makes every thread look again now.
     pub fn nudge(&self) {
         self.inside.lock().unwrap().moved += 1;
         self.moved.notify_all();
+        self.mixer_moved.notify_one();
     }
 
     /// Waits for this long, or until someone looks at something else, or for a nudge.
@@ -104,13 +120,15 @@ mod tests {
         let watching = Watching::default();
         let one = watching.new_watcher();
         let two = watching.new_watcher();
-        one.wants(Wanted { gauges: [Gauge::Cpu, Gauge::Gpu].into(), media: false });
-        two.wants(Wanted { gauges: [Gauge::Cpu, Gauge::Memory].into(), media: true });
+        one.wants(Wanted { gauges: [Gauge::Cpu, Gauge::Gpu].into(), mixer: true, ..Wanted::default() });
+        two.wants(Wanted { gauges: [Gauge::Cpu, Gauge::Memory].into(), media: true, mixer: true, apps: true });
         assert_eq!(watching.gauges(), [Gauge::Cpu, Gauge::Gpu, Gauge::Memory].into());
         assert!(watching.media());
+        assert_eq!(watching.mixer(), (true, true));
         drop(two);
         assert_eq!(watching.gauges(), [Gauge::Cpu, Gauge::Gpu].into());
         assert!(!watching.media());
+        assert_eq!(watching.mixer(), (true, false));
         one.wants(Wanted::default());
         assert!(watching.gauges().is_empty());
     }
@@ -123,7 +141,7 @@ mod tests {
             s.spawn(|| watching.wait_while(|w| !w.media(), Duration::from_millis(20), || *rested.lock().unwrap() += 1));
             std::thread::sleep(Duration::from_millis(200));
             let watcher = watching.new_watcher();
-            watcher.wants(Wanted { gauges: BTreeSet::new(), media: true });
+            watcher.wants(Wanted { media: true, ..Wanted::default() });
             std::thread::sleep(Duration::from_millis(100));
         });
         assert_eq!(*rested.lock().unwrap(), 1);

@@ -9,7 +9,7 @@
 
 <nav class="dock" aria-label="Pages on the iPad">
   <div class="tabs">
-    {#each deck.names as { id, name, icon }, n (id)}
+    {#each deck.pages as { id, name, icon }, n (id)}
       <button type="button" aria-current={deck.page === n ? 'page' : undefined} onclick={() => deck.turn(n)}><Icon name={icon} /><span>{name}</span></button>
     {/each}
   </div>

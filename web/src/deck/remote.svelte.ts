@@ -7,6 +7,7 @@ import { unframed } from './cover.ts'
 import { Follow } from './follow.ts'
 import type { Gauge, Limits, Reading } from './gauges.ts'
 import type { Keys } from './keys.ts'
+import { Mix, type Shown, type Sound } from './mixer.svelte.ts'
 import { type Command, RemotePlayer } from './player.svelte.ts'
 import { Stats } from './stats.svelte.ts'
 import { Tools } from './tools.svelte.ts'
@@ -23,7 +24,7 @@ const LOUDNESS_EVERY = 100
 /** Where this iPad remembers its lock */
 const LOCKED = 'locked'
 const storage = () => (typeof localStorage === 'undefined' ? undefined : localStorage)
-const NOTHING = JSON.stringify({ gauges: [], media: false })
+const NOTHING = JSON.stringify({ gauges: [], media: false, mixer: false, apps: false })
 
 export class Remote implements Pc {
   readonly tools: Tools
@@ -33,6 +34,7 @@ export class Remote implements Pc {
   paired = $state<boolean | null>(null)
   readonly player: RemotePlayer
   readonly stats = new Stats()
+  readonly mix = new Mix((wish) => this.ask({ type: 'mix', wish }), (text) => this.deck.say(text))
   /** Measured too, although no tile in view shows it: for choosing in the PC's window */
   alsoWatched = $state.raw<Gauge[]>([])
   private volume = $state<Volume | null>(null)
@@ -148,6 +150,12 @@ export class Remote implements Pc {
         return this.stats.receive(m.stats as Partial<Record<Gauge, Reading | null>>)
       case 'media':
         return this.player.receive(m.song as Parameters<RemotePlayer['receive']>[0])
+      case 'mix':
+        return this.mix.receive(m.mix as Shown)
+      case 'levels':
+        return this.mix.hear(m.levels as number[])
+      case 'apps':
+        return this.mix.play(m.apps as Sound[])
       case 'front':
         this.follow.told(m.n as number, m.page as string | null)
         this.news++
@@ -171,11 +179,14 @@ export class Remote implements Pc {
 
   /** The PC measures and reads only what somebody sees. */
   private watch() {
-    const tiles = this.visible ? (this.deck.current?.tiles ?? []) : []
+    const page = this.visible ? this.deck.current : undefined
+    const tiles = page?.tiles ?? []
     const gauges = [...new Set([...tiles.flatMap((t) => (t.kind === 'stat' && t.gauges) || []), ...this.alsoWatched])].sort()
     const media = tiles.some((t) => t.kind === 'media')
-    const wanted = JSON.stringify({ gauges, media })
-    if (this.state === 'connected' && wanted !== this.watched && this.live.send({ type: 'watch', gauges, media })) this.watched = wanted
+    const apps = Boolean(page?.mixer)
+    const wanted = { gauges, media, mixer: apps || tiles.some((t) => t.channel), apps }
+    const text = JSON.stringify(wanted)
+    if (this.state === 'connected' && text !== this.watched && this.live.send({ type: 'watch', ...wanted })) this.watched = text
   }
   private watched = NOTHING
 
@@ -248,15 +259,18 @@ export class Remote implements Pc {
     return new Promise((done) => this.running.set(n, done))
   }
 
-  isOn(_tile: Tile) {
+  isOn({ channel }: Tile) {
+    if (channel) return !this.mix.muted(channel)
     return this.volume !== null && !this.volume.muted
   }
 
-  value(_tile: Tile) {
+  value({ channel }: Tile) {
+    if (channel) return this.mix.volume(channel)
     return this.volume?.level ?? 0
   }
 
-  setValue(_tile: Tile, level: number) {
+  setValue({ channel }: Tile, level: number) {
+    if (channel) return this.mix.setVolume(channel, level)
     if (!this.volume) return
     this.volume.level = level
     this.movedAt = performance.now()

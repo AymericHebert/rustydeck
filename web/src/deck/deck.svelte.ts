@@ -1,6 +1,7 @@
 import { type Action, clip, type Content, needsYes } from './actions.ts'
 import { type Gauge, limit, type Limits, type Look, type Measured, usual } from './gauges.ts'
 import { arrange, freeSpot, type Grid, type Layout, pack, type Spot, tidy } from './layout.ts'
+import type { Channel, Mix } from './mixer.svelte.ts'
 import type { Player } from './player.svelte.ts'
 import { tones } from './tones.ts'
 import type { Tools } from './tools.svelte.ts'
@@ -9,7 +10,7 @@ import { standard } from './wallpapers.ts'
 
 export { tones }
 export type Tone = (typeof tones)[number]
-/** Channel and dial exist only on the example page so far. The program doesn't know them yet. */
+/** The dial exists only on the example page so far. The program doesn't know it yet. */
 export type Kind = 'button' | 'toggle' | 'slider' | 'clock' | 'folder' | 'stat' | 'media' | 'voice' | 'channel' | 'dial'
 export type Gesture = 'tap' | 'hold' | 'up' | 'down'
 /** What a tile is filled with: nothing but glass, its own colour, or its own picture. */
@@ -39,6 +40,8 @@ export interface Tile {
   inside?: Tile[]
   /** What a PC stat shows, the most important first */
   gauges?: Gauge[]
+  /** Whose volume in rustymix a tile of the kind `channel` shows */
+  channel?: Channel
   /** How it shows that. Missing for Duo. */
   look?: Look
   /** Whether Duo also shows the last minute. It does, unless this is `false`. */
@@ -56,6 +59,8 @@ export interface Page {
   wallpaper?: Wallpaper
   /** Programs that bring up this page, such as `game.exe`. An iPad doesn't hear of them. */
   programs?: string[]
+  /** The whole page is rustymix's mixer, and has no tiles */
+  mixer?: boolean
   tiles: Tile[]
   wide: Layout
   tall: Layout
@@ -84,6 +89,8 @@ export interface Pc {
   /** In percent */
   loudness?(person: Person): number
   setLoudness?(person: Person, volume: number): void
+  /** rustymix */
+  readonly mix?: Mix
   /** Missing on the example page. An iPad uses only the pictures. */
   readonly tools?: Tools
 }
@@ -151,21 +158,11 @@ export class Deck {
   private timers = new Map<string, ReturnType<typeof setTimeout>>()
 
   /** `editing` is for the PC's own window: an iPad only uses the deck. */
-  constructor(readonly pc: Pc, { mixer = false, editing = false } = {}) {
-    this.mixer = mixer
+  constructor(readonly pc: Pc, { editing = false } = {}) {
     this.editing = editing
   }
-  readonly mixer: boolean
   readonly editing: boolean
 
-  /** The mixer comes after the last page of tiles. */
-  get onMixer() {
-    return this.mixer && this.page === this.pages.length
-  }
-  get names() {
-    const names = this.pages.map(({ id, name, icon }) => ({ id, name, icon }))
-    return this.mixer ? [...names, { id: 'mixer', name: 'Mixer', icon: 'sliders-horizontal' }] : names
-  }
   gridOf(page: Page | undefined) {
     return grids[page?.size ?? 'normal'][this.tall ? 'tall' : 'wide']
   }
@@ -203,7 +200,7 @@ export class Deck {
   }
 
   go(to: number) {
-    this.page = Math.max(0, Math.min(this.names.length - 1, to))
+    this.page = Math.max(0, Math.min(this.pages.length - 1, to))
     this.chosen = null
     this.openFolder = null
   }
@@ -401,6 +398,7 @@ export class Deck {
 
   /** Where a tile of this size could go, sideways and upright. Nothing if it is full. */
   private room(page: Page, w: number, h: number, like?: string) {
+    if (page.mixer) return undefined
     const place = (layout: Layout, grid: Grid) => {
       const near = like === undefined ? undefined : layout[like]
       return freeSpot(Object.values(layout), near?.w ?? w, near?.h ?? h, grid, near)

@@ -11,6 +11,7 @@ use crate::deck::DeckStore;
 use crate::discord::Discord;
 use crate::front::Front;
 use crate::media::Media;
+use crate::mixer::Mixer;
 use crate::pairing::Devices;
 use crate::pictures::Pictures;
 use crate::stats::Stats;
@@ -33,6 +34,7 @@ pub struct App {
     pub deck: DeckStore,
     pub pictures: Pictures,
     pub discord: Discord,
+    pub mixer: Mixer,
     /// The IDs of the installed programs, since the editor last asked for them
     pub programs: Mutex<HashSet<String>>,
     pub volume: Mutex<Option<Volume>>,
@@ -55,16 +57,18 @@ pub struct Secure {
     pub certificate: Certificate,
 }
 
+/// What comes from the settings folder.
+pub struct Kept {
+    pub devices: Devices,
+    pub deck: DeckStore,
+    pub pictures: Pictures,
+    pub discord: Discord,
+    pub mixer: Mixer,
+}
+
 impl App {
-    pub fn new(
-        port: u16,
-        secure: Option<Secure>,
-        devices: Devices,
-        deck: DeckStore,
-        pictures: Pictures,
-        discord: Discord,
-        problems: Vec<String>,
-    ) -> App {
+    pub fn new(port: u16, secure: Option<Secure>, kept: Kept, problems: Vec<String>) -> App {
+        let Kept { devices, deck, pictures, discord, mixer } = kept;
         App {
             name: net::local_name(),
             port,
@@ -73,6 +77,7 @@ impl App {
             deck,
             pictures,
             discord,
+            mixer,
             programs: Mutex::default(),
             volume: Mutex::new(None),
             watching: Watching::default(),

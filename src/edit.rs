@@ -38,7 +38,11 @@ pub fn routes() -> Router<Arc<App>> {
 }
 
 pub fn picture_routes() -> Router<Arc<App>> {
-    Router::new().route("/api/picture/{id}", get(picture)).route("/api/cover/{id}", get(cover)).route("/api/face/{*face}", get(face))
+    Router::new()
+        .route("/api/picture/{id}", get(picture))
+        .route("/api/cover/{id}", get(cover))
+        .route("/api/face/{*face}", get(face))
+        .route("/api/app/{app}", get(app_picture))
 }
 
 /// The iPad shows its key with every request.
@@ -89,6 +93,14 @@ async fn face(State(app): State<Arc<App>>, Path(face): Path<String>) -> Response
         Ok(Some(png)) => ([(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "private, max-age=86400")], png).into_response(),
         Ok(None) => (StatusCode::NOT_FOUND, "There is no such picture").into_response(),
         Err(why) => why,
+    }
+}
+
+/// Of an app that the mixer shows just now.
+async fn app_picture(State(app): State<Arc<App>>, Path(name): Path<String>) -> Response {
+    match app.mixer.picture(&name).await {
+        Some(png) => ([(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "no-store")], png).into_response(),
+        None => (StatusCode::NOT_FOUND, "There is no such picture").into_response(),
     }
 }
 

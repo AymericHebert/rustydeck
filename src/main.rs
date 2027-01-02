@@ -9,6 +9,7 @@ mod front;
 mod keys;
 mod live;
 mod media;
+mod mixer;
 mod net;
 mod pairing;
 mod pictures;
@@ -30,9 +31,10 @@ use axum_server::tls_rustls::RustlsConfig;
 use cert::Certificate;
 use deck::DeckStore;
 use discord::Discord;
+use mixer::Mixer;
 use pairing::Devices;
 use pictures::Pictures;
-use state::{App, Secure};
+use state::{App, Kept, Secure};
 
 /// Plain `http`. The deck uses `https` on the next one. The iPad's Home Screen icon remembers it, so it stays the same.
 const PORT: u16 = 47800;
@@ -75,12 +77,13 @@ fn main() {
     problems.extend(problem);
     let (discord, problem) = Discord::load(folder.join("discord.json"));
     problems.extend(problem);
+    let mixer = Mixer::load(folder.join("rustymix.json"));
     let pictures = Pictures::new(folder.join("pictures"));
     // A deck that was set aside may still get repaired, and then needs its pictures
     if !store::has_set_aside(&folder, "deck.json") {
         pictures.sweep(&deck.pictures());
     }
-    let app = Arc::new(App::new(port, secure, devices, deck, pictures, discord, problems));
+    let app = Arc::new(App::new(port, secure, Kept { devices, deck, pictures, discord, mixer }, problems));
     app.look_at_volume();
     watch_volume(app.clone());
     stats::watch(&app);
@@ -90,6 +93,7 @@ fn main() {
 
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().expect("the async runtime starts");
     runtime.spawn(discord::run(app.clone()));
+    runtime.spawn(mixer::run(app.clone()));
     if let Some((listener, tls)) = secure_server {
         let service = server::deck_router(app.clone()).into_make_service_with_connect_info::<SocketAddr>();
         runtime.spawn(async move {

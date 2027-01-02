@@ -97,7 +97,7 @@ pub fn program_picture(id: &str) -> Option<Vec<u8>> {
     let pixels = pixels(bitmap);
     let _ = unsafe { DeleteObject(bitmap.into()) };
     let (width, height, pixels) = pixels?;
-    png(width, height, &pixels).map_err(|e| log::warn!("the picture of a program: {e}")).ok()
+    crate::pictures::png(width, height, &pixels).map_err(|e| log::warn!("the picture of a program: {e}")).ok()
 }
 
 /// Width, height, and red, green, blue and alpha of each pixel.
@@ -143,15 +143,4 @@ fn pixels(bitmap: HBITMAP) -> Option<(u32, u32, Vec<u8>)> {
         }
     }
     Some((width, height, pixels))
-}
-
-fn png(width: u32, height: u32, pixels: &[u8]) -> std::result::Result<Vec<u8>, png::EncodingError> {
-    let mut out = Vec::new();
-    let mut encoder = png::Encoder::new(&mut out, width, height);
-    encoder.set_color(png::ColorType::Rgba);
-    encoder.set_depth(png::BitDepth::Eight);
-    let mut writer = encoder.write_header()?;
-    writer.write_image_data(pixels)?;
-    writer.finish()?;
-    Ok(out)
 }

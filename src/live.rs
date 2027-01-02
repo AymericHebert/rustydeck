@@ -16,6 +16,7 @@ use crate::actions::{Done, Failure, Volume, failed};
 use crate::deck::Changes;
 use crate::discord::{Voice, Wish};
 use crate::media::Command;
+use crate::mixer;
 use crate::platform;
 use crate::state::App;
 use crate::watching::{Wanted, Watcher};
@@ -49,6 +50,11 @@ enum FromPage {
     Voice {
         n: u32,
         wish: Wish,
+    },
+    /// For rustymix
+    Mix {
+        n: u32,
+        wish: mixer::Wish,
     },
     /// What the page shows right now
     Watch(Wanted),
@@ -134,6 +140,9 @@ struct Told {
     deck: u64,
     volume: Option<Option<Volume>>,
     voice: Option<Voice>,
+    mix: Option<mixer::Shown>,
+    levels: Option<mixer::Levels>,
+    apps: Option<Vec<mixer::Sound>>,
     wanted: Wanted,
     stats: u64,
     media: u64,
@@ -187,13 +196,22 @@ async fn talk(app: &Arc<App>, socket: &mut WebSocket, who: &Who) {
                 }
                 continue;
             }
+            Ok(FromPage::Mix { n, wish }) => {
+                if let Who::Ipad(_) = who {
+                    mix(app, n, wish, &ran);
+                }
+                continue;
+            }
             Ok(FromPage::Volume { level }) => {
                 if level.is_finite() {
                     let _ = tokio::task::spawn_blocking(move || platform::set_volume(level.clamp(0.0, 1.0))).await;
                 }
                 continue;
             }
-            Ok(FromPage::Watch(wanted)) => {
+            Ok(FromPage::Watch(mut wanted)) => {
+                // Which apps are open is for paired iPads only
+                wanted.apps &= matches!(who, Who::Ipad(_));
+                (told.levels, told.apps) = (None, None);
                 // What others look at is known already, so this page gets it now
                 told.stats = 0;
                 told.media = if wanted.media && told.wanted.media { told.media } else { 0 };
@@ -280,6 +298,19 @@ fn call(app: &Arc<App>, n: u32, wish: Wish, results: &mpsc::Sender<Ran>) {
     });
 }
 
+/// And of rustymix. Its volumes work while Windows is locked too.
+fn mix(app: &Arc<App>, n: u32, wish: mixer::Wish, results: &mpsc::Sender<Ran>) {
+    let Ok(place) = results.clone().try_reserve_owned() else { return };
+    let app = app.clone();
+    tokio::spawn(async move {
+        let done = match platform::locked().filter(|_| !wish.works_while_locked()) {
+            Some(why) => failed(why),
+            None => app.mixer.wish(wish).await,
+        };
+        place.send(Ran { r#type: "ran", n, ok: done.is_ok(), failure: done.err() });
+    });
+}
+
 /// Works while Windows is locked too: these can do nothing but move the music.
 fn play(app: &Arc<App>, n: u32, command: Command, results: &mpsc::Sender<Ran>) {
     let Ok(place) = results.clone().try_reserve_owned() else { return };
@@ -324,6 +355,30 @@ async fn news(app: &App, socket: &mut WebSocket, who: &Who, told: &mut Told) -> 
     if told.voice.as_ref() != Some(&voice) {
         say(socket, &json!({ "type": "voice", "voice": voice })).await?;
         told.voice = Some(voice);
+    }
+    let mix = app.mixer.shown();
+    let ready = mix.state == mixer::State::Ready;
+    if told.mix.as_ref() != Some(&mix) {
+        say(socket, &json!({ "type": "mix", "mix": mix })).await?;
+        told.mix = Some(mix);
+    }
+    if !ready {
+        // Then all of it is news again
+        (told.levels, told.apps) = (None, None);
+    }
+    if told.wanted.mixer && ready {
+        let levels = app.mixer.levels();
+        if told.levels != Some(levels) {
+            say(socket, &json!({ "type": "levels", "levels": levels })).await?;
+            told.levels = Some(levels);
+        }
+    }
+    if told.wanted.apps && ready {
+        let apps = app.mixer.apps();
+        if told.apps.as_ref() != Some(&apps) {
+            say(socket, &json!({ "type": "apps", "apps": apps })).await?;
+            told.apps = Some(apps);
+        }
     }
     if !told.wanted.gauges.is_empty() {
         let found = {

@@ -105,6 +105,18 @@ pub fn kind(bytes: &[u8]) -> Option<&'static str> {
     }
 }
 
+/// From red, green, blue and alpha of each pixel.
+pub fn png(width: u32, height: u32, pixels: &[u8]) -> Result<Vec<u8>, png::EncodingError> {
+    let mut out = Vec::new();
+    let mut encoder = png::Encoder::new(&mut out, width, height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    let mut writer = encoder.write_header()?;
+    writer.write_image_data(pixels)?;
+    writer.finish()?;
+    Ok(out)
+}
+
 #[cfg(test)]
 pub mod tests {
     use super::*;

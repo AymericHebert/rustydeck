@@ -35,8 +35,8 @@ const catalog: Tile[] = [
   { id: 'frames', kind: 'stat', label: 'Frames', icon: 'chart-line', tone: 'green', does: {} },
   { id: 'media', kind: 'media', label: 'Now playing', icon: 'music-notes', tone: 'plain', does: {} },
   { id: 'clock', kind: 'clock', label: 'Clock', icon: 'clock', tone: 'plain', does: {} },
-  { id: 'game', kind: 'channel', label: 'Game', icon: 'game-controller', tone: 'coral', does: { tap: 'flip game' } },
-  { id: 'chat', kind: 'channel', label: 'Chat', icon: 'chat-circle', tone: 'blue', does: { tap: 'flip chat' } },
+  { id: 'game', kind: 'channel', label: 'Game', icon: 'game-controller', tone: 'coral', channel: 'game', does: {} },
+  { id: 'chat', kind: 'channel', label: 'Chat', icon: 'chat-circle', tone: 'blue', channel: 'chat', does: {} },
   {
     id: 'games', kind: 'folder', label: 'Games', icon: 'game-controller', tone: 'violet', does: {},
     inside: [
@@ -78,6 +78,7 @@ export const pages: Page[] = [
     'mi qu li li me me .. ..',
     'di sp sc ba me me .. ..',
   ]),
+  { id: 'mixer', name: 'Mixer', icon: 'sliders-horizontal', mixer: true, tiles: [], wide: {}, tall: {} },
 ]
 
 export const actions: Record<string, Action> = Object.fromEntries(

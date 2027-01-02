@@ -1,6 +1,7 @@
 <script lang="ts">
   // A small picture of the deck, or of this window, for choosing how they look.
   import { grids, type Page, type Wallpaper as Choice } from '../deck/deck.svelte.ts'
+  import { allChannels, channels } from '../deck/mixer.svelte.ts'
   import Wallpaper from '../deck/Wallpaper.svelte'
 
   interface Props {
@@ -18,7 +19,11 @@
 <span class={['miniature', { deck: page }]} style:color-scheme={theme} aria-hidden="true">
   {#if page}
     <Wallpaper {wallpaper} {url} />
-    <span class="tiles" style:grid-template="repeat({grid.rows}, 1fr) / repeat({grid.cols}, 1fr)">
+    <span class="tiles" style:grid-template={page.mixer ? '1fr 6fr / repeat(5, 1fr)' : `repeat(${grid.rows}, 1fr) / repeat(${grid.cols}, 1fr)`}>
+      {#if page.mixer}
+        <i style:grid-column="1 / -1"></i>
+        {#each allChannels.slice(0, 5) as id (id)}<i data-tone={channels[id].tone}></i>{/each}
+      {/if}
       {#each page.tiles as tile (tile.id)}
         {const spot = $derived(page.wide[tile.id])}
         {#if spot}<i data-tone={tile.tone} style:grid-area="{spot.y + 1} / {spot.x + 1} / span {spot.h} / span {spot.w}"></i>{/if}

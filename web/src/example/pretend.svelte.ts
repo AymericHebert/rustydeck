@@ -1,13 +1,12 @@
 // A pretend PC. Nothing here is real: it only moves, so that the deck can be tried.
-import type { Outcome, Pc, Tile, Tone } from '../deck/deck.svelte.ts'
+import type { Outcome, Pc, Tile } from '../deck/deck.svelte.ts'
 import { describe, MINUTE } from '../deck/gauges.ts'
+import { allChannels, type Faders, Mix, type Sound, type Wish } from '../deck/mixer.svelte.ts'
 import type { Command, Player } from '../deck/player.svelte.ts'
 import copper from './covers/copper.svg'
 import signal from './covers/signal.svg'
 import tide from './covers/tide.svg'
 import { failing } from './plan.ts'
-
-export const MIC = 4
 
 export const tracks = [
   { title: 'Low Tide', artist: 'Marble Arcade', cover: tide, length: 214 },
@@ -24,7 +23,7 @@ export const gauges = {
 }
 export type Gauge = keyof typeof gauges
 
-export interface Channel { name: string; tone: Tone; volume: number; muted: boolean; level: number; apps: string[] }
+const plays = (key: string, name: string, group: string, playing = true): Sound => ({ key, name, group, playing, icon: false })
 
 const clamp = (v: number, low = 0, high = 1) => Math.min(high, Math.max(low, v))
 const wander = (from: number, { usual, swing, max }: (typeof gauges)[Gauge]) =>
@@ -41,17 +40,21 @@ class Pretend implements Pc {
   track = $state(0)
   position = $state(71)
   stats = $state.raw(Object.fromEntries(Object.entries(gauges).map(([id, g]) => [id, history(g)])) as Record<Gauge, number[]>)
-  channels = $state<Channel[]>([
-    { name: 'Game', tone: 'coral', volume: 0.72, muted: false, level: 0, apps: ['Cs2', 'Steam'] },
-    { name: 'Chat', tone: 'blue', volume: 0.9, muted: false, level: 0, apps: ['Discord'] },
-    { name: 'Media', tone: 'violet', volume: 0.45, muted: false, level: 0, apps: ['Spotify', 'Firefox'] },
-    { name: 'Aux', tone: 'green', volume: 0.6, muted: false, level: 0, apps: ['System sounds'] },
-    { name: 'Mic', tone: 'pink', volume: 0.85, muted: false, level: 0, apps: [] },
-  ])
-  master = $state<Channel>({ name: 'Master', tone: 'plain', volume: 0.8, muted: false, level: 0, apps: [] })
-  /** 0 is all Game, 1 is all Chat. */
-  chatmix = $state(0.5)
-  battery = 64
+  // ---- rustymix
+  private faders: Faders = {
+    groups: [0.72, 0.9, 0.45, 0.6].map((volume) => ({ volume, muted: false })),
+    mic: { volume: 0.85, muted: false },
+    master: { volume: 0.8, muted: false },
+    balance: 0,
+    wheel: false,
+    headset: { level: 75, charging: false },
+  }
+  private sounds = [
+    plays('cs2.exe', 'Counter-Strike 2', 'Game'), plays('steam.exe', 'Steam', 'Game', false), plays('discord.exe', 'Discord', 'Chat'),
+    plays('spotify.exe', 'Spotify', 'Media'), plays('zen.exe', 'Zen Browser', 'Media', false), plays('system', 'System sounds', 'Aux', false),
+  ]
+  private loud = [0, 0, 0, 0, 0]
+  readonly mix = new Mix((wish) => this.wishes(wish), () => {})
   light = $state({ on: true, level: 0.6 })
   quiet = $state(false)
 
@@ -75,34 +78,45 @@ class Pretend implements Pc {
     return action === failing.action ? { ok: false, reason: failing.reason } : { ok: true }
   }
 
-  private channelOf(tile: string) {
-    const place = { game: 0, chat: 1, mic: MIC }[tile]
-    return place === undefined ? this.master : this.channels[place]!
+  private async wishes(wish: Wish): Promise<Outcome> {
+    if (wish.do === 'volume' || wish.do === 'mute') {
+      const place = allChannels.indexOf(wish.channel)
+      const fader = this.faders.groups[place] ?? (wish.channel === 'mic' ? this.faders.mic : this.faders.master)
+      if (wish.do === 'volume') fader.volume = wish.level
+      else fader.muted = wish.on
+    } else if (wish.do === 'balance') this.faders.balance = wish.to
+    else if (wish.do === 'move') this.sounds = this.sounds.map((s) => (s.key === wish.app ? { ...s, group: wish.to } : s))
+    this.tell()
+    return { ok: true }
+  }
+  private tell() {
+    this.mix.receive({ state: 'ready', startable: true, faders: structuredClone(this.faders) })
+    this.mix.play(this.sounds)
   }
 
   private flip(tile: string) {
     if (tile === 'light') this.light.on = !this.light.on
     else if (tile === 'quiet') this.quiet = !this.quiet
-    else this.channelOf(tile).muted = !this.channelOf(tile).muted
+    else this.mix.mute(tile === 'mic' ? 'mic' : 'master')
   }
 
-  isOn({ id }: Tile) {
+  isOn({ id, channel }: Tile) {
     if (id === 'light') return this.light.on
     if (id === 'quiet') return this.quiet
-    return !this.channelOf(id).muted
+    return !this.mix.muted(channel ?? (id === 'mic' ? 'mic' : 'master'))
   }
 
   iconWhenOff({ id }: Tile) {
     return id === 'mic' ? 'microphone-slash' : undefined
   }
 
-  value({ id }: Tile) {
-    return id === 'light' ? this.light.level : this.channelOf(id).volume
+  value({ id, channel }: Tile) {
+    return id === 'light' ? this.light.level : this.mix.volume(channel ?? 'master')
   }
 
-  setValue({ id }: Tile, value: number) {
+  setValue({ id, channel }: Tile, value: number) {
     if (id === 'light') this.light = { on: true, level: value }
-    else this.channelOf(id).volume = value
+    else this.mix.setVolume(channel ?? 'master', value)
   }
 
   /** These tiles have the names of what they measure. */
@@ -115,13 +129,15 @@ class Pretend implements Pc {
   readonly player: Player = pretendPlayer(this)
 
   start() {
+    this.tell()
     const levels = setInterval(() => {
-      for (const [i, channel] of this.channels.entries()) {
-        const silent = channel.muted || (i === 2 && !this.playing) || (i === MIC && Math.sin(Date.now() / 1900) < 0)
+      this.loud = this.loud.map((level, i) => {
+        const silent = (i === 2 && !this.playing) || (i === 4 && Math.sin(Date.now() / 1900) < 0)
         const loud = silent ? 0 : [0.55, 0.35, 0.7, 0.12, 0.45][i]! + Math.random() * 0.3
-        channel.level += (loud - channel.level) * (loud > channel.level ? 0.7 : 0.3)
-      }
-      this.master.level = this.master.muted ? 0 : Math.max(...this.channels.slice(0, MIC).map((c) => c.level * c.volume))
+        return level + (loud - level) * (loud > level ? 0.7 : 0.3)
+      })
+      const after = this.loud.map((level, i) => level * this.mix.volume(allChannels[i]!))
+      this.mix.hear([...after, Math.max(...after.slice(0, 4))])
     }, 100)
     const seconds = setInterval(() => {
       if (this.playing && ++this.position >= this.song.length) this.skip(1)

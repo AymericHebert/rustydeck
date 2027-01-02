@@ -42,6 +42,11 @@ export class Tools {
     return this.from(`/api/face/${face}`)
   }
 
+  /** The icon of an app in rustymix. */
+  app(key: string) {
+    return this.from(`/api/app/${encodeURIComponent(key)}`)
+  }
+
   private from(path: string) {
     const url = this.pictures.get(path)?.url
     if (!url && !this.asked.has(path)) {

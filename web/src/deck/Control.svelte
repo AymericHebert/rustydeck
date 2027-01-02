@@ -72,7 +72,7 @@
     holding,
     slide,
     end: done,
-    allWays: axis !== 'up',
+    ways: axis === 'up' ? undefined : 'all',
   }))}
 >
   {@render children()}

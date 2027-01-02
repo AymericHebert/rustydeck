@@ -4,6 +4,7 @@
   import type { Deck, Tile } from './deck.svelte.ts'
   import { clock, day, percent } from './format.ts'
   import Icon from './Icon.svelte'
+  import { closed } from './mixer.svelte.ts'
   import Music from './Music.svelte'
   import Stat from './Stat.svelte'
   import Voice from './Voice.svelte'
@@ -15,6 +16,8 @@
   const shown = $derived(deck.shown(tile))
   const own = $derived(tile.picture && shown.icon === tile.icon ? url(tile.picture) : undefined)
 
+  const mix = $derived(tile.channel ? deck.pc.mix : undefined)
+
   let now = $state(new Date())
   onMount(() => {
     if (tile.kind !== 'clock') return
@@ -25,10 +28,17 @@
 
 {#if tile.kind === 'clock'}
   <div class="clock"><strong>{clock(now)}</strong><span>{day(now)}</span></div>
+{:else if mix && mix.state !== 'ready'}
+  {#if mix.state !== 'unknown'}
+    <div class="plain absent">
+      <Icon name={mix.state === 'closed' || mix.state === 'starting' ? 'sliders-horizontal' : 'warning'} />
+      <span><b>{closed[mix.state].title}</b>{#if mix.state === 'closed' && mix.startable}<br />Tap to start it{/if}</span>
+    </div>
+  {/if}
 {:else if tile.kind === 'slider' || tile.kind === 'channel'}
   <div class="fader">
     <strong>{deck.pc.isOn(tile) ? percent(deck.pc.value(tile)) : 'Off'}</strong>
-    <div class="rail" data-track><i class="fill"></i><i class="knob"></i></div>
+    <div class="rail" data-track><i class="fill"></i>{#if mix && tile.channel}<i class="level" style:--level={mix.level(tile.channel)}></i>{/if}<i class="knob"></i></div>
     <span class="one-line">{tile.label}</span>
   </div>
 {:else if tile.kind === 'button' || tile.kind === 'toggle' || tile.kind === 'folder'}

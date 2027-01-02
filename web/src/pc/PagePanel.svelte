@@ -43,12 +43,14 @@
     {/each}
     <button type="button" class="push" onclick={() => (desk.asking = { what: 'link' })}>Add a program…</button>
   </div>
+  {#if !page.mixer}
   <div class="part">
     <h3>Size of the tiles</h3>
     <div class="segments">
       {#each sizes as [id, name] (id)}<button type="button" aria-pressed={(page.size ?? 'normal') === id} onclick={() => size(id)}>{name}</button>{/each}
     </div>
   </div>
+  {/if}
   <div class="part">
     <h3>Wallpaper</h3>
     <div class="segments">
@@ -73,7 +75,7 @@
       <button type="button" class="push danger" disabled={deck.pages.length < 2} onclick={() => deck.removePage()}>Delete</button>
     </div>
   </div>
-  <p class="soft hint">Click a tile to change it, or drag it to another place. Pull its corner to change its size. A right click shows what else there is.</p>
+  <p class="soft hint">{page.mixer ? 'This page shows rustymix, and the iPad can change everything on it. rustymix has to be open on this PC.' : 'Click a tile to change it, or drag it to another place. Pull its corner to change its size. A right click shows what else there is.'}</p>
 {/if}
 
 <style>

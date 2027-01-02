@@ -15,10 +15,11 @@ export type Asking =
 
 export interface Entry { name: string; icon: string; keys?: string; run: () => void; off?: boolean; danger?: boolean }
 
+const onMixer = 'The mixer fills this page. Put tiles on another one.'
 const noRoom = 'There is no room for it here. Make another tile smaller, or choose smaller tiles for this page.'
 
-/** Nothing happens when one of these is tapped or held. */
-export const onlyShows = ({ kind }: Tile) => kind === 'clock' || kind === 'stat' || kind === 'media' || kind === 'voice'
+/** The owner can't choose what these do when they are tapped or held. */
+export const onlyShows = ({ kind }: Tile) => kind === 'clock' || kind === 'stat' || kind === 'media' || kind === 'voice' || kind === 'channel'
 
 export class Desk {
   view = $state<'deck' | 'ipads' | 'settings'>('deck')
@@ -42,7 +43,7 @@ export class Desk {
 
   /** Says so when something didn't fit. */
   room(fits: boolean) {
-    if (!fits) this.deck.say(noRoom)
+    if (!fits) this.deck.say(this.deck.current?.mixer ? onMixer : noRoom)
     return fits
   }
 

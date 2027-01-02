@@ -164,7 +164,8 @@
   .fader span { max-width: 100%; }
   .rail { position: relative; flex: 1; width: 8px; border-radius: 4px; background: var(--track); }
   .rail .fill, .rail .level { position: absolute; inset: auto 0 0; height: calc(var(--value) * 100%); border-radius: 4px; background: var(--tone); }
-  .rail .level { height: calc(var(--value) * var(--level) * 100%); transition: height 0.1s linear; }
+  /* How loud it is, after the fader */
+  .rail .level { height: calc(min(var(--value), var(--level)) * 100%); transition: height 0.1s linear; }
   .rail:has(.level) .fill { opacity: 0.5; }
   .rail .knob { position: absolute; left: 50%; bottom: calc(var(--value) * 100%); width: 58px; height: 26px; translate: -50% 50%; border-radius: var(--round-small); background: var(--knob); box-shadow: 0 2px 8px rgb(0 0 0 / 0.35); transition: scale 0.2s; }
   [data-pressed] .rail .knob { scale: 1.12; }
@@ -256,29 +257,74 @@
   .inside { padding: 24px; border-radius: var(--round-folder); background: var(--pane); -webkit-backdrop-filter: var(--frost-deep); backdrop-filter: var(--frost-deep); box-shadow: inset 0 0 0 1px var(--edge); animation: deck-in 0.3s var(--spring); }
   .inside h2 { font-size: 26px; font-weight: 600; padding-left: 8px; }
 
-  .mixer { display: grid; grid-template: auto 1fr / repeat(5, 1fr); gap: var(--gap); height: 100%; padding: var(--pad); }
+  /* rustymix, on a page of its own: everything at once on top, and a column for each category with its apps below */
+  .mixer { position: absolute; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) / repeat(5, minmax(0, 1fr)); gap: var(--gap); padding: var(--pad); }
   .pane { border-radius: var(--round-tile); }
-  .top { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; height: 84px; padding: 0 26px; color: var(--soft); }
-  .top b { color: var(--ink); }
-  .top button, .top > .icon { font-size: 28px; }
-  .top button { display: grid; place-items: center; width: 44px; height: var(--finger); }
+  .top { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; height: 84px; padding: 0 26px; --fill: var(--teal); }
+  .top button { display: grid; place-items: center; width: 44px; height: var(--finger); font-size: 28px; }
+  .top [aria-pressed='true'] { border-radius: 22px; background: var(--ink); color: var(--ink-inverse); }
   .top hr { width: 1px; height: 36px; border: 0; margin: 0 6px; background: var(--track); }
-  .across { flex: 1; --fill: var(--teal); }
+  .across { flex: 1; }
   .number { min-width: 2.2em; text-align: center; }
-  .column { display: flex; flex-direction: column; align-items: center; padding: 24px 12px 18px; min-height: 0; }
-  .tall-fader { flex: 1; width: 100%; }
+  .chatmix { flex: 0.7; display: flex; align-items: center; gap: 16px; color: var(--soft); }
+  .chatmix .wheel { position: relative; flex: 1; width: auto; }
+  .wheel::before { content: ''; width: 100%; height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--coral), var(--track) 42% 58%, var(--blue)); }
+  /* A mark and no knob: it only shows */
+  .wheel i { position: absolute; left: calc(var(--value) * 100%); top: 50%; width: 5px; height: 24px; border-radius: 3px; translate: -50% -50%; background: var(--ink); transition: left 0.3s var(--ease); }
+  .headset { display: flex; align-items: center; gap: 12px; }
+  .headset .icon { font-size: 28px; }
+
+  .column { display: flex; flex-direction: column; align-items: center; min-height: 0; padding: 24px 12px 14px; transition: background-color 0.2s, box-shadow 0.2s; }
+  .column.target { background: var(--pane-strong); box-shadow: inset 0 0 0 3px var(--tone); }
+  .tall-fader { flex: 1; width: 100%; min-height: 0; }
   .tall-fader b { font-size: 23px; font-weight: 600; }
-  .tall-fader .number { margin-bottom: 26px; font-size: 21px; color: var(--soft); }
+  .tall-fader .number { margin-bottom: 22px; font-size: 21px; color: var(--soft); }
   .tall-fader .rail .knob { width: 76px; height: 32px; border-radius: 16px; }
-  .column button { display: grid; place-items: center; width: 64px; height: 56px; margin-top: 22px; border-radius: 28px; font-size: 30px; color: var(--soft); }
-  .column [aria-pressed='true'] { background: var(--ink); color: var(--ink-inverse); }
+  .column > button { flex: none; display: grid; place-items: center; width: 64px; height: 56px; margin-top: 22px; border-radius: 28px; font-size: 30px; color: var(--soft); }
+  .column > [aria-pressed='true'] { background: var(--ink); color: var(--ink-inverse); }
   .column[data-muted] .rail i:not(.knob) { background: var(--soft); opacity: 0.4; }
-  .column p { max-width: 100%; margin-top: 8px; font-size: 15px; color: var(--soft); }
+
+  /* Up and down scrolls a long list, and sideways takes an app along */
+  .apps { flex: none; display: flex; flex-direction: column; gap: 6px; width: 100%; height: 217px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--track); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+  /* No apps go to the microphone. The place stays empty, so that all faders are equally long */
+  [data-channel='mic'] .apps { border-color: transparent; }
+  .apps p { padding: 12px 0; text-align: center; font-size: 15px; color: var(--soft); }
+  .app-chip { flex: none; display: flex; align-items: center; gap: 9px; height: 46px; padding: 0 12px 0 8px; border-radius: var(--round-small); background: var(--field); font-size: 16px; cursor: grab; touch-action: pan-y; }
+  /* With more than fit, a part of the next one shows that there are more */
+  .apps:has(.app-chip:nth-child(5)) .app-chip { height: 42px; }
+  .app-chip .one-line { flex: 1; min-width: 0; }
+  .app-icon { flex: none; display: grid; font-size: 28px; color: var(--tone); }
+  .app-icon img { width: 28px; height: 28px; object-fit: contain; }
+  .plays { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--tone); }
+  .app-chip.away { opacity: 0.35; }
+  .app-chip.carried { position: absolute; top: 0; left: 0; z-index: 5; background: var(--pane-strong); box-shadow: 0 10px 28px rgb(0 0 0 / 0.35), inset 0 0 0 1px var(--edge); scale: 1.06; pointer-events: none; }
+
+  .mixer-closed { position: absolute; inset: 0; padding: var(--pad); }
+  .mixer-closed .pane { height: 100%; }
+  .closed { display: grid; justify-items: center; align-content: center; gap: 12px; height: 100%; padding: 24px; text-align: center; }
+  .closed > .icon { font-size: 52px; color: var(--soft); }
+  .closed strong { font-size: var(--text-title); font-weight: 600; }
+  .closed p { max-width: 400px; color: var(--soft); line-height: 1.45; text-wrap: balance; }
+  .closed button { min-height: var(--button); margin-top: 10px; padding: 0 28px; border-radius: var(--round-button); background: var(--ink); color: var(--ink-inverse); font-weight: 600; }
+  /* The same on a tile */
+  .absent { font-size: 15px; color: var(--soft); }
+  .absent .icon { justify-self: start; font-size: 34px; }
+  .absent b { font-weight: 500; color: var(--ink); }
+  .tile:disabled { opacity: 1; }
 }
 @keyframes deck-hold { to { stroke-dashoffset: 0; } }
 @keyframes deck-held { 30% { stroke-width: 12; opacity: 1; } to { stroke-width: 5; opacity: 0; } }
 @keyframes deck-in { from { opacity: 0; scale: 0.94; } }
 @keyframes deck-no { 25% { translate: -6px; } 75% { translate: 6px; } }
 @media (orientation: portrait) {
-  .app .top { flex-wrap: wrap; height: auto; padding: 14px 24px; gap: 8px 14px; }
+  .app {
+    .top { flex-wrap: wrap; height: auto; padding: 14px 24px; gap: 8px 14px; }
+    .top hr:first-of-type { display: none; }
+    .top .across { flex: 1 1 70%; }
+    .chatmix { flex: 1 1 50%; }
+    .chatmix .across { flex: 1; }
+    .app-chip { gap: 6px; padding: 0 8px 0 6px; font-size: 14px; }
+    .app-icon { font-size: 24px; }
+    .app-icon img { width: 24px; height: 24px; }
+  }
 }

@@ -1,17 +1,15 @@
 <script lang="ts">
-  // A pretend PC, for trying the design without a real one. The mixer and the dial exist only here so far.
+  // A pretend PC, for trying the design without a real one. The dial exists only here so far.
   import { onMount } from 'svelte'
   import App from '../deck/App.svelte'
-  import Control from '../deck/Control.svelte'
   import { Deck, type Tile } from '../deck/deck.svelte.ts'
   import { usual } from '../deck/gauges.ts'
   import { standard } from '../deck/wallpapers.ts'
   import { percent } from '../deck/format.ts'
-  import Icon from '../deck/Icon.svelte'
   import { actions, pages } from './plan.ts'
   import { pc } from './pretend.svelte.ts'
 
-  const deck = new Deck(pc, { mixer: true })
+  const deck = new Deck(pc)
   deck.actions = actions
   deck.load({ pages, wallpaper: standard, theme: 'system', hold: 1, limits: usual })
   onMount(() => pc.start())
@@ -32,40 +30,4 @@
   {/if}
 {/snippet}
 
-{#snippet mixer()}
-  <div class="mixer">
-    <div class="pane top">
-      <span>Game</span>
-      <Control class="across" label="Balance between game and chat" value={pc.chatmix} axis="sideways" set={(v) => (pc.chatmix = Math.abs(v - 0.5) < 0.02 ? 0.5 : v)}>
-        <i class="groove middle" data-track></i>
-      </Control>
-      <span>Chat</span>
-      <hr />
-      <button type="button" aria-label="Mute everything" aria-pressed={pc.master.muted} onclick={() => (pc.master.muted = !pc.master.muted)}>
-        <Icon name={pc.master.muted ? 'speaker-slash' : 'speaker-high'} />
-      </button>
-      <b>Master</b>
-      <Control class="across" label="Master" value={pc.master.volume} axis="sideways" set={(v) => (pc.master.volume = v)}>
-        <i class="groove" data-track></i>
-      </Control>
-      <span class="number">{percent(pc.master.volume)}</span>
-      <hr />
-      <Icon name="headphones" /><span class="number">{pc.battery}%</span>
-    </div>
-    {#each pc.channels as channel (channel.name)}
-      <div class="pane column" data-tone={channel.tone} data-muted={channel.muted || undefined}>
-        <Control class="tall-fader" label={channel.name} value={channel.volume} set={(v) => (channel.volume = v)}>
-          <b>{channel.name}</b>
-          <span class="number">{percent(channel.volume)}</span>
-          <div class="rail" data-track><i class="fill"></i><i class="level" style:--level={channel.level}></i><i class="knob"></i></div>
-        </Control>
-        <button type="button" aria-label="Mute {channel.name}" aria-pressed={channel.muted} onclick={() => (channel.muted = !channel.muted)}>
-          <Icon name={channel.muted ? 'speaker-slash' : 'speaker-high'} />
-        </button>
-        <p class="one-line">{channel.apps.join(', ') || 'Microphone'}</p>
-      </div>
-    {/each}
-  </div>
-{/snippet}
-
-<App {deck} {extra} {mixer} />
+<App {deck} {extra} />

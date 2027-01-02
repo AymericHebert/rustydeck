@@ -4,6 +4,7 @@
   import type { Kind, Tile } from '../deck/deck.svelte.ts'
   import Icon from '../deck/Icon.svelte'
   import { gauges } from '../deck/gauges.ts'
+  import { channels } from '../deck/mixer.svelte.ts'
   import type { Desk } from './desk.svelte.ts'
 
   const { desk }: { desk: Desk } = $props()
@@ -19,6 +20,7 @@
     { about: 'Volume slider', does: mute, tile: { kind: 'slider', label: 'Volume', icon: 'speaker-high', tone: 'teal' } },
     { about: 'Mute switch', does: mute, tile: { kind: 'toggle', label: 'Sound', icon: 'speaker-high', tone: 'teal' } },
     { about: 'Discord call', sizes: [[6, 1], [5, 1], [4, 1], [3, 1]], tile: { kind: 'voice', label: 'Discord call', icon: 'discord-logo' } },
+    { about: 'Mixer volume', tile: { kind: 'channel', label: channels.game.name, icon: 'sliders-horizontal', tone: channels.game.tone, channel: 'game' } },
     { about: 'Clock', tile: { kind: 'clock', label: 'Clock', icon: 'clock' } },
     { about: 'Empty tile', tile: { kind: 'button' } },
   ]
@@ -39,7 +41,7 @@
     <Icon name={tile.icon ?? 'star'} />{about}
   </button>
 {/each}
-{#if !deck.hasRoom('button')}<p class="soft">{deck.folder ? 'A folder holds nine tiles.' : 'This page is full. Smaller tiles make room.'}</p>{/if}
+{#if !deck.hasRoom('button')}<p class="soft">{deck.current?.mixer ? 'The mixer fills this page. Tiles go on another one.' : deck.folder ? 'A folder holds nine tiles.' : 'This page is full. Smaller tiles make room.'}</p>{/if}
 
 <style>
   hr { height: 1px; margin: 6px 10px; border: 0; background: var(--line); }

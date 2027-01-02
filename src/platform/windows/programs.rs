@@ -171,10 +171,13 @@ fn processes() -> Vec<(u32, String)> {
 
 /// Where a program runs from, if it is open.
 pub fn running(program: &str) -> Option<PathBuf> {
-    processes().into_iter().filter(|(_, name)| name.eq_ignore_ascii_case(program)).find_map(|(id, _)| {
-        let process = Handle(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, id) }.ok()?);
-        path_of(&process).map(PathBuf::from)
-    })
+    processes().into_iter().filter(|(_, name)| name.eq_ignore_ascii_case(program)).find_map(|(id, _)| path_of_process(id))
+}
+
+/// Where the program with this number runs from, if Windows tells.
+pub(super) fn path_of_process(id: u32) -> Option<PathBuf> {
+    let process = Handle(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, id) }.ok()?);
+    path_of(&process).map(PathBuf::from)
 }
 
 pub fn without_a_window(command: &mut std::process::Command) {

@@ -3,6 +3,7 @@
   import { type Background, type Gesture, least, tones } from '../deck/deck.svelte.ts'
   import Icon from '../deck/Icon.svelte'
   import { allGauges, type Gauge, gauges, type Look, looks, title } from '../deck/gauges.ts'
+  import { allChannels, type Channel, channels } from '../deck/mixer.svelte.ts'
   import { type Desk, onlyShows } from './desk.svelte.ts'
   import { gestures as names } from './transfer.ts'
   import Typed from './Typed.svelte'
@@ -10,7 +11,7 @@
   const { desk }: { desk: Desk } = $props()
   const deck = $derived(desk.deck)
 
-  const kinds = { button: 'Tile', toggle: 'Mute switch', slider: 'Volume slider', clock: 'Clock', folder: 'Folder', stat: 'PC stat', media: 'Now playing', voice: 'Discord call' } as Record<string, string>
+  const kinds = { button: 'Tile', toggle: 'Mute switch', slider: 'Volume slider', clock: 'Clock', folder: 'Folder', stat: 'PC stat', media: 'Now playing', voice: 'Discord call', channel: 'Mixer volume' } as Record<string, string>
   const backgrounds: [Background, string][] = [['glass', 'Glass'], ['colour', 'Colour'], ['picture', 'Picture']]
   const tile = $derived(deck.tile)
   const spot = $derived(deck.current && tile && !deck.folder ? deck.layout(deck.current)[tile.id] : undefined)
@@ -46,6 +47,16 @@
       tile.gauges = shown
       if (look === 'duo') delete tile.look
       else tile.look = look
+    })
+  }
+  /** The same for a volume in rustymix */
+  function turnTo(channel: Channel) {
+    if (!tile?.channel || tile.channel === channel) return
+    const [old, now] = [channels[tile.channel], channels[channel]]
+    change(() => {
+      if (tile.label === old.name) tile.label = now.name
+      if (tile.tone === old.tone) tile.tone = now.tone
+      tile.channel = channel
     })
   }
   const pick = (gauge: Gauge) => show(tile!.gauges!.includes(gauge) ? tile!.gauges!.filter((g) => g !== gauge) : [...tile!.gauges!, gauge], tile!.look ?? 'duo')
@@ -100,6 +111,17 @@
     {/if}
   </div>
 
+  {#if tile.channel}
+    <div class="part">
+      <h3>Which volume in rustymix</h3>
+      <div class="picks" role="group" aria-label="Which volume">
+        {#each allChannels as id (id)}
+          <button type="button" class="volume" aria-pressed={tile.channel === id} onclick={() => turnTo(id)}><i data-tone={channels[id].tone}></i>{channels[id].name}</button>
+        {/each}
+      </div>
+      <p class="soft">Drag it on the iPad for the volume, and tap it to mute.</p>
+    </div>
+  {/if}
   {#if tile.gauges}
     {const shown = $derived(tile.gauges)}
     {const look = $derived(tile.look ?? 'duo')}
@@ -218,6 +240,7 @@
   .picks i { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line); font-style: normal; font-size: 11px; font-weight: 600; }
   .picks [aria-pressed='true'] { border-color: var(--ink); }
   .picks [aria-pressed='true'] i { background: var(--ink); color: var(--ink-inverse); }
+  .picks .volume i { width: 10px; height: 10px; margin: 0 4px; background: var(--tone); box-shadow: none; }
   .swatches { display: grid; grid-template-columns: repeat(5, 24px); justify-content: space-between; gap: 10px 0; }
   .swatch { width: 24px; height: 24px; border-radius: 50%; background: var(--tone); }
   .swatch[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--ink); }

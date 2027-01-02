@@ -1,6 +1,6 @@
 [package]
 name = "rustydeck"
-version = "0.8.0"
+version = "0.9.0"
 edition = "2024"
 license = "MIT"
 description = "Turns an iPad into a control deck for a Windows PC"
@@ -16,6 +16,7 @@ gethostname = "1.1.0"
 if-addrs = "0.16.0"
 imagesize = "0.15.0"
 log = "0.4.35"
+png = "0.18"
 qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
 rand = "0.10.5"
 rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "crypto", "pem"] }
@@ -31,7 +32,6 @@ tokio = { version = "1.55.1", features = ["rt-multi-thread", "macros", "net", "i
 ureq = { version = "3.6.1", default-features = false }
 
 [target."cfg(windows)".dependencies]
-png = "0.18"
 tray-icon = "0.29.0"
 ureq = { version = "3.6.1", default-features = false, features = ["native-tls-no-default"] }
 windows = { version = "0.101.0", features = [
@@ -51,6 +51,7 @@ windows = { version = "0.101.0", features = [
     "Win32_NetworkManagement_Ndis",
     "Win32_Networking_NetworkListManager",
     "Win32_Security",
+    "Win32_Security_Authorization",
     "Win32_Security_Cryptography",
     "Win32_Storage_EnhancedStorage",
     "Win32_System_Com",
@@ -59,6 +60,7 @@ windows = { version = "0.101.0", features = [
     "Win32_System_LibraryLoader",
     "Win32_System_Ole",
     "Win32_System_Performance",
+    "Win32_System_Pipes",
     "Win32_System_Power",
     "Win32_System_Registry",
     "Win32_System_RemoteDesktop",

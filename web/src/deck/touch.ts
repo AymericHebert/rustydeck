@@ -21,8 +21,8 @@ export interface Touch {
   slide?: (dx: number, dy: number, event: PointerEvent) => void
   /** Called once after a slide. */
   end?: () => void
-  /** Also follows sideways movement. Without it, sideways belongs to the pages. */
-  allWays?: boolean
+  /** What `slide` follows. Without it only up and down, and sideways belongs to the pages. With `sideways`, up and down belongs to a list. */
+  ways?: 'all' | 'sideways'
 }
 
 /** Sideways or not? Tiles and pages both ask this about the same movement, so they always agree. */
@@ -58,12 +58,12 @@ export function touch(read: () => Touch): Attachment<HTMLElement> {
     function move(e: PointerEvent) {
       const finger = fingers.get(e.pointerId)
       if (!finger) return
-      const { press, swipe, slide, allWays, holding } = read()
+      const { press, swipe, slide, ways, holding } = read()
       const way = direction(e.clientX - finger.x, e.clientY - finger.y)
       if (finger.phase === 'pressed' && way) {
         clearTimeout(finger.timer)
         holding?.(null)
-        if (slide && (allWays || way === 'y')) finger.phase = 'sliding'
+        if (slide && (ways === 'all' || way === (ways ? 'x' : 'y'))) finger.phase = 'sliding'
         else {
           finger.phase = swipe && way === 'y' ? 'swiping' : 'over'
           press?.(false, 0, 0)
