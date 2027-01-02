@@ -112,10 +112,10 @@ rustydeck can start programs and press keys, so treat it as sensitive.
 - Nothing works before pairing. The PC shows a QR code, plus a short code that expires and locks after a few wrong tries.
 - Each iPad gets its own long random key. The PC stores only a hash and can remove a device.
 - Check the `Host` and `Origin` headers so that a website can't talk to rustydeck.
-- The iPad sends the **ID of a saved action**, never a raw command. Three things are fixed commands instead: the volume; play, pause, next, previous and seek for the music; and for the call in Discord, mute, deafen, leave, join the last channel, and how loud somebody in it is.
-- Only the PC changes the deck. Its window opens only on the PC itself. An iPad can't edit, and nothing for editing answers there. It hears only the names of actions, never what they do, and never the name of a program on the PC.
+- The iPad sends the **ID of a saved action**, never a raw command. Four things are fixed commands instead: the volume; play, pause, next, previous and seek for the music; and for the call in Discord, mute, deafen, leave, join the last channel, and how loud somebody in it is. The mixer has fixed commands too: the volumes and mutes, ChatMix, moving an app to another category, and starting rustymix.
+- Only the PC changes the deck. Its window opens only on the PC itself. An iPad can't edit, and nothing for editing answers there. It hears only the names of actions, never what they do, and never the name of a program on the PC. **One exception:** the mixer shows the names and icons of the apps that rustymix shows, only to paired iPads, and only while a mixer is in view.
 - Accept local-network connections only. The firewall rule covers **Private** networks only.
-- While Windows is locked, the deck can only change the volume, control the music or put the PC to sleep.
+- While Windows is locked, the deck can only change the volume, control the music or put the PC to sleep. The mixer's faders, mutes and ChatMix work too. Moving an app and starting rustymix don't.
 - No telemetry. Never log keys, typed text, macro contents, names of programs that are open, or songs.
 - Show a visible tray indicator while the screen is being streamed.
 
@@ -262,24 +262,29 @@ Tapping a face opens a slider for how loud that person is. Strip replaced List b
 
 **Goal:** a touch mixer for rustymix. This phase changes **two projects**.
 
-Known from rustymix 0.5.0. **Verify** against the current code:
+Checked against rustymix 0.6.0:
 
 - Four categories, in this order: Game, Chat, Media, Aux. Each has a volume (0 to 1) and mute.
 - The microphone is a fifth slider in rustymix's window, with its own volume, mute and level. It is not a category: no apps go there.
 - Also a master volume and mute, per-app volumes, hidden apps, and a ChatMix balance from the wheel or an on-screen slider.
 - Settings are in `%APPDATA%\rustymix\config.json`. It is read at startup, so **editing that file while rustymix runs won't work**.
 - There is no remote control yet. Live state sits in `Shared` in `src/shared.rs`.
+- While rustymix uses the headset's wheel, the wheel alone decides the ChatMix. rustymix's own window only shows it then.
+- The wheel and the battery are read only if "Use the SteelSeries ChatMix wheel" is on. The battery comes in steps of 25%.
+- In rustymix's window, the four category faders don't follow changes that come from outside the window yet.
 
 **Part A, in rustymix (separate branch and pull request)**
 - Add a small local control link: read the current state, receive changes, set a volume, mute or balance, and move an app between categories.
 - Only programs on the same PC, run by the same user, may connect. Prefer a Windows named pipe. If you use `127.0.0.1` instead, require a random key stored in rustymix's settings folder.
-- Use the same code paths as the window, so that both stay in step. Add a setting to turn it off.
+- Use the same code paths as the window, so that both stay in step. Make the window's four category faders follow changes from outside. Add a setting to turn the link off.
 - Don't change existing mixer behaviour. Keep all existing tests passing.
 
 **Part B, in rustydeck**
-- Full mixer page: five large faders (the four categories and Mic) with live level meters, mute, master, ChatMix and headset battery.
+- Full mixer page: five large faders (the four categories and Mic) with live level meters, mute, master, ChatMix and headset battery. The owner adds it with "Add a page", and it is then a page like any other: it can be renamed, sorted, deleted and linked to a game.
+- **The owner sees a mockup and agrees before the screen is built.**
+- While the wheel decides, the iPad shows ChatMix but can't change it. Without a battery to show, there is none.
 - Drag apps between categories. Single mixer tiles for other pages.
-- If rustymix is closed, offer to start it. If it is too old, say so clearly.
+- If rustymix is closed, offer to start it. rustydeck remembers where it is, so rustymix has to have run once beside this rustydeck. If it is too old, or its link is turned off, say so clearly.
 
 **You test**
 1. Move a fader on the iPad. rustymix's window follows, and the other way around.
@@ -384,6 +389,6 @@ Until Phase 6 is done, EternalMonitor can cover the monitor side.
 | 3 Editor | **Complete** | The owner tried 0.5.0 to 0.6.3: “Ok it works great.” Results are in `docs/DECISIONS.md` |
 | 4 Media, stats, auto pages | **Complete** | The owner tried 0.7.0, 0.7.2 and 0.7.3: “Ok it works.” Version 0.7.4 makes Settings look better. Results are in `docs/DECISIONS.md` |
 | 4b Discord | **Complete** | The owner tried 0.8.0, with the concept Strip: “Everything works.” Results are in `docs/DECISIONS.md` |
-| 5 rustymix | Not started | |
+| 5 rustymix | In progress | The owner agreed to the changes to the plan on 2027-01-02. The mockup of the mixer waits for their choice. Nothing is built yet |
 | 6 Monitor mode | Not started | |
 | 7 Release | Not started | |
