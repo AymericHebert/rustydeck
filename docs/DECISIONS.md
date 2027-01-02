@@ -16,8 +16,11 @@ Three things came back. Version 0.7.2 has all of them, and the owner tried it: �
 For the stats, decided while building:
 
 - **A tile shows one to eight numbers, in the order of the owner.** `gauges` in `deck.json` took the place of `gauge`. Tiles from before become Duo with one number. `deck.json` has version 4.
-- **Warm and hot** are 75 and 90 °C for the CPU, and 75 and 85 °C for the GPU, until the owner changes them in Settings. They asked for that after 0.7.2, and it is in **version 0.7.3, which they haven't tried yet**.
-  It is one choice for all tiles, saved as `limits` in `deck.json`. Orange always comes before red: the other number gives way. A temperature counts as it is shown, so what reads 90 is 90. On a tile filled with its colour, only Duo marks the heat, with a light pane.
+- **Warm and hot** are 75 and 90 °C for the CPU, and 75 and 85 °C for the GPU, until the owner changes them in Settings. They asked for that after 0.7.2. It came in 0.7.3, and they tried it: “Ok it works.”
+- **Settings was made again in version 0.7.4, which the owner hasn't tried yet.** They said of it in 0.7.3 that it looks bland, and that it looks broken when the window is not full screen.
+  The row of temperatures was wider than its card, because it was only looked at in a wide window. A window below 860 points also cut off its right side without a way to scroll.
+  Now there are three headings, small pictures of the owner's own page to choose by, and a bar for the limits. `web/e2e/stats.ts` opens Settings and iPads in eight widths, from 600 to 2000 points.
+- **The limits are one choice for all tiles**, saved as `limits` in `deck.json`. Orange always comes before red: the other number gives way. A temperature counts as it is shown, so what reads 90 is 90. On a tile filled with its colour, only Duo marks the heat, with a light pane.
 - **A small tile shows only the first numbers** that fit. Rings has one ring for each part of the PC, with at most two numbers.
 - **In Lines, each line uses its whole height**, or a temperature would be flat. The lowest and highest number stand beside it if there is room.
 - **The ready-made page PC stats shows all four designs now.** The owner's own page stays as it was.

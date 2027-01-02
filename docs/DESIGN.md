@@ -142,4 +142,6 @@ window, whatever its size, and nothing floats.
 | `.field`, `.segments` | Something to type or to choose from a list; two or three choices that exclude each other |
 | `.chip` | One of a few choices in a dialog. In ink when chosen |
 | `.part` | A block in the right column, with a line below it |
-| `.group` | A block in iPads and Settings |
+| `.group` | A block in iPads |
+| `.card` in `Settings.svelte` | A block in Settings: an icon, a name and one line about it, and what is chosen beside or below it. It follows its own width with `@container`, never that of the window |
+| `Miniature.svelte` | The owner's page, or this window, as a small picture. For choosing how something looks |

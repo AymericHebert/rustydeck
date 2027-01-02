@@ -91,6 +91,36 @@ try {
     await pc.locator('main header').getByRole('button', { name: 'Undo', exact: true }).click()
     await saved('{"cpu":[95,99],"gpu":[75,85]}')
   })
+  await step('Settings and iPads fit in a window of any width', async () => {
+    const around = { width: 1600, height: 950 }
+    for (const view of ['Settings', 'iPads']) {
+      await side(pc).getByRole('button', { name: new RegExp(`^${view}`) }).click()
+      for (const width of [2000, 1600, 1300, 1082, 960, 860, 700, 600]) {
+        await pc.setViewportSize({ width, height: 950 })
+        await pc.waitForTimeout(60)
+        const out = await pc.locator('.view').evaluate((view) => {
+          const sticksOut = [...view.querySelectorAll('.card, .group')].flatMap((card) => {
+            const edge = card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).paddingRight) + 5
+            return [...card.querySelectorAll('button, label, input, h3, h4, p, table, .miniature, .ends')].filter((e) => e.getBoundingClientRect().right > edge).map((e) => e.className || e.tagName)
+          })
+          return [...sticksOut, ...(view.scrollWidth > view.clientWidth ? ['the view'] : []), ...(document.body.scrollWidth > innerWidth ? ['the window'] : [])]
+        })
+        assert.deepEqual(out, [], `${view}, ${width} wide`)
+        if (view === 'Settings' && [2000, 1082, 700].includes(width)) {
+          await pc.setViewportSize({ width, height: 1250 })
+          await pc.waitForTimeout(100)
+          await pc.screenshot({ path: `${pictures}/settings-${width}.png` })
+          await pc.emulateMedia({ colorScheme: 'dark' })
+          await pc.screenshot({ path: `${pictures}/settings-${width}-dark.png` })
+          await pc.emulateMedia({ colorScheme: 'light' })
+        }
+      }
+    }
+    await side(pc).getByRole('button', { name: 'Start', exact: true }).click()
+    await pc.setViewportSize({ width: 700, height: 950 })
+    assert.ok(await pc.evaluate(() => { document.body.scrollLeft = 999; return document.body.scrollLeft }) >= 150, 'the editor can be scrolled to its right end')
+    await pc.setViewportSize(around)
+  })
   assert.deepEqual(errors, [])
   console.log('all good')
 } finally {

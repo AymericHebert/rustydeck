@@ -1,6 +1,6 @@
 # Handoff
 
-**State:** Phase 4 is complete. The owner tried 0.7.2: “Ok it works.” Version 0.7.3 adds only the limits for orange and red in Settings, as they asked, and they haven't tried that yet. Phase 4b has not started.
+**State:** Phase 4 is complete. The owner tried 0.7.3: “Ok it works.” Version 0.7.4 only makes Settings look better and fit in every window, as they asked, and they haven't tried that yet. Phase 4b has not started.
 
 ## What works
 
@@ -93,7 +93,7 @@ Since before: an iPad is set up, paired and removed. It uses the deck. Pages are
 
 ## Exact next step
 
-1. Ask whether the limits for orange and red in Settings work in 0.7.3, and write the answer in `docs/DECISIONS.md`.
+1. Ask whether Settings looks right in 0.7.4, in full screen and in a small window, and write the answer in `docs/DECISIONS.md`.
    Still not confirmed by the owner: the GPU numbers beside Task Manager, and a game in full screen. The iPad's Home Screen app leaves about 33 points black at the bottom. That was offered to them, not asked for.
 2. Start **Phase 4b, Discord**, only when the owner asks. It starts with a small test on their PC, before building anything. Flag plan changes first.
    - The concept **List** is in `web/src/concepts/`. The concepts are not part of the program. `npx vite build -c vite.concepts.ts --outDir <folder>` in `web` makes one file to look at.
