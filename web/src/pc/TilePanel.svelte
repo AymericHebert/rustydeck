@@ -2,14 +2,15 @@
   // What can be changed about the chosen tile.
   import { type Background, type Gesture, least, tones } from '../deck/deck.svelte.ts'
   import Icon from '../deck/Icon.svelte'
-  import type { Desk } from './desk.svelte.ts'
+  import { allGauges, type Gauge, gauges } from '../deck/gauges.ts'
+  import { type Desk, onlyShows } from './desk.svelte.ts'
   import { gestures as names } from './transfer.ts'
   import Typed from './Typed.svelte'
 
   const { desk }: { desk: Desk } = $props()
   const deck = $derived(desk.deck)
 
-  const kinds = { button: 'Tile', toggle: 'Mute switch', slider: 'Volume slider', clock: 'Clock', folder: 'Folder' } as Record<string, string>
+  const kinds = { button: 'Tile', toggle: 'Mute switch', slider: 'Volume slider', clock: 'Clock', folder: 'Folder', stat: 'PC stat', media: 'Now playing' } as Record<string, string>
   const backgrounds: [Background, string][] = [['glass', 'Glass'], ['colour', 'Colour'], ['picture', 'Picture']]
   const tile = $derived(deck.tile)
   const spot = $derived(deck.current && tile && !deck.folder ? deck.layout(deck.current)[tile.id] : undefined)
@@ -17,7 +18,7 @@
 
   /** A tap on a folder opens it, and dragging moves a slider. */
   const gestures = $derived.by((): Gesture[] => {
-    if (tile?.kind === 'clock') return []
+    if (!tile || onlyShows(tile)) return []
     if (tile?.kind === 'slider') return ['tap', 'hold']
     return tile?.kind === 'folder' || tile?.kind === 'toggle' ? ['hold', 'up', 'down'] : ['tap', 'hold', 'up', 'down']
   })
@@ -26,6 +27,31 @@
     deck.remember()
     what()
   }
+
+  // Only for finding out whether anything tells the temperature
+  const isStat = $derived(tile?.kind === 'stat')
+  $effect(() => (isStat ? desk.measure(['cpu-temperature']) : undefined))
+
+  const cards: [string, number, number][] = [['Wide', 4, 2], ['Square', 2, 2], ['Strip', 2, 1]]
+
+  /** The name, icon and colour come along, unless the owner has changed them. */
+  function measure(to: Gauge) {
+    if (!tile?.gauge) return
+    const [old, now] = [gauges[tile.gauge], gauges[to]]
+    change(() => {
+      if (tile.label === old.name) tile.label = now.name
+      if (tile.tone === old.tone) tile.tone = now.tone
+      tile.icon = now.icon
+      tile.gauge = to
+    })
+  }
+  function graph(on: boolean) {
+    change(() => {
+      if (on) delete tile!.graph
+      else tile!.graph = false
+    })
+  }
+
   function resize(input: HTMLInputElement, side: 'w' | 'h') {
     if (!tile || !spot) return
     const wanted = Math.round(input.valueAsNumber)
@@ -48,6 +74,13 @@
         </button>
       </div>
     {/if}
+    {#if tile.kind === 'media' && spot}
+      <div class="segments" role="group" aria-label="Shape">
+        {#each cards as [name, w, h] (name)}
+          <button type="button" aria-pressed={spot.w === w && spot.h === h} onclick={() => desk.room(deck.resize(tile.id, w, h))}>{name}</button>
+        {/each}
+      </div>
+    {/if}
     {#if spot}
       {const small = $derived(least(tile.kind))}
       <div class="pair">
@@ -61,6 +94,22 @@
     {/if}
   </div>
 
+  {#if tile.gauge}
+    {const told = $derived(desk.tells('cpu-temperature'))}
+    <div class="part">
+      <h3>What it shows</h3>
+      <select class="field" aria-label="What it shows" value={tile.gauge} onchange={(e) => measure(e.currentTarget.value as Gauge)}>
+        {#each allGauges.filter((g) => g !== 'cpu-temperature' || told || tile.gauge === g) as gauge (gauge)}<option value={gauge}>{gauges[gauge].name}</option>{/each}
+      </select>
+      <div class="segments" role="group" aria-label="Graph">
+        <button type="button" aria-pressed={tile.graph !== false} onclick={() => graph(true)}>With a graph</button>
+        <button type="button" aria-pressed={tile.graph === false} onclick={() => graph(false)}>Only the number</button>
+      </div>
+      {#if told === false}
+        <p class="soft">For the CPU temperature, rustydeck asks Argus or LibreHardwareMonitor. None of them tells it now.</p>
+      {/if}
+    </div>
+  {/if}
   {#if gestures.length}
     <div class="part">
       <h3>What it does</h3>

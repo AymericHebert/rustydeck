@@ -1,11 +1,13 @@
 import { type Action, clip, type Content, needsYes } from './actions.ts'
+import type { Gauge, Measured } from './gauges.ts'
 import { arrange, freeSpot, type Grid, type Layout, pack, type Spot, tidy } from './layout.ts'
+import type { Player } from './player.svelte.ts'
 import type { Tools } from './tools.svelte.ts'
 import { standard } from './wallpapers.ts'
 
 export const tones = ['plain', 'coral', 'blue', 'violet', 'green', 'pink', 'teal'] as const
 export type Tone = (typeof tones)[number]
-/** Stat, media, channel and dial exist only on the example page so far. The program doesn't know them yet. */
+/** Channel and dial exist only on the example page so far. The program doesn't know them yet. */
 export type Kind = 'button' | 'toggle' | 'slider' | 'clock' | 'folder' | 'stat' | 'media' | 'channel' | 'dial'
 export type Gesture = 'tap' | 'hold' | 'up' | 'down'
 /** What a tile is filled with: nothing but glass, its own colour, or its own picture. */
@@ -33,6 +35,10 @@ export interface Tile {
   /** The ID of the action for each gesture. Only the PC knows what the action really does. */
   does: Partial<Record<Gesture, string>>
   inside?: Tile[]
+  /** What a PC stat measures */
+  gauge?: Gauge
+  /** Whether that also shows the last minute. It does, unless this is `false`. */
+  graph?: boolean
 }
 
 export interface Page {
@@ -42,6 +48,8 @@ export interface Page {
   size?: Size
   /** Missing if it is the same as the deck's */
   wallpaper?: Wallpaper
+  /** Programs that bring up this page, such as `game.exe`. An iPad doesn't hear of them. */
+  programs?: string[]
   tiles: Tile[]
   wide: Layout
   tall: Layout
@@ -60,6 +68,10 @@ export interface Pc {
   setValue(tile: Tile, value: number): void
   /** The icon while a toggle is off, if it has its own. */
   iconWhenOff?(tile: Tile): string | undefined
+  /** For the tiles of kind `stat` */
+  measured?(tile: Tile): Measured
+  /** For the tiles of kind `media` */
+  readonly player?: Player
   /** Missing on the example page. An iPad uses only the pictures. */
   readonly tools?: Tools
 }
@@ -73,6 +85,7 @@ export const grids: Record<Size, { wide: Grid; tall: Grid }> = {
 export const { wide, tall } = grids.normal
 export const mostPages = 20
 export const mostInFolder = 9
+export const mostPrograms = 20
 
 /** Smallest size that still makes sense. */
 export const least = (kind: Kind) => ({ w: kind === 'media' ? 2 : 1, h: kind === 'slider' || kind === 'channel' ? 2 : 1 })
@@ -108,6 +121,14 @@ export class Deck {
   message = $state('')
   /** An action that needs a yes first */
   question = $state.raw<{ name: string; yes: () => void } | null>(null)
+  /** Whether any page comes up by itself with its program */
+  automatic = $state(false)
+  /** The owner wants the page to stay. Changing it by hand still works. */
+  locked = $state(false)
+  /** How many fingers are on the iPad. Nothing moves by itself below them. */
+  touching = $state(0)
+  /** Called when the owner changes the page by hand */
+  turned: (() => void) | undefined
   /** What there was before each change */
   private past = $state.raw<Before[]>([])
   /** What Undo took away */
@@ -172,6 +193,18 @@ export class Deck {
     this.page = Math.max(0, Math.min(this.names.length - 1, to))
     this.chosen = null
     this.openFolder = null
+  }
+
+  /** The owner goes to another page, with a swipe or in the dock. */
+  turn(to: number) {
+    const before = this.page
+    this.go(to)
+    if (this.page !== before) this.turned?.()
+  }
+
+  setLocked(locked: boolean) {
+    this.locked = locked
+    this.say(locked ? 'This page stays, whatever you open on the PC.' : 'Pages come up by themselves again.')
   }
 
   /** Shows something else, such as what the PC just sent. */
@@ -360,10 +393,10 @@ export class Deck {
     return Boolean(this.current && this.room(this.current, w, h))
   }
 
-  /** Adds a tile to the page or to the open folder, and chooses it. Says whether there was room. */
-  add(made: Partial<Tile> & { kind: Kind }, does?: { content: Content; name: string }) {
+  /** Adds a tile to the page or to the open folder, and chooses it. The first size with room counts. Says whether there was room. */
+  add(made: Partial<Tile> & { kind: Kind }, does?: { content: Content; name: string }, sizes: [number, number][] = []) {
     const tile: Tile = { icon: 'star', label: 'New tile', tone: 'plain', does: {}, ...made, id: newId() }
-    if (!this.insert(tile)) return false
+    if (!sizes.some(([w, h]) => this.insert(tile, { w, h })) && !this.insert(tile)) return false
     if (does) tile.does = { tap: this.addAction(does.content, does.name) }
     this.chosen = tile.id
     return true
@@ -485,11 +518,36 @@ export class Deck {
 
   // ---- pages
 
+  /** A program brings up one page, so the others lose it. */
+  linkProgram(file: string) {
+    const page = this.current
+    const same = (name: string) => name.toLowerCase() === file.toLowerCase()
+    if (!page || page.programs?.some(same) || (page.programs?.length ?? 0) >= mostPrograms) return
+    this.remember()
+    for (const other of this.pages) this.without(other, same)
+    page.programs = [...(page.programs ?? []), file]
+  }
+
+  unlinkProgram(file: string) {
+    if (!this.current) return
+    this.remember()
+    this.without(this.current, (name) => name === file)
+  }
+
+  private without(page: Page, gone: (name: string) => boolean) {
+    const left = page.programs?.filter((name) => !gone(name))
+    if (left?.length) page.programs = left
+    else delete page.programs
+  }
+
   /** Adds pages after this one, and goes to the first of them. Says whether there was room. */
   addPages(pages: Page[], actions: Record<string, Action> = {}) {
     if (!pages.length || this.pages.length + pages.length > mostPages) return false
     this.remember()
     this.actions = { ...this.actions, ...actions }
+    // A program that brings up a page here already keeps doing that
+    const taken = new Set(this.pages.flatMap((p) => p.programs ?? []).map((name) => name.toLowerCase()))
+    for (const page of pages) this.without(page, (name) => taken.has(name.toLowerCase()))
     this.pages.splice(this.page + 1, 0, ...pages)
     this.go(this.page + 1)
     return true
@@ -497,6 +555,8 @@ export class Deck {
 
   duplicatePage() {
     const copy = $state.snapshot(this.current) as Page
+    // Two pages can't both come up by themselves
+    delete copy.programs
     return this.addPages([{ ...copy, id: newId() }])
   }
 

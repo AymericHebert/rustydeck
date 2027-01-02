@@ -3,6 +3,7 @@
   import { type Content, type Deed, deeds, suggest } from '../deck/actions.ts'
   import type { Kind, Tile } from '../deck/deck.svelte.ts'
   import Icon from '../deck/Icon.svelte'
+  import { gauges } from '../deck/gauges.ts'
   import type { Desk } from './desk.svelte.ts'
 
   const { desk }: { desk: Desk } = $props()
@@ -10,7 +11,10 @@
 
   const offered: Deed[] = ['program', 'website', 'file', 'keys', 'text', 'system', 'macro']
   const mute: Content = { do: 'system', what: 'mute' }
-  const others: { about: string; does?: Content; tile: Partial<Tile> & { kind: Kind } }[] = [
+  /** `sizes` are tried one after the other. Without them, a tile starts as small as it can be. */
+  const others: { about: string; does?: Content; sizes?: [number, number][]; tile: Partial<Tile> & { kind: Kind } }[] = [
+    { about: 'Now playing', sizes: [[4, 2], [2, 2], [2, 1]], tile: { kind: 'media', label: 'Now playing', icon: 'music-notes' } },
+    { about: 'PC stat', sizes: [[2, 1], [1, 1]], tile: { kind: 'stat', label: gauges.cpu.name, icon: gauges.cpu.icon, tone: gauges.cpu.tone, gauge: 'cpu' } },
     { about: 'Folder', tile: { kind: 'folder', label: 'Folder', icon: 'folder', inside: [] } },
     { about: 'Volume slider', does: mute, tile: { kind: 'slider', label: 'Volume', icon: 'speaker-high', tone: 'teal' } },
     { about: 'Mute switch', does: mute, tile: { kind: 'toggle', label: 'Sound', icon: 'speaker-high', tone: 'teal' } },
@@ -24,8 +28,8 @@
   <button type="button" class="line" disabled={!deck.hasRoom('button')} onclick={() => (desk.asking = { what: 'new', deed })}><Icon name={deeds[deed].icon} />{deeds[deed].name}</button>
 {/each}
 <hr />
-{#each others.filter((o) => !deck.folder || o.tile.kind === 'button') as { about, tile, does } (about)}
-  <button type="button" class="line" title={deck.hasRoom(tile.kind) ? undefined : 'No free place of this size'} disabled={!deck.hasRoom(tile.kind)} onclick={() => desk.room(deck.add(tile, does && { content: does, name: suggest(does).name }))}>
+{#each others.filter((o) => !deck.folder || o.tile.kind === 'button') as { about, tile, does, sizes } (about)}
+  <button type="button" class="line" title={deck.hasRoom(tile.kind) ? undefined : 'No free place of this size'} disabled={!deck.hasRoom(tile.kind)} onclick={() => desk.room(deck.add(tile, does && { content: does, name: suggest(does).name }, sizes))}>
     <Icon name={tile.icon ?? 'star'} />{about}
   </button>
 {/each}

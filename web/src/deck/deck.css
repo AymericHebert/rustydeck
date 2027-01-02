@@ -62,10 +62,18 @@
   .clock span { color: var(--soft); }
 
   .stat { position: absolute; inset: 15px 20px; display: flex; justify-content: space-between; align-items: start; gap: 8px; }
-  .stat strong { font-size: var(--text-number); font-weight: 400; line-height: 0.9; }
+  .stat strong { font-size: var(--text-number); font-weight: 400; line-height: 0.9; white-space: nowrap; }
   .stat small { font-size: 17px; margin-left: 3px; color: var(--soft); }
-  [data-size^='1x'] .stat { flex-direction: column; justify-content: start; }
-  [data-size='2x2'] .stat strong { font-size: 72px; }
+  .stat.alone { align-items: center; }
+  @container (width < 200px) {
+    .stat { inset: 15px 14px 15px var(--inset); flex-direction: column; justify-content: start; }
+    .stat > span { max-width: 100%; }
+    /* The longest is “12.4 GB” or “84 Mbps” */
+    .stat strong { font-size: min(var(--text-number), 27cqw); }
+    .stat small { font-size: min(17px, 12cqw); }
+    .stat.alone { align-items: start; justify-content: space-between; }
+  }
+  @container (width >= 200px) and (height >= 200px) { .stat strong { font-size: 72px; } .stat, .stat.alone { flex-direction: column; align-items: start; justify-content: start; gap: 14px; } }
   .graph { position: absolute; inset: auto 0 0; width: 100%; height: 62%; }
   .graph .over { fill: none; stroke: var(--tone); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
   .graph .under { fill: var(--tone); opacity: 0.16; }
@@ -92,26 +100,53 @@
   .dial strong { font-size: 26cqmin; font-weight: 300; line-height: 1.05; }
 
   .haze { position: absolute; inset: -20%; width: 140%; height: 140%; object-fit: cover; filter: var(--frost-deep) saturate(1.3); opacity: 0.45; }
-  .playing { position: absolute; inset: 20px; display: grid; grid-template: 'cover song' 1fr 'cover seek' auto 'cover keys' auto / auto 1fr; gap: 8px 24px; }
-  .cover { grid-area: cover; align-self: center; width: min(46cqw, 100cqh - 40px); aspect-ratio: 1; object-fit: cover; border-radius: 16px; }
+  /* Music, in three sizes: the “Card” of docs/DESIGN.md. First the wide one */
+  .music { position: absolute; inset: 20px; display: grid; grid-template: 'cover song' 1fr 'cover seek' auto 'cover keys' auto / auto minmax(0, 1fr); gap: 8px 26px; }
+  .cover { grid-area: cover; align-self: center; height: calc(100cqh - 40px); max-width: 46cqw; aspect-ratio: 1; object-fit: cover; border-radius: 16px; }
+  .cover.none { display: grid; place-items: center; background: var(--track); color: var(--soft); font-size: 48px; }
   .song { grid-area: song; display: grid; align-content: center; min-width: 0; }
   .song strong { font-size: var(--text-song); font-weight: 600; line-height: 1.15; }
   .song span { font-size: 19px; color: var(--soft); }
   .seeking { grid-area: seek; }
-  .transport { grid-area: keys; display: flex; justify-content: space-between; align-items: center; max-width: 260px; }
-  .transport button { display: grid; place-items: center; width: 60px; height: 60px; font-size: 34px; border-radius: 50%; }
-  .transport .play { font-size: 48px; }
+  /* Some programs tell where the song is, but don't let anyone move it */
+  .seeking[inert] .groove::after { display: none; }
+  .transport { grid-area: keys; display: flex; justify-content: space-between; align-items: center; max-width: 270px; }
+  .transport button { display: grid; place-items: center; width: 60px; height: 60px; font-size: 34px; border-radius: 50%; transition: background-color 0.2s; }
+  .transport .play { font-size: 46px; }
   .transport button:active { background: var(--track); }
+  .silence { position: absolute; inset: 0; display: flex; justify-content: center; align-items: center; gap: 14px; padding: 0 18px; color: var(--soft); font-size: var(--text-label); }
+  .silence .icon { font-size: 34px; }
+  /* Square: the cover on top */
+  @container (width < 420px) or (aspect-ratio < 1.25) {
+    .music { inset: 16px; grid-template: 'cover' 1fr 'song' auto 'keys' auto / minmax(0, 1fr); gap: 6px; }
+    .cover { width: 100%; height: 100%; max-width: none; min-height: 0; aspect-ratio: auto; }
+    .seeking { display: none; }
+    .transport { max-width: none; justify-content: space-around; }
+    .silence { flex-direction: column; }
+  }
+  @container (width < 420px) { .song strong { font-size: 20px; } .song span { font-size: 16px; } }
+  @container ((width < 420px) or (aspect-ratio < 1.25)) and (height > 340px) {
+    .music { grid-template: 'cover' 1fr 'song' auto 'seek' auto 'keys' auto / minmax(0, 1fr); gap: 10px; }
+    .seeking { display: block; }
+  }
+  /* Strip: one row of the grid */
+  @container (height < 190px) or ((width < 420px) and (height < 220px) and (aspect-ratio > 1.1)) {
+    .music { inset: 14px; grid-template: 'cover song' 1fr 'cover keys' auto / auto minmax(0, 1fr); gap: 0 14px; }
+    .cover { width: calc(100cqh - 28px); height: calc(100cqh - 28px); max-width: 44cqw; }
+    .song strong { font-size: 20px; }
+    .song span { font-size: 16px; }
+    .seeking { display: none; }
+    .transport { justify-content: start; gap: 8px; margin-left: -10px; }
+    .silence { flex-direction: row; }
+  }
+  @container (width < 340px) and (height < 220px) { .transport .last { display: none; } }
   .times { display: flex; justify-content: space-between; font-size: var(--text-small); color: var(--soft); }
   .seek, .across { display: grid; align-items: center; height: var(--finger); }
   .seek { height: 30px; }
-  .line { position: relative; height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--fill, var(--ink)) calc(var(--value) * 100%), var(--track) 0); }
-  .line::after { content: ''; position: absolute; top: 50%; left: calc(var(--value) * 100%); width: 24px; height: 24px; translate: -50% -50%; border-radius: 50%; background: var(--knob); box-shadow: 0 2px 6px rgb(0 0 0 / 0.35); }
-  .seek .line::after { width: 16px; height: 16px; }
-  .line.middle { background: var(--track); }
-  [data-size='2x3'] .playing { grid-template: 'cover' 1fr 'song' auto 'seek' auto 'keys' auto / 1fr; gap: 10px; }
-  [data-size='2x3'] .cover { width: 100%; height: 100%; max-width: none; min-height: 0; aspect-ratio: auto; }
-  [data-size='2x3'] .transport { max-width: none; }
+  .groove { position: relative; height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--fill, var(--ink)) calc(var(--value) * 100%), var(--track) 0); }
+  .groove::after { content: ''; position: absolute; top: 50%; left: calc(var(--value) * 100%); width: 24px; height: 24px; translate: -50% -50%; border-radius: 50%; background: var(--knob); box-shadow: 0 2px 6px rgb(0 0 0 / 0.35); }
+  .seek .groove::after { width: 16px; height: 16px; }
+  .groove.middle { background: var(--track); }
 
   .dock { max-width: calc(100% - 2 * var(--pad)); position: relative; z-index: 6; display: flex; justify-self: center; align-items: center; gap: 6px; margin: 0 var(--pad) max(24px, env(safe-area-inset-bottom)); padding: 6px; border-radius: 34px; }
   .dock button { display: flex; align-items: center; gap: 9px; height: 54px; padding: 0 22px; border-radius: 27px; font-weight: 600; transition: background-color 0.2s; }
@@ -119,6 +154,7 @@
   .dock .tabs { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; border-radius: 27px; }
   .dock .tabs button { flex: none; }
   .dock [aria-current], .dock [aria-pressed='true'] { background: var(--chosen); }
+  .dock .lock { flex: none; display: grid; place-items: center; width: 54px; padding: 0; border-radius: 50%; }
   .dock .main { background: var(--ink); color: var(--ink-inverse); }
   .dock .hint { display: flex; align-items: center; gap: 9px; padding: 0 18px; color: var(--soft); }
   .message { position: absolute; z-index: 8; left: 50%; bottom: calc(max(24px, env(safe-area-inset-bottom)) + 82px); translate: -50%; width: max-content; max-width: min(640px, 100% - 2 * var(--pad)); padding: 14px 24px; border-radius: var(--round-panel); background: var(--pane-strong); box-shadow: inset 0 0 0 1px var(--edge); text-align: center; animation: deck-in var(--time-move) var(--ease); }

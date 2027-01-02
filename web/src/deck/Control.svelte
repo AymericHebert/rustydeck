@@ -9,6 +9,8 @@
     value: number
     text?: string
     set: (value: number) => void
+    /** The finger has let go */
+    done?: () => void
     /** Up and down leaves sideways to the pages. The other two keep the finger. */
     axis?: 'up' | 'sideways' | 'turn'
     tap?: () => void
@@ -17,7 +19,7 @@
     holding?: (now: Holding) => void
     children: Snippet
   }
-  const { label, value, text, set, axis = 'up', tap, hold, holdFor, holding, children, ...rest }: Props = $props()
+  const { label, value, text, set, done, axis = 'up', tap, hold, holdFor, holding, children, ...rest }: Props = $props()
 
   /** How far a dial turns, in degrees. */
   const TURN = 270
@@ -38,8 +40,10 @@
 
   function keys(e: KeyboardEvent) {
     const by = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05 }[e.key]
-    if (by) change(by)
-    else if (e.key === 'Enter' || e.key === ' ') tap?.()
+    if (by) {
+      change(by)
+      done?.()
+    } else if (e.key === 'Enter' || e.key === ' ') tap?.()
     else return
     e.preventDefault()
   }
@@ -67,6 +71,7 @@
     holdFor,
     holding,
     slide,
+    end: done,
     allWays: axis !== 'up',
   }))}
 >

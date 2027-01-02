@@ -1,5 +1,6 @@
 // What happens to changes when the connection drops, or the PC doesn't accept them.
-import { beforeEach, expect, test, vi } from 'vitest'
+import { flushSync } from 'svelte'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { FakeSocket } from '../fake-socket.ts'
 import type { Page } from './deck.svelte.ts'
 import type { Keys } from './keys.ts'
@@ -203,4 +204,69 @@ test('opens itself again when the program on the PC was replaced', () => {
   reconnect()
   pc().letIn('1.1')
   expect(reload).toHaveBeenCalledOnce()
+})
+
+describe('what the PC tells', () => {
+  let ipad: Remote
+  const at = { x: 0, y: 0, w: 2, h: 1 }
+  const page = (id: string, tile: Partial<Page['tiles'][0]>): Page =>
+    ({ id, name: id, icon: 'star', tiles: [{ id: 't', kind: 'button', label: '', icon: 'star', tone: 'plain', does: {}, ...tile }], wide: { t: at }, tall: { t: at } })
+  const watched = () => pc().sent.filter((m) => m.type === 'watch').map(({ gauges, media }) => ({ gauges, media }))
+  const say = (message: object) => {
+    pc().say(message)
+    flushSync()
+  }
+  const deck = () => say({ type: 'deck', pages: [page('desk', {}), page('stats', { kind: 'stat', gauge: 'gpu' }), page('music', { kind: 'media' })], automatic: true, wallpaper, theme, hold: 3, actions })
+  const now = () => ipad.deck.current!.id
+
+  beforeEach(() => {
+    ipad = new Remote('wss://pc', { current: 'good', works: () => {}, wrong: () => false } as unknown as Keys)
+    ipad.start()
+    pc().letIn()
+    deck()
+  })
+
+  test('only what is in view is measured, and again after a lost connection', () => {
+    expect(watched()).toEqual([])
+    ipad.deck.go(1)
+    flushSync()
+    ipad.deck.go(2)
+    flushSync()
+    ipad.deck.go(0)
+    flushSync()
+    expect(watched()).toEqual([{ gauges: ['gpu'], media: false }, { gauges: [], media: true }, { gauges: [], media: false }])
+    ipad.deck.go(1)
+    flushSync()
+    reconnect()
+    pc().letIn()
+    deck()
+    expect(watched()).toEqual([{ gauges: ['gpu'], media: false }])
+  })
+
+  test('the page follows the program, but never under a finger', () => {
+    say({ type: 'front', n: 1, page: 'music' })
+    expect(now()).toBe('music')
+    ipad.deck.touching = 1
+    say({ type: 'front', n: 2, page: null })
+    expect(now()).toBe('music')
+    ipad.deck.touching = 0
+    flushSync()
+    expect(now()).toBe('desk')
+    say({ type: 'front', n: 3, page: 'gone' })
+    expect(now()).toBe('desk')
+  })
+
+  test('a page that was chosen by hand stays, and so does a locked one', () => {
+    say({ type: 'front', n: 1, page: 'music' })
+    ipad.deck.turn(1)
+    flushSync()
+    say({ type: 'front', n: 1, page: 'music' })
+    expect(now()).toBe('stats')
+    ipad.deck.setLocked(true)
+    say({ type: 'front', n: 2, page: 'music' })
+    expect(now()).toBe('stats')
+    ipad.deck.setLocked(false)
+    flushSync()
+    expect(now()).toBe('music')
+  })
 })

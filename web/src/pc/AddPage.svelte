@@ -1,5 +1,6 @@
 <script lang="ts">
   import Dialog from '../deck/Dialog.svelte'
+  import { allGauges, gauges } from '../deck/gauges.ts'
   import Icon from '../deck/Icon.svelte'
   import type { Desk } from './desk.svelte.ts'
   import { build, look, type Template, templates } from './templates.ts'
@@ -8,10 +9,21 @@
   const deck = $derived(desk.deck)
   let busy = $state(false)
 
+  // What this PC tells about itself takes a moment to find out, above all the temperature
+  $effect(() => desk.measure(allGauges))
+  const LONGEST = 8000
+  async function silent(template: Template) {
+    const wanted = Object.values(template.tiles).flatMap((t) => t.gauge ?? [])
+    const until = performance.now() + LONGEST
+    while (wanted.some((g) => desk.tells(g) === undefined) && performance.now() < until) await new Promise((done) => setTimeout(done, 100))
+    return wanted.filter((g) => !desk.tells(g))
+  }
+
   async function add(template: Template) {
     busy = true
-    const { found, missing } = await look(template, deck.pc.tools!)
-    const { page, actions } = build(template, found)
+    const [{ found, missing }, without] = await Promise.all([look(template, deck.pc.tools!), silent(template)])
+    const { page, actions } = build(template, found, without)
+    missing.push(...without.map((g) => gauges[g].name))
     desk.view = 'deck'
     deck.addPages([page], actions)
     close()
@@ -28,7 +40,7 @@
       </button>
     {/each}
   </div>
-  {#if busy}<p role="status">Looking for your programs…</p>{/if}
+  {#if busy}<p role="status">Looking at what your PC has…</p>{/if}
   {#snippet buttons()}<button type="button" onclick={close}>Cancel</button>{/snippet}
 </Dialog>
 

@@ -103,15 +103,20 @@ export async function looksRight(ipad: Ipad, pages: string[], name: string) {
           const boxes = [...section.querySelectorAll('[data-tile]')].map((t) => t.getBoundingClientRect())
           const crossing = boxes.some((a, i) =>
             boxes.some((b, j) => i < j && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1))
-          const texts = [...section.querySelectorAll('strong, .label, .number, b, .one-line')].filter((t) => {
+          // A song may be longer than any tile, and ends in dots
+          const texts = [...section.querySelectorAll('strong, .label, .number, b, .one-line')].filter((t) => !t.closest('.song')).filter((t) => {
             const tile = (t.closest('.tile, .channel, .column') ?? section).getBoundingClientRect()
             const box = t.getBoundingClientRect()
             return box.width && (box.right > tile.right + 1 || box.left < tile.left - 1 || t.scrollWidth > t.clientWidth + 2)
           })
+          const buttons = [...section.querySelectorAll('.transport button')].filter((b) => {
+            const [tile, box] = [b.closest('.tile')!.getBoundingClientRect(), b.getBoundingClientRect()]
+            return box.width && (box.right > tile.right || box.left < tile.left || box.bottom > tile.bottom)
+          })
           return {
             outside: boxes.some((b) => b.right > outer.right + 1 || b.bottom > outer.bottom + 1),
             crossing,
-            cut: texts.map((t) => t.textContent),
+            cut: [...texts.map((t) => t.textContent), ...buttons.map((b) => b.ariaLabel)],
           }
         })
         assert.deepEqual(wrong, { outside: false, crossing: false, cut: [] }, `${where}, ${view}, ${theme}`)

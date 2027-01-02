@@ -10,6 +10,7 @@
   import ExportDialog from './ExportDialog.svelte'
   import IconDialog from './IconDialog.svelte'
   import ImportDialog from './ImportDialog.svelte'
+  import LinkDialog from './LinkDialog.svelte'
   import { forTile, shrink } from './pictures.ts'
   import { gestures } from './transfer.ts'
 
@@ -76,6 +77,8 @@
   <IconDialog icon={page.icon} pictures={false} choose={(icon) => change(() => (page.icon = icon))} {close} />
 {:else if asking?.what === 'add-page'}
   <AddPage {desk} {close} />
+{:else if asking?.what === 'link' && deck.current}
+  <LinkDialog {desk} {close} />
 {:else if asking?.what === 'export'}
   <ExportDialog {deck} pages={asking.pages} {close} />
 {:else if asking?.what === 'import'}

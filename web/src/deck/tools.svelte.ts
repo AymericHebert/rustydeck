@@ -55,6 +55,11 @@ export class Tools {
     }
   }
 
+  /** The cover of a song. It isn't kept: the next song has another one. */
+  async cover(id: string): Promise<Blob> {
+    return (await this.ask(`/api/cover/${id}`)).blob()
+  }
+
   private keep(id: string, blob: Blob) {
     this.asked.add(id)
     if (!this.pictures.has(id)) this.pictures.set(id, { url: URL.createObjectURL(blob), blob })
@@ -81,6 +86,10 @@ export class Tools {
   /** Looks again, for a program that was installed just now. */
   forgetPrograms() {
     this.known = undefined
+  }
+  /** The programs that have a window just now. */
+  async openPrograms(): Promise<{ file: string; title: string }[]> {
+    return (await this.ask('/api/edit/open-programs')).json()
   }
   async programPicture(id: string) {
     return (await this.ask(`/api/edit/program-picture?id=${encodeURIComponent(id)}`)).blob()

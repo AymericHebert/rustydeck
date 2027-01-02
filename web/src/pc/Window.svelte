@@ -23,7 +23,7 @@
   const remote = new Remote(`ws://${location.host}/api/pc/live`, { current: '', works: () => {}, wrong: () => false }, true)
   const deck = remote.deck
   const computer = new Computer()
-  const desk = new Desk(deck)
+  const desk = new Desk(deck, remote)
 
   function add() {
     desk.view = 'ipads'
